@@ -19,10 +19,11 @@ npm start
 
 ## 一次编辑经过的模块
 
-1. [页面入口](../apps/web-react/index.html)加载 [main.tsx](../apps/web-react/src/main.tsx)。React 将 [App](../apps/web-react/src/App.tsx) 挂载到 `#root`。界面由 TypeScript、TSX 和 [CSS](../apps/web-react/src/style.css) 编写，空间画布使用 Three.js。Vite 构建页面和示例资源。
-2. [项目服务](../tools/local-project-server.mjs)只监听本机。桌面、浏览器、[CLI 和 MCP](../tools/project-client/README.md) 通过项目会话提交修改。开发完整编辑功能要启动项目服务，单独预览静态页面无法验证项目读写。
-3. [数据模型](../packages/core-model/src/)定义记录、关系、角色和判断。[工作区命令](../packages/workspace-commands/src/)组织变更。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)生成画面。记录内容在多张图中共享，某张图里的位置和连线显示范围归这张图管理。
-4. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。
+1. [App](../apps/web-react/src/App.tsx) 连接页面、项目会话和各编辑器。[画布工具](../apps/web-react/src/useCanvasTools.ts)管理选择、移动、建点和连线的互斥状态。空间画布按[取景](../apps/web-react/src/spatial/interaction/canvas-framing.ts)、[投影](../apps/web-react/src/spatial/interaction/canvas-projection.ts)、[拾取](../apps/web-react/src/spatial/interaction/canvas-picking.ts)划分职责，标题测量和绘制共享尺寸规则。
+2. [字段表单](../apps/web-react/src/useFieldEdits.ts)处理输入法、校验、焦点和取消。[输入队列](../apps/web-react/src/useLiveEdits.ts)按会话、目标和序号跟踪待写入的值。同一条记录在不同图中的位置分别归各自的显示对象。
+3. [历史管理](../apps/web-react/src/useWorkspaceHistory.ts)接收[命令或已确认的提交计划](../apps/web-react/src/edit-request.ts)，统一处理提交、撤销、重做和工作区更新。回执丢失时，[恢复检查](../apps/web-react/src/edit-recovery.ts)在请求前和接收结果前核对会话、选区、草稿及输入序号。用户在等待时继续输入，旧回执无权清空新草稿。
+4. 桌面、浏览器和 [CLI、MCP](../tools/project-client/README.md) 共用[本机项目服务](../tools/local-project-server.mjs)。[请求校验](../tools/project-edit-requests.mjs)和[操作规划](../tools/project-edit-plans.mjs)生成待提交变更，[会话管理](../tools/local-project-authority.mjs)检查版本并提交。[工作区命令](../packages/workspace-commands/src/)通过公共入口导出，内部模块直接依赖各命令的实现。
+5. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)根据共享记录、关系和当前视图生成画面。
 
 ## 验证
 
@@ -40,8 +41,19 @@ npm start
 
 ```sh
 npm run build:project
-node tests/browser/journeys/run.mjs displaycompat test-results/first 1440
+npm run test:browser -- test-results/first
+npm run test:browser -- test-results/second recovery editing
+node tests/browser/journeys/run.mjs displaycompat test-results/single 1440
 ```
+
+[浏览器验收清单](../tests/browser/regression.mjs)与持续集成共用。省略组名时运行全部分组。单条流程失败后继续执行其余流程，最后返回失败状态。每条流程在独立的项目目录中启动，输出目录按流程名和窗口宽度保存截图、步骤与错误。
+
+| 分组 | 重点检查 |
+| --- | --- |
+| `projects` | 创建、退出、重开、大纲复用、Agent 审阅、离线分享 |
+| `recovery` | 回执丢失、草稿保留、输入被拒、连续输入与撤销 |
+| `editing` | 字段、建点、连线、跨图剪切、合并与图层编辑 |
+| `space` | 滚轮逐层阅读、返回、相机复位、拖动、密集连线标号 |
 
 ## 桌面客户端
 

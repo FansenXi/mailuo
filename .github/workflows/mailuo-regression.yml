@@ -28,6 +28,10 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [projects, recovery, editing, space]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,23 +41,17 @@ jobs:
           node-version: 24
       - run: npm ci --no-audit --no-fund
       - run: npm run build:project
-      - name: Author, review, share offline and reopen projects in Chrome
+      - name: Run editor journeys in Chrome
         env:
           MAILUO_ACTION_TIMEOUT_MS: '20000'
         run: |
           export MAILUO_EDGE="$(command -v google-chrome)"
           "$MAILUO_EDGE" --version
-          mkdir test-results
-          for scenario in outlinereuse agentreview readingexport; do
-            node tests/browser/journeys/run.mjs "$scenario" test-results 1024
-          done
-          for scenario in projectnaming projectexit chapterscope displaycompat outlineappend; do
-            node tests/browser/journeys/run.mjs "$scenario" test-results 1440
-          done
+          npm run test:browser -- test-results "${{ matrix.suite }}"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-failure
+          name: browser-failure-${{ matrix.suite }}
           path: |
             test-results/**/*.png
             test-results/**/steps.json
