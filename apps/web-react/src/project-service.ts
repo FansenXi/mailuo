@@ -103,9 +103,16 @@ export class ProjectEditOutcomeError extends Error {
 }
 export function projectEditFailureMessage(error:unknown,fallback:string):string{return error instanceof ProjectEditOutcomeError?error.message:fallback;}
 
+type Submission=
+  | {kind:'action';action:HistoryAction;canCommit?:()=>boolean}
+  | {kind:'plan';path:string;input:unknown;revision:number;verify?:(workspace:Workspace)=>void};
+type PendingSubmission=
+  | {kind:'action';path:'commit';request:RemoteHistoryRequest}
+  | {kind:'plan';path:string;request:unknown};
+
 /** One owner of the live history session and the project file binding. UI supplies intents, never file snapshots. */
 export class ProjectService {
-   #remote?:{client:ProjectClient;reader:ReturnType<typeof createProjectWorkspaceReader>;snapshot:RemoteProjectSnapshot;directFields:boolean;directNodes:boolean;directRecords:boolean;directSources:boolean;directLayers:boolean;directLinks:boolean;directOffsets:boolean;directOffsetFreeze:boolean;name:string;openedFromFile:boolean;sourceName?:string;copyName?:string;fileName?:string;sourceChanges?:ReturnType<typeof trackFileChanges>;copy?:ReturnType<typeof trackProjectCopy>;file?:SourceBinding;pending?:{expectedRevision:number;requestId:string;action:HistoryAction};pendingPlan?:{path:string;request:unknown};cut?:{selection:CutClipboardSelection;preview?:object};invalidation?:Promise<void>;invalidationError?:unknown};
+   #remote?:{client:ProjectClient;reader:ReturnType<typeof createProjectWorkspaceReader>;snapshot:RemoteProjectSnapshot;directFields:boolean;directNodes:boolean;directRecords:boolean;directSources:boolean;directLayers:boolean;directLinks:boolean;directOffsets:boolean;directOffsetFreeze:boolean;name:string;openedFromFile:boolean;sourceName?:string;copyName?:string;fileName?:string;sourceChanges?:ReturnType<typeof trackFileChanges>;copy?:ReturnType<typeof trackProjectCopy>;file?:SourceBinding;pending?:PendingSubmission;cut?:{selection:CutClipboardSelection;preview?:object};invalidation?:Promise<void>;invalidationError?:unknown};
    #directLayerPlans=new WeakMap<ProjectLayerActionPreview,{plan:LayerPlan;expectedWorkspaceSha256:string;
      snapshot:RemoteProjectSnapshot;workspace:Workspace;choice:ProjectChoice;ownsInput?:()=>boolean}>();
    #directRecordPlans=new WeakMap<ProjectRecordCreationPreview,{request:{direct:true;expectedRevision:number;requestId:string;expectedWorkspaceSha256:string;intent:RecordCreationIntent;expected:RecordCreationExpected};
@@ -124,7 +131,7 @@ export class ProjectService {
   #host:()=>ProjectServiceHost;
   constructor(host:()=>ProjectServiceHost){this.#host=host;}
   #assertEditOutcome(){
-    if(this.#remote?.pending||this.#remote?.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+    if(this.#remote?.pending)throw new ProjectEditOutcomeError('unknown');
   }
   requireResolvedGroupForRevert(groupId:string):void{
     void groupId;this.#assertEditOutcome();
@@ -151,7 +158,7 @@ export class ProjectService {
   async renameProject(name:string):Promise<void>{
     const remote=this.#remote;
     if(!remote||!this.isActive())throw Error('项目会话已切换');
-    if(this.#editing||remote.pending||remote.pendingPlan)throw Error('请先处理尚未确认的修改');
+    if(this.#editing||remote.pending)throw Error('请先处理尚未确认的修改');
     this.#mutation++;
     const previousName=remote.name;
     const result=await remote.client.post<{name:string}>('rename-project',{name,expectedName:previousName});
@@ -159,12 +166,12 @@ export class ProjectService {
     remote.name=result.name;remote.snapshot={...remote.snapshot,name:result.name};
     if(result.name!==previousName)rememberEdit(remote.snapshot.projectId,remote.client.sessionId,remote.snapshot.revision);
   }
-  hasUnconfirmedEdit():boolean {return this.#editing||!!this.#remote?.pending||!!this.#remote?.pendingPlan;}
+  hasUnconfirmedEdit():boolean {return this.#editing||!!this.#remote?.pending;}
   hasBackup():boolean{return !!this.#remote?.file?.backup;}
   isActive():boolean {return !!this.#remote&&this.#host().sessionId===this.#remote.client.sessionId;}
   isDirty():boolean {
     const host=this.#host(),remote=this.#remote;
-    return !!host.workspace&&(!remote||host.pendingDraft||!!remote.pending||!!remote.pendingPlan||
+    return !!host.workspace&&(!remote||host.pendingDraft||!!remote.pending||
       !!remote.file?.issue||remote.sourceName!==remote.name||remote.sourceChanges?.(remote.snapshot.workspace)!=='same');
   }
   isReady():boolean{return !!this.#remote;}
@@ -184,7 +191,7 @@ export class ProjectService {
   #previewCurrent(choice:ProjectChoice,revision:number,ownsInput?:()=>boolean):boolean {
     if(!ownsInput)return this.choiceCurrent(choice);
     const remote=this.#remote,host=this.#host();
-    return !!remote&&remote.snapshot.revision===revision&&!host.readOnly&&!remote.pending&&!remote.pendingPlan&&
+    return !!remote&&remote.snapshot.revision===revision&&!host.readOnly&&!remote.pending&&
       this.#workspaceCurrent(choice,host)&&ownsInput();
   }
   #check(choice:ProjectChoice,requireNoDraft=false):ProjectServiceHost {
@@ -225,8 +232,8 @@ export class ProjectService {
     // source file, so a later revision remains unsaved after a page reload.
     this.#remote={client,reader,snapshot:captured,name,openedFromFile:snapshot.openedFromFile===true,directFields:snapshot.capabilities?.directFieldIntent===true,directNodes:snapshot.capabilities?.directCanvasNode===true,directRecords:snapshot.capabilities?.directRecordCreation===true,directSources:snapshot.capabilities?.directSourceCreation===true,directLayers:snapshot.capabilities?.directLayerEdit===true,directLinks:snapshot.capabilities?.directCanvasLink===true,directOffsets:snapshot.capabilities?.directPositionOffset===true,directOffsetFreeze:snapshot.capabilities?.directPositionOffsetFreeze===true};
     const pending=client.pending();
-    if(pending){if(pending.path==='commit')this.#remote.pending=pending.request as RemoteHistoryRequest;
-      else if(/^commit-[a-z][a-z0-9-]*$/.test(pending.path))this.#remote.pendingPlan={path:pending.path,request:pending.request};
+    if(pending){if(pending.path==='commit')this.#remote.pending={kind:'action',path:'commit',request:pending.request as RemoteHistoryRequest};
+      else if(/^commit-[a-z][a-z0-9-]*$/.test(pending.path))this.#remote.pending={kind:'plan',path:pending.path,request:pending.request};
       else throw Error('待核对的请求类型无法识别，请保留当前数据。');}
     this.#cutUncertain=false;this.#fileGeneration++;
     return workspace;
@@ -239,38 +246,66 @@ export class ProjectService {
     if(this.#remote!==remote)throw Error('项目已切换，无法绑定文件');
     remote.file={handle,sha256};remote.fileName=fileName;
   }
-  async #commitRemotePlan(path:string,input:unknown,revision:number,verify?:(workspace:Workspace)=>void):Promise<{state:ProjectHistoryState;workspace:Workspace}>{
+  #commitRemotePlan(path:string,input:unknown,revision:number,verify?:(workspace:Workspace)=>void){
+    return this.#publish({kind:'plan',path,input,revision,verify});
+  }
+
+  // Actions and plans differ in admission and transport. Once sent, they
+  // share the same projection, acknowledgement and uncertain-outcome rules.
+  async #publish(submission:Submission):Promise<{state:ProjectHistoryState;workspace:Workspace}>{
     const remote=this.#remote,host=this.#host(),current=host.workspace;
-    if(!remote||!current||host.readOnly||this.#editing||remote.pending||remote.pendingPlan||remote.snapshot.revision!==revision)throw Error('工作区已变化，请重新预览。');
-    this.#editing=true;this.#mutation++;
-    const encoded=new CommitWorkspaceText('projection'),{client}=remote;
-    let received=false,published=false;
+    if(!remote)throw Error('项目服务尚未连接');
+    if(remote.pending)throw new ProjectEditOutcomeError('unknown');
+    if(submission.kind==='plan'){
+      if(!current||host.readOnly||this.#editing||remote.snapshot.revision!==submission.revision)
+        throw Error('工作区已变化，请重新预览。');
+    }else{
+      if(!current||host.readOnly||this.#editing||!matchesSnapshot(current,remote.snapshot))
+        throw Error('工作区与项目服务不一致，请保留输入');
+      if(submission.canCommit&&!submission.canCommit())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
+    }
+    const encoded=new CommitWorkspaceText('projection'),{client,snapshot}=remote;
+    let received:PendingSubmission|undefined;
+    let result:RemoteCommitResult|undefined;
+    this.#editing=true;
+    this.#mutation++;
     try{
-      const result=await client.commitPlan(path,input,remote.snapshot,encoded);
-      received=true;published=result.status==='committed';
-      const workspace=selectWorkspaceView(await remote.reader.consume(result,encoded,graphCandidate(current,remote.snapshot,result)),current.view.id);
+      if(submission.kind==='plan'){
+        const {path,input}=submission;
+        result=await client.commitPlan(path,input,snapshot,encoded);
+        received={kind:'plan',path,request:submittedPlan(encoded,client,path,input)};
+      }else{
+        const reply=await client.commitAction(submission.action,snapshot,encoded);
+        result=reply.result;
+        received={kind:'action',path:'commit',request:reply.request};
+      }
+      const projection=await remote.reader.consume(result,encoded,graphCandidate(current,snapshot,result));
+      const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');
-      verify?.(workspace);
-      client.acknowledge(path,submittedPlan(encoded,client,path,input),encoded);
-      remote.snapshot=result;remote.name=result.name;
-      if(published)rememberEdit(result.projectId,client.sessionId,result.revision);
+      if(submission.kind==='plan')submission.verify?.(workspace);
+      client.acknowledge(received.path,received.request,encoded);
+      remote.snapshot=result;
+      remote.name=result.name;
+      if(result.status==='committed')rememberEdit(result.projectId,client.sessionId,result.revision);
       return {state:this.historyState()!,workspace};
     }catch(error){
-      const request=error instanceof ProjectPlanResultUnknown?error.request:submittedPlan(encoded,client,path,input);
-      if(error instanceof ProjectPlanExpired&&!received)client.acknowledge(path,request,encoded);
-      if(error instanceof ProjectPlanResultUnknown||received){
-        remote.pendingPlan={path,request};
-        const outcome=published?'committed':'unknown';
-        this.#host().outcome(outcome);
-        throw new ProjectEditOutcomeError(outcome,true);
+      if(!received&&submission.kind==='plan'){
+        const {path,input}=submission;
+        if(error instanceof ProjectPlanExpired)client.acknowledge(path,submittedPlan(encoded,client,path,input),encoded);
+        if(error instanceof ProjectPlanResultUnknown)received={kind:'plan',path,request:error.request};
+      }else if(!received&&error instanceof ProjectResultUnknown){
+        received={kind:'action',path:'commit',request:error.request};
       }
-      throw error;
-    }
-    finally{this.#editing=false;}
+      if(!received)throw error;
+      remote.pending=received;
+      const outcome=result?.status==='committed'?'committed':'unknown';
+      if(this.#remote===remote)this.#host().outcome(outcome);
+      throw new ProjectEditOutcomeError(outcome,true);
+    }finally{this.#editing=false;}
   }
   async previewCopy(request:CitationPreservingCopyRequest):Promise<ProjectCopyPreview>{
     const remote=this.#remote,host=this.#host();
-    if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectCopyPreview,'request'|'requestId'>>('preview-copy',{expectedRevision:remote.snapshot.revision,requestId,request});
     if(this.#remote!==remote||!this.choiceCurrent(choice))throw Error('工作区已变化，请重新预览。');
@@ -285,7 +320,7 @@ export class ProjectService {
   async previewDeletion(kind:'record',intent:unknown):Promise<ProjectRecordDeletionPreview>;
   async previewDeletion(kind:'relation',intent:unknown):Promise<ProjectRelationDeletionPreview>;
   async previewDeletion(kind:'display'|'records'|'record'|'relation',intent:unknown):Promise<ProjectDisplayDeletionPreview|ProjectRecordsDeletionPreview|ProjectRecordDeletionPreview|ProjectRelationDeletionPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectDisplayDeletionPreview,'requestId'>|Omit<ProjectRecordsDeletionPreview,'requestId'>|Omit<ProjectRecordDeletionPreview,'requestId'>|Omit<ProjectRelationDeletionPreview,'requestId'>>('preview-deletion',
       {kind,intent,requestId,expectedRevision:remote.snapshot.revision});
@@ -297,7 +332,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-deletion',input,preview.revision);
   }
   async previewParticipants(draft:RelationEntity,choices:Record<string,string>={}):Promise<ProjectParticipantPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectParticipantPreview,'requestId'>>('preview-participants',
       {intent:{draft,choices},requestId,expectedRevision:remote.snapshot.revision});
@@ -355,7 +390,7 @@ export class ProjectService {
     // Confirmation, deletion and layout choices always use the reviewed path.
     if(remote.directLayers&&snapshot.capabilities?.directLayerEdit===true&&globalThis.crypto?.subtle&&
         workspace?.view.id===viewId&&Object.hasOwn(workspace.view,'authoredDisplay')&&isDirectLayerEdit(intent)){
-      if(this.#host().readOnly||remote.pending||remote.pendingPlan||!matchesSnapshot(workspace,snapshot)||
+      if(this.#host().readOnly||remote.pending||!matchesSnapshot(workspace,snapshot)||
         !this.#previewCurrent(choice,expectedRevision,ownsInput))throw Error('工作区已变化，请重新操作。');
       const preview:ProjectLayerActionPreview={direct:true,revision:expectedRevision,requestId,intent:structuredClone(intent),requiresConfirmation:[]};
       const expectedWorkspaceSha256=await snapshotSha256(snapshot);
@@ -381,7 +416,7 @@ export class ProjectService {
     const remote=this.#remote,choice=this.choice(),current=this.#host().workspace;if(!remote)throw Error('项目服务尚未连接');
     const requestId=crypto.randomUUID();
     if(remote.directRecords&&remote.snapshot.capabilities?.directRecordCreation===true&&globalThis.crypto?.subtle){
-      if(!current||this.#host().readOnly||remote.pending||remote.pendingPlan||!matchesSnapshot(current,remote.snapshot)||ownsInput&&!ownsInput())
+      if(!current||this.#host().readOnly||remote.pending||!matchesSnapshot(current,remote.snapshot)||ownsInput&&!ownsInput())
         throw Error('工作区已变化，请重新操作。');
       const snapshot=remote.snapshot,capturedIntent=structuredClone(intent),expected=expectedRecordCreation(current,capturedIntent,requestId);
       const expectedWorkspaceSha256=await snapshotSha256(snapshot);
@@ -533,7 +568,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-canvas-node',{previewId:preview.previewId,expectedRevision:preview.revision,requestId:preview.requestId,intent:preview.intent},preview.revision);
   }
   async previewInstanceImport(content:unknown):Promise<ProjectInstanceImportPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectInstanceImportPreview,'requestId'>>('preview-instance-import',
       {intent:{content},requestId,expectedRevision:remote.snapshot.revision});
@@ -555,7 +590,7 @@ export class ProjectService {
     return this.commitFieldIntent(preview);
   }
   async previewFieldIntent(intent:FieldIntent,ownsInput?:()=>boolean):Promise<ProjectFieldIntentPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectFieldIntentPreview,'requestId'>>('preview-field-intent',{intent,requestId,expectedRevision:remote.snapshot.revision});
     if(this.#remote!==remote||!this.#previewCurrent(choice,result.revision,ownsInput))throw Error('工作区已变化，请重新操作。');
@@ -568,7 +603,7 @@ export class ProjectService {
    * changing a draft or supplying a different ID cannot redirect the write. */
   async prepareSourceCreation(title:string,location:string){
     const remote=this.#remote,choice=this.choice(),current=this.#host().workspace;
-    if(!remote||!current||this.#host().readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    if(!remote||!current||this.#host().readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const intent:SourceCreationRequest['intent']={kind:'source-save',value:{title,locator:'uri',location}};
     if(!remote.directSources||remote.snapshot.capabilities?.directSourceCreation!==true||!globalThis.crypto?.subtle){
       const preview=await this.previewSourceAuthoring(intent);
@@ -586,7 +621,7 @@ export class ProjectService {
     }});
   }
   async previewSourceAuthoring(intent:SourceAuthoringIntent):Promise<ProjectSourceAuthoringPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectSourceAuthoringPreview,'requestId'>>('preview-source-authoring',{intent,requestId,expectedRevision:remote.snapshot.revision});
     if(this.#remote!==remote||!this.choiceCurrent(choice))throw Error('工作区已变化，请重新操作。');
@@ -599,14 +634,14 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-instance-import',{previewId:preview.previewId,expectedRevision:preview.revision,requestId:preview.requestId,intent:preview.intent},preview.revision);
   }
   async previewLiveStyle(intent:LiveStyleIntent,groupId:string,ownsInput:()=>boolean):Promise<ProjectLiveStylePreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<{unchanged:true;revision:number}|Omit<Extract<ProjectLiveStylePreview,{unchanged:false}>,'requestId'>>('preview-live-style',
       {intent,groupId,requestId,expectedRevision:remote.snapshot.revision});
     // A later queued style input may advance the draft revision while the
     // authority verifies this exact property. Keep the full workspace fence.
     const current=this.#host();
-    if(this.#remote!==remote||!this.#workspaceCurrent(choice,current)||current.readOnly||remote.pending||remote.pendingPlan||
+    if(this.#remote!==remote||!this.#workspaceCurrent(choice,current)||current.readOnly||remote.pending||
       current.workspace?.view.id!==intent.operation.viewId||result.revision!==remote.snapshot.revision||!ownsInput())
       throw Error('工作区已变化，请重新操作。');
     return result.unchanged?result:{...result,requestId};
@@ -615,7 +650,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-live-style',{previewId:preview.previewId,expectedRevision:preview.revision,requestId:preview.requestId,intent:preview.intent},preview.revision);
   }
   async previewContext(intent:ContextIntent,groupId?:string,before?:unknown,ownsInput?:()=>boolean):Promise<ProjectContextPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectContextPreview,'requestId'>>('preview-context',
       {intent,...(groupId?{groupId}:{}),...(before!==undefined?{before}:{}),requestId,expectedRevision:remote.snapshot.revision});
@@ -627,7 +662,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-context',{previewId:preview.previewId,expectedRevision:preview.revision,requestId:preview.requestId,intent:preview.intent},preview.revision);
   }
   async previewCanvasLink(intent:CanvasLinkIntent,automatic?:{ownsInput:()=>boolean}):Promise<ProjectCanvasLinkPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     if(automatic&&remote.directLinks&&remote.snapshot.capabilities?.directCanvasLink===true&&globalThis.crypto?.subtle&&!host.pendingDraft){
       const current=host.workspace,snapshot=remote.snapshot;
@@ -670,7 +705,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-canvas-link',input,preview.revision);
   }
   async previewRelationReference(intent:RelationReferenceIntent):Promise<ProjectRelationReferencePreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectRelationReferencePreview,'requestId'>>('preview-relation-reference',
       {intent,requestId,expectedRevision:remote.snapshot.revision});
@@ -681,7 +716,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-relation-reference',{previewId:preview.previewId,expectedRevision:preview.revision,requestId:preview.requestId,intent:preview.intent},preview.revision);
   }
   async previewFusion(intent:RecordFusionOperation):Promise<ProjectFusionPreview>{
-    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending||remote.pendingPlan)throw Error('当前项目尚未准备好');
+    const remote=this.#remote,host=this.#host();if(!remote||!host.workspace||host.readOnly||remote.pending)throw Error('当前项目尚未准备好');
     const choice=this.choice(),requestId=crypto.randomUUID();
     const result=await remote.client.post<Omit<ProjectFusionPreview,'requestId'>>('preview-fusion',
       {intent,requestId,expectedRevision:remote.snapshot.revision});
@@ -702,7 +737,7 @@ export class ProjectService {
     if(this.#remote){
       const remote=this.#remote,host=this.#host(),choice=this.choice();
       await this.#waitRemoteInvalidation();
-      if(remote.pending||remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+      if(remote.pending)throw new ProjectEditOutcomeError('unknown');
       if(!host.workspace||host.readOnly||host.workspace.view.id!==viewId||host.selectionKey?.()!==selectionKey||!matchesSnapshot(host.workspace,remote.snapshot))throw Error('项目或选择已变化，请重新剪切。');
       const selection=await remote.client.post<CutClipboardSelection>('mark-cut',{expectedRevision:remote.snapshot.revision,viewId,displayIds});
       if(!this.choiceCurrent(choice)||this.#host().selectionKey?.()!==selectionKey)throw Error('项目或选择已变化，请重新剪切。');
@@ -715,7 +750,7 @@ export class ProjectService {
       const remote=this.#remote,host=this.#host(),choice=this.choice(),requestId=crypto.randomUUID();
       await this.#waitRemoteInvalidation();
       if(!remote.cut||!host.workspace||host.workspace.view.id!==viewId)throw Error('请先剪切节点显示。');
-      if(remote.pending||remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+      if(remote.pending)throw new ProjectEditOutcomeError('unknown');
       const result=await remote.client.post<Omit<CutPastePreview,'token'>&{previewId:string;revision:number;intent:unknown}>('preview-cut',
         {expectedRevision:remote.snapshot.revision,requestId,targetViewId:viewId,targets,removeTransitions});
       if(!this.choiceCurrent(choice)||this.#remote!==remote)throw Error('工作区已变化，请重新预览。');
@@ -729,7 +764,7 @@ export class ProjectService {
       const remote=this.#remote,host=this.#host(),current=host.workspace,cut=remote.cut;
       await this.#waitRemoteInvalidation();
       if(!cut||!current||current.view.id!==viewId||cut.preview!==preview.token||host.selectionKey?.()!==selectionKey)throw Error('工作区或选择已变化，请重新预览；剪切标记仍然保留。');
-      if(remote.pending||remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+      if(remote.pending)throw new ProjectEditOutcomeError('unknown');
       try{
         const result=await this.#commitRemotePlan('commit-cut',{...preview.token,confirmManualLayout},remote.snapshot.revision);remote.cut=undefined;return result;
       }catch(error){if(error instanceof ProjectEditOutcomeError)this.#cutUncertain=true;throw error;}
@@ -738,7 +773,7 @@ export class ProjectService {
   }
   #checkpointClient(){
     const remote=this.#remote,host=this.#host();
-    if(!remote||!host.workspace||host.pendingDraft||remote.pending||remote.pendingPlan)throw Error('请先处理当前输入');
+    if(!remote||!host.workspace||host.pendingDraft||remote.pending)throw Error('请先处理当前输入');
     return remote;
   }
   async listCheckpoints(){return this.#checkpointClient().client.get<ProjectCheckpointInfo[]>('checkpoints');}
@@ -758,7 +793,7 @@ export class ProjectService {
     this.#assertEditOutcome();
     const h=this.#host();if(!h.workspace||h.cacheKey!==key)throw Error('工作区已切换，请重新操作');
     if(!this.#remote)throw Error('项目服务尚未连接');
-    if(this.#remote.pending||this.#remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+    if(this.#remote.pending)throw new ProjectEditOutcomeError('unknown');
     if(!matchesSnapshot(h.workspace,this.#remote.snapshot))throw Error('工作区与项目服务不一致，请保留输入');
   }
   async activateHistory():Promise<ProjectHistoryState>{
@@ -781,41 +816,13 @@ export class ProjectService {
     }
     throw Error('项目服务尚未连接');
   }
-  async edit(action:HistoryAction,canCommit?:()=>boolean):Promise<{state:ProjectHistoryState;workspace:Workspace}>{
-    if(this.#remote){
-      const remote=this.#remote,host=this.#host(),current=host.workspace;
-      if(remote.pending||remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
-      if(!current||host.readOnly||this.#editing||!matchesSnapshot(current,remote.snapshot))throw Error('工作区与项目服务不一致，请保留输入');
-      if(canCommit&&!canCommit())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
-      this.#editing=true;this.#mutation++;
-      let received:RemoteHistoryRequest|undefined,published=false;
-      try{
-        const encoded=new CommitWorkspaceText('projection');
-        const {request,result}=await remote.client.commitAction(action,remote.snapshot,encoded);
-        received=request;published=result.status==='committed';
-        const workspace=selectWorkspaceView(await remote.reader.consume(result,encoded,graphCandidate(current,remote.snapshot,result)),current.view.id);
-        if(this.#remote!==remote)throw Error('项目会话已变化');
-        remote.client.acknowledge('commit',request,encoded);remote.snapshot=result;remote.name=result.name;
-        if(published)rememberEdit(result.projectId,remote.client.sessionId,result.revision);
-        return {state:this.historyState()!,workspace};
-      }catch(error){
-        const pending=error instanceof ProjectResultUnknown?error.request:received;
-        if(pending){
-          remote.pending=pending;
-          const outcome=published?'committed':'unknown';
-          this.#host().outcome(outcome);
-          throw new ProjectEditOutcomeError(outcome,true);
-        }
-        throw error;
-      }
-      finally{this.#editing=false;}
-    }
-    throw Error('项目服务尚未连接');
+  edit(action:HistoryAction,canCommit?:()=>boolean){
+    return this.#publish({kind:'action',action,canCommit});
   }
   async verifiedSnapshot():Promise<Readonly<Record<string,unknown>>>{
     if(this.#remote){
       const remote=this.#remote,host=this.#host(),current=host.workspace;
-      if(remote.pending||remote.pendingPlan)throw new ProjectEditOutcomeError('unknown');
+      if(remote.pending)throw new ProjectEditOutcomeError('unknown');
       if(!current||host.readOnly||!matchesSnapshot(current,remote.snapshot))throw Error('工作区已变化，请重新预览');
       const before=await remote.client.snapshot();
       if(before.revision!==remote.snapshot.revision||!sameValue(before.workspace,remote.snapshot.workspace))throw Error('工作区已变化，请重新预览');
@@ -828,7 +835,7 @@ export class ProjectService {
   async refreshCurrent(canAdopt:()=>boolean):Promise<{state:ProjectHistoryState;workspace:Workspace}>{
     if(this.#remote){
       const remote=this.#remote,current=this.#host().workspace,choice=this.choice();
-      if(!current||this.#editing||remote.pending||remote.pendingPlan||!canAdopt())throw Error('请先处理尚未生效的输入，草稿仍然保留。');
+      if(!current||this.#editing||remote.pending||!canAdopt())throw Error('请先处理尚未生效的输入，草稿仍然保留。');
       const snapshot=await remote.client.snapshot();
       if(this.#remote!==remote||!this.choiceCurrent(choice,true)||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
       const captured=await remote.reader.open(snapshot);
@@ -841,7 +848,9 @@ export class ProjectService {
   /** Resolve only this host's interrupted request while preserving the caller's unchanged draft. */
   async recoverEditOutcome(canAdopt:()=>boolean,targets:readonly RecoveryTarget[]=[],activeBlockedSourceFields:readonly {id:string;field:string;desired?:DesiredField}[]=[],activeBlockedEntities:readonly {kind:'record'|'relation';id:string;fields:readonly string[];desired?:readonly DesiredField[]}[]=[]):Promise<{state:ProjectHistoryState;workspace:Workspace;outcome:'committed'|'not-committed';focusContinues:boolean;previewExpired?:boolean;superseded?:boolean}>{
     if(this.#remote){
-      const remote=this.#remote,current=this.#host().workspace,pending=remote.pending,plan=remote.pendingPlan,client=remote.client;
+      const remote=this.#remote,current=this.#host().workspace,client=remote.client;
+      const pending=remote.pending?.kind==='action'?remote.pending.request:undefined;
+      const plan=remote.pending?.kind==='plan'?remote.pending:undefined;
       if(!current||this.#editing||!pending&&!plan||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
       this.#editing=true;
       try{
@@ -864,7 +873,7 @@ export class ProjectService {
             const workspace=selectWorkspaceView(captured.workspace,current.view.id);
             if(this.#remote!==remote||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
             client.acknowledge(plan.path,plan.request);
-            remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pendingPlan=undefined;
+            remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
             return {state:this.historyState()!,workspace,outcome:'not-committed',focusContinues:false,previewExpired:
               !usesDirectCommit(plan.path,(plan.request as {direct?:boolean}).direct===true)};
           }
@@ -896,7 +905,7 @@ export class ProjectService {
         const offsetPlan=directOffset?plan?.request as {intent?:ProjectPositionOffsetIntent}:undefined;
         const focusContinues=!client.resumedPending&&result.status==='committed'&&!later&&(!!pending&&pending.action.kind==='edit'&&!!pending.action.groupId&&!pending.action.cancelGroup||!!fieldPlan?.intent?.groupId||!!offsetPlan?.intent?.groupId);
         client.acknowledge(pending?'commit':plan!.path,pending??plan!.request);
-        remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;remote.pendingPlan=undefined;
+        remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
         if(plan?.path==='commit-cut'){remote.cut=undefined;this.#cutUncertain=false;this.#cutUncertainOwner=undefined;}
         if(result.status==='committed')rememberEdit(result.projectId,fresh.sessionId,later?undefined:result.revision);
         return {state:this.historyState()!,workspace,outcome:result.status==='committed'?'committed':'not-committed',focusContinues,
@@ -945,7 +954,7 @@ export class ProjectService {
       if(!file||file.issue||!this.isActive()||remote.snapshot.readOnly)throw Error('无法直接写回原文件，请下载项目副本');
       if(!await permission)throw Error('未获得文件写入权限，请下载项目副本');
       const host=this.#check(choice,true);
-      if(remote.pending||remote.pendingPlan||!host.workspace||!matchesSnapshot(host.workspace,remote.snapshot))throw Error('项目状态尚未确认，请先检查输入');
+      if(remote.pending||!host.workspace||!matchesSnapshot(host.workspace,remote.snapshot))throw Error('项目状态尚未确认，请先检查输入');
       const snapshot=remote.snapshot;
       const output=await remote.client.export(snapshot.revision);
       const outputSha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(output.bytes)))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -977,7 +986,7 @@ export class ProjectService {
   async download(choice:ProjectChoice,filename:string):Promise<void>{
     if(this.#remote){
       const remote=this.#remote,h=this.#check(choice,true);
-      if(remote.pending||remote.pendingPlan||!h.workspace||!matchesSnapshot(h.workspace,remote.snapshot))throw Error('项目状态尚未确认，请先检查输入');
+      if(remote.pending||!h.workspace||!matchesSnapshot(h.workspace,remote.snapshot))throw Error('项目状态尚未确认，请先检查输入');
       const snapshot=remote.snapshot;
       const output=await remote.client.export(snapshot.revision);
       this.#check(choice,true);
