@@ -27,6 +27,7 @@ export const plannedReceiptKinds = Object.freeze({
   ...Object.fromEntries(planKinds.map(kind=>[kind,receiptAliases[kind]??`${kind}-intent`])),
   canvas:'canvas-link-intent',
   'change-set':'change-set-intent',
+  'change-review':'change-review-intent',
 });
 export const projectPostOperations = Object.freeze({
   preview: 'preview',
@@ -39,6 +40,9 @@ export const projectPostOperations = Object.freeze({
   'relation-context':'relationContext',
   'preview-change-set':'previewChangeSet',
   'commit-change-set':'commitChangeSet',
+  'inspect-change-review':'inspectChangeReview',
+  'decline-change-review':'declineChangeReview',
+  'commit-change-review':'commitChangeReview',
   'relation-candidates': 'relationCandidates',
   ...Object.fromEntries(Object.entries(plans).flatMap(([kind, method]) => [
     ['preview-' + kind, 'preview' + method], ['commit-' + kind, 'commit' + method],

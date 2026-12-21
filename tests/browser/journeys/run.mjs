@@ -20,7 +20,8 @@ await mkdir(dir);
 const root=await mkdtemp(join(tmpdir(),'mailuo-user-'));
 const data={name,width,height,started:new Date().toISOString(),siteHash:createHash('sha256').update(await readFile(join(site,'index.html'))).digest('hex'),
   steps:[],errors:[],outcome:'incomplete'};
-const server=await createProjectServer({root,site,token:randomUUID()});
+const token=randomUUID();
+const server=await createProjectServer({root,site,token});
 const timings=process.env.MAILUO_EVENT_TIMING==='1'?[]:null;
 let browser;
 try{
@@ -80,7 +81,8 @@ try{
     await page.goto('http://127.0.0.1:'+server.address().port);
     await button('新建项目').waitFor();
   });
-  await run({page,step,button,openProject,dir,width,height});
+  await run({page,step,button,openProject,dir,width,height,
+    serviceEnv:{MAILUO_SERVICE_URL:page.url(),MAILUO_SERVICE_ROOT:root,MAILUO_SERVICE_TOKEN:token}});
   if(data.errors.length)throw Error(data.errors.join('\n'));
   data.outcome='passed';
   await save();

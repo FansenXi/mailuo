@@ -25,6 +25,8 @@ description: 通过脉络的项目 MCP 检查并修订知识网络中的判断�
 
 ## 预览和提交
 
+若作者要在脉络中审阅，在 `project_change_preview` 中加上简短的 `reviewTitle`。收到 `awaiting-review` 后告知作者到同一会话点「审阅 Agent 提案」，到此停止。不要另建预览绕过审阅。项目内容变化后须重读并重新送审。
+
 用同一连接、`expectedRevision`、新 `requestId` 和 `operations` 调用 `project_change_preview`。逐项核对 `changes` 中的实际前后值，包括同步变化的其他视图。确认该保留的判断和证据仍在原处。没有写入授权时交付预览，停在此处。
 
 提交时只向 `project_change_commit` 传原连接、同一修订、同一请求 ID 和返回的 `previewId`。改变方案就重新预览。提交回包丢失时原样重试，核对 `receipt.committedRevision` 和当前修订。修订冲突时重新读取，禁止用旧方案覆盖其他人后来的操作。

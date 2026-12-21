@@ -29,6 +29,11 @@ const assertion = {
   fields:z.record(identity,z.unknown()).describe('仅填写这项新判断自身的字段和来源。无字段时传空对象。'),
 };
 export const changeOperations = z.array(z.discriminatedUnion('type',[
+  z.strictObject({type:z.literal('source.create'),id:newId,title:identity,locator:z.enum(['uri','url','archive_id']),location:identity})
+    .describe('登记一份有出处的新资料，初始状态为未核实。'),
+  z.strictObject({type:z.literal('record.create'),id:newId,typeId:identity,fields:z.record(identity,z.unknown()),note:z.string().optional(),
+    fieldSources:z.array(z.strictObject({fieldId:identity,sourceIds:z.array(identity).min(1)})).min(1).optional()})
+    .describe('按已有记录类型建立记录，可注明各字段的来源。图中位置用 node-display.add 单独指定。'),
   z.strictObject({type:z.literal('relation-type.derive'),fromTypeId:identity,id:newId,label:identity})
     .describe('沿用已有类型的角色与字段定义，新增一个不同名称的类型。不会改写共享类型。'),
   z.strictObject({type:z.literal('semantic.reclassify'),relationId:identity,semanticId:identity,typeId:identity})

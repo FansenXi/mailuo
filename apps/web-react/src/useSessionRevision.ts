@@ -7,6 +7,7 @@ interface RevisionHost {
   canRefresh:boolean;
   refresh:()=>Promise<void>;
   onChange:(changed:boolean)=>void;
+  onReview:(previewId?:string)=>void;
   onUnavailable:(unavailable:boolean)=>void;
 }
 
@@ -27,11 +28,12 @@ export function useSessionRevision(service:ProjectService,host:RevisionHost){
       const current=()=>active&&!latest.current.busy()&&revision===service.historyState()?.revision;
       checking=true;
       try{
-        const changed=await service.hasNewRevision();
+        const {changed,reviewId}=await service.revisionStatus();
         if(!current())return;
         const target=latest.current;
         target.onUnavailable(false);
         target.onChange(changed);
+        target.onReview(changed?undefined:reviewId);
         deferred.current=changed&&!target.canRefresh?check:undefined;
         if(changed&&target.canRefresh)await target.refresh();
       }catch{if(current())latest.current.onUnavailable(true);}

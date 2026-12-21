@@ -39,6 +39,7 @@ import {planFieldIntent,planSourceSave} from './field-intent-plan.mjs';
 import {planFieldLiterature,planSourceImport} from '../dist/workspace-commands/src/source-authoring.js';
 import {relationContext} from './project-client/relation-context.mjs';
 import {planChangeSet,changeSummary} from './project-change-set.mjs';
+import {reviewChanges} from './project-change-review.mjs';
 import {plannedReceiptKinds} from './project-operation-routes.mjs';
 import {assertManualLayerPositions,assignNewManualLayerPositions,authoredLayerLayoutMode,authoredLayerModeOf,automaticLayerConfirmation,planAuthoredLayerLayout} from '../dist/view-engine/src/authored-layer-layout.js';
 import {inspectAuthoredLayerGeometry,prepareAuthoredLayerPositions,deriveAuthoredLayerPlan,parseSpatialConfig,parseVisuals} from '../dist/spatial-engine/src/index.js';
@@ -249,7 +250,7 @@ async function bindPreviewBaseline(api,current,action,prepared){
   // A pending participant review has no complete history action yet.
   // Bind it to the same exact baseline as an already prepared preview.
   preparedActions.set(action,{digest:await digestWorkspaceSession(api,current),
-    live:new WeakRef({current,prepared})});
+    live:new WeakRef({api,current,prepared})});
 }
 async function preparePreview(api,current,requestId,action){
   const prepared=await api.prepareHistoryAction(current,{workspaceId:current.workspaceId,expectedRevision:current.revision,requestId,action});
@@ -836,7 +837,8 @@ export class LocalProjectAuthority {
 
   async revision(sessionId,clientId){
     const {session}=await this.#client(sessionId,clientId);
-    return {revision:session.currentRevision};
+    const preview=session.previews.get(session.reviewId);
+    return {revision:session.currentRevision,...(preview&&preview.revision===session.currentRevision?{reviewId:session.reviewId}:{})};
   }
 
   async listCheckpoints(sessionId,clientId){
@@ -896,23 +898,47 @@ export class LocalProjectAuthority {
   }
 
   async previewChangeSet(sessionId,clientId,input){
-    const {expectedRevision,requestId,operations}=clone(input);
+    const {expectedRevision,requestId,operations,reviewTitle}=clone(input);
+    const review=reviewTitle!==undefined;
+    if(review&&(typeof reviewTitle!=='string'||!reviewTitle.trim()||reviewTitle.length>100))throw Error('审阅标题无效');
     requireJsonValue(operations,'change set');
     const {session,api}=await this.#client(sessionId,clientId);
     return this.#enqueue(session,async()=>{
       if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
       const current=await api.loadWorkspaceSession(session.manifest.projectId);
       if(current.revision!==expectedRevision)throw Error('工作区已变化，请重新预览');
+      if(review&&session.previews.get(session.reviewId)?.revision===expectedRevision)
+        throw Error('项目已有待审提案，请先在编辑器中处理。');
       const action=planChangeSet(current.workspace,operations);
       requireAction(action);
       const changes=changeSummary(await preparePreview(api,current,requestId,action));
       const previewId=randomUUID();
       // The token identifies one private action. Confirmation never takes a
       // second editable payload, even after reconnecting to replay a receipt.
-      registerPreview(session,previewId,{kind:'change-set',clientId,revision:expectedRevision,
-        requestId,intent:{previewId},action,canCommit:true});
-      return {revision:expectedRevision,previewId,changes:clone(changes)};
+      registerPreview(session,previewId,{kind:review?'change-review':'change-set',clientId,revision:expectedRevision,
+        requestId,intent:{previewId},action,canCommit:true,
+        ...(review?{review:{title:reviewTitle.trim(),changes:reviewChanges(current.workspace,changes)}}:{})});
+      if(review)session.reviewId=previewId;
+      return {revision:expectedRevision,previewId,changes:clone(changes),...(review?{status:'awaiting-review'}:{})};
     });
+  }
+
+  async #review(sessionId,clientId,{previewId},decline){
+    const {session}=await this.#client(sessionId,clientId);
+    return this.#enqueue(session,()=>{
+      const pending=session.previews.get(previewId);
+      if(previewId!==session.reviewId||pending?.kind!=='change-review'||pending.clientId===clientId||
+          pending.revision!==session.currentRevision)throw Error('提案已失效，请重新预览。');
+      if(decline){session.previews.delete(previewId);return {status:'declined'};}
+      return {...clone(pending.review),previewId,expectedRevision:pending.revision,requestId:pending.requestId};
+    });
+  }
+  inspectChangeReview(sessionId,clientId,input){return this.#review(sessionId,clientId,input,false);}
+  declineChangeReview(sessionId,clientId,input){return this.#review(sessionId,clientId,input,true);}
+  commitChangeReview(sessionId,clientId,input,replyFormat){
+    if(Object.keys(input).some(key=>!['expectedRevision','requestId','previewId'].includes(key))||typeof input.previewId!=='string')
+      throw Error('只能确认已审阅的提案。');
+    return this.#commitPlanned(sessionId,clientId,{...input,intent:{previewId:input.previewId}},'change-review',replyFormat);
   }
 
   async commitChangeSet(sessionId,clientId,input,replyFormat){
@@ -1558,7 +1584,9 @@ export class LocalProjectAuthority {
       preview=session.previews.get(input.previewId);
       const matches=kind==='copy'?sameValue(preview?.request,input.request):sameValue(preview?.intent,input.intent);
       captured=preparedActions.get(preview?.action);
-      if(!preview||preview.kind!==kind||preview.clientId!==clientId||preview.revision!==input.expectedRevision||preview.requestId!==input.requestId||
+      // A proposal is handed to another client; a private preview stays with its creator.
+      const authorized=kind==='change-review'?session.reviewId===input.previewId&&preview?.clientId!==clientId:preview?.clientId===clientId;
+      if(!preview||preview.kind!==kind||!authorized||preview.revision!==input.expectedRevision||preview.requestId!==input.requestId||
         !matches||captured&&captured.digest!==stored.digest||kind==='cut'&&session.cuts.get(clientId)!==preview.controller)
         throw Error('操作预览已失效，请重新预览');
       if(!preview.canCommit&&!(kind==='participants'&&preview.choiceKeys&&input.resolutions!==undefined))
@@ -1567,7 +1595,8 @@ export class LocalProjectAuthority {
         throw Error(kind==='layer-action'?'启用自动排布会删除作者坐标，请先确认。':'移动节点后，本图层将转为手动排布。请先确认。');
     }
     if(stored.revision!==input.expectedRevision)throw Error('操作预览已失效，请重新预览');
-    const live=captured?.live.deref();
+    // A reviewer has its own history API. Reuse only sessions owned by that API.
+    const cached=captured?.live.deref(),live=cached?.api===api?cached:undefined;
     const current=live?.current??await api.loadWorkspaceSession(session.manifest.projectId,stored);
     if(!live&&(current.revision!==input.expectedRevision||await digestWorkspaceSession(api,current)!==stored.digest))
       throw Error('操作预览已失效，请重新预览');

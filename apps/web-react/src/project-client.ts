@@ -181,11 +181,12 @@ export class ProjectClient {
   async snapshot():Promise<RemoteProjectSnapshot> {
     return ProjectClient.value(await this.request('snapshot'));
   }
-  async revision():Promise<number>{
-    const result=await ProjectClient.value<{revision:number}>(await this.request('revision'));
+  async status(){
+    const result=await this.get<{revision:number;reviewId?:string}>('revision');
     if(!Number.isSafeInteger(result.revision)||result.revision<0)throw Error('项目修订不可用');
-    return result.revision;
+    return result;
   }
+  async revision():Promise<number>{return (await this.status()).revision;}
   async preview(input:RemoteHistoryRequest):Promise<{revision:number;changes:unknown[]}> {
     return ProjectClient.value(await this.request('preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}));
   }

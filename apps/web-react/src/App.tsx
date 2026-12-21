@@ -2,6 +2,7 @@ import {useCanvasSelection} from './useCanvasSelection';
 import {SourceLink} from './SourceLink';
 import {SourceSearch} from './SourceSearch';
 import {createEditActivity} from './edit-activity';
+import {AgentReview} from './AgentReview';
 import {useSessionRevision} from './useSessionRevision';
 import {EditButton,GuardedButton} from './EditButton';
 import {createPanelReader,displayLabels,type EditorPanelData} from './editor-panel-data';
@@ -5161,12 +5162,14 @@ function App(){
   const explicitRecordLayer=recordLayerId?authoredConfig?.layers.find(layer=>layer.id===recordLayerId):undefined;
   const canRefreshSession=!editors.windows.length&&!historyDraftBlocked&&!recoveredLiveDraft&&!hasBatchPositionDraft&&!fusionDraftDirty&&
     !canvasCreateDraft&&!stylePanelOpen&&!nodeStyleOpen&&!copyPanelOpen&&!projectPreparing;
+  const [reviewId,setReviewId]=useState<string>();
+  useLayoutEffect(()=>setReviewId(undefined),[projectSessionId,projectRevision]);
   useSessionRevision(projectService,{
     // Only the original request can resolve a lost reply.
     session:startPage||historyOutcome?undefined:projectSessionId,
     busy:()=>layerActivity.pending()||writingWorkspace.current||!!livePendingRef.current,
     canRefresh:canRefreshSession,refresh:refreshProjectFromService,
-    onChange:setExternalRevision,onUnavailable:setServiceUnavailable,
+    onChange:setExternalRevision,onUnavailable:setServiceUnavailable,onReview:setReviewId,
   });
   contextRestoreDraftGuard.current=editorDraftDirty||positionHistoryDraft||layerHistoryDraft||edgeHistoryDraft||nodeHistoryDraft||contextHistoryDraft||
     hasBatchPositionDraft||!!canvasCreateDraft||projectPreparing;
@@ -5821,6 +5824,12 @@ function App(){
     pendingOutcome={historyOutcome?.session===draftSession} onRecover={async()=>{const result=await recoverHistoryOutcome(message=>{throw Error(message);});return result?.outcome;}}/>}
     {historyOutcome?.session===draftSession&&!topicDialogOpen&&!historyOutcome.writerId&&<div role="alert">{historyOutcome.message} <button type="button" disabled={livePending} onClick={()=>void recoverHistoryOutcome()}>重新读取项目</button></div>}
     {serviceUnavailable&&<div role="status">项目服务暂时不可用，当前输入仍然保留。</div>}
+    {reviewId&&ws&&!historyOutcome&&<AgentReview key={reviewId} id={reviewId} service={projectService}
+      blocked={!canRefreshSession||projectReadOnly||externalRevision||!!livePending||historyPending||editorDraftDirty||!!projectNameDraft}
+      finish={message=>{setReviewId(undefined);setNotice(message);}}
+      accept={review=>commitUnifiedHistory(ws,{kind:'edit',operations:[]},()=>latestWorkspace.current===ws&&
+        projectService.historyState()?.revision===review.expectedRevision,undefined,undefined,undefined,undefined,
+        ()=>projectService.commitReview(review))}/>}
     {externalRevision&&!historyOutcome&&<div role="status">当前会话有新修改。{canRefreshSession?'正在读取会话更新。':'请先处理当前输入，再读取会话更新。'}</div>}
     {pendingBannerItems.length>0&&<section role="status" aria-label="待处理输入"><p>有尚未生效的输入，请返回原位置后按回车或继续修改以应用。</p>
       {pendingBannerItems.map((item,index)=>{

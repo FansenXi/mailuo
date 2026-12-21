@@ -1,0 +1,16 @@
+.review-slot { display:flex; justify-content:center; padding:3px; background:var(--ml-panel); }
+.review-slot > button { border-color:var(--ml-accent,#e4bb71); }
+.agent-review { color:inherit; width:min(700px,94vw); max-height:88vh; border:1px solid var(--ml-line); border-radius:9px; background:var(--ml-panel,#191e23); }
+.agent-review[open] { display:flex; flex-direction:column; gap:12px; }
+.agent-review::backdrop { background:#0008; }
+.agent-review section { min-height:0; overflow:auto; }
+.agent-review article { padding:12px 0; border-top:1px solid var(--ml-line); }
+.agent-review h2,.agent-review h3 { margin:0 0 8px; overflow-wrap:anywhere; font-size:16px; }
+.agent-review h3 { font-size:14px; }
+.agent-review details { margin:5px 0 0; color:var(--ml-text-muted); }
+.agent-review article p { margin:4px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.agent-review summary { cursor:pointer; }
+.agent-review pre { font:inherit; padding:8px; background:#0002; white-space:pre-wrap; overflow-wrap:anywhere; }
+.agent-review footer { display:flex; justify-content:end; gap:8px; }
+.review-notes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.review-notes pre:last-child { background:#468e742d; }

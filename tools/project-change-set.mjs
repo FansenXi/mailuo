@@ -2,6 +2,7 @@ import {existingSemantics} from '../dist/core-model/src/relation-semantics.js';
 import {sourceReferenceIssues} from '../dist/core-model/src/source-references.js';
 import {deriveRelationType,reclassifySemantic} from '../dist/workspace-commands/src/relation-reclassification.js';
 import {sameValue} from '../dist/workspace-commands/src/value-equality.js';
+import {planSourceSave} from './field-intent-plan.mjs';
 import {changeOperations} from './project-client/change-schema.mjs';
 
 // Translate narrow authoring operations only. The normal history planner
@@ -9,6 +10,7 @@ import {changeOperations} from './project-client/change-schema.mjs';
 export function planChangeSet(workspace, input) {
   const edits=changeOperations.parse(input);
   const types=[...workspace.schema.relationTypes];
+  const records=new Map(workspace.records.map(r=>[r.id,r]));
   const relations=new Map(workspace.relations.map(item=>[item.id,item]));
   const reserved=new Set(workspace.relations.flatMap(r=>[r.id,...r.mailuoSemantics?.sourceRelationIds??[]]));
   const sources=new Map(workspace.sources.map(item=>[item.id,item]));
@@ -19,6 +21,34 @@ export function planChangeSet(workspace, input) {
     return type;
   };
   for(const edit of edits) {
+    if(edit.type==='source.create'){
+      if(sources.has(edit.id))throw Error('来源 ID 已在使用 '+edit.id);
+      const {id,type,...intent}=edit;
+      const [operation]=planSourceSave(workspace,intent,id).operations;
+      sources.set(id,operation.value);operations.push(operation);
+      continue;
+    }
+    if(edit.type==='record.create'){
+      if(records.has(edit.id))throw Error('记录 ID 已在使用 '+edit.id);
+      const definition=workspace.schema.recordTypes.find(t=>t.id===edit.typeId);
+      if(!definition)throw Error('找不到记录类型 '+edit.typeId);
+      const fields=new Set(definition.fields.map(f=>f.id));
+      for(const key of Object.keys(edit.fields))if(!fields.has(key))throw Error('记录类型没有该字段 '+key);
+      const issues=sourceReferenceIssues(edit.fields,definition.fields,sources);
+      if(issues.length)throw Error(issues.join('、'));
+      const cited=new Set();
+      for(const {fieldId,sourceIds} of edit.fieldSources??[]){
+        if(cited.has(fieldId)||!Object.hasOwn(edit.fields,fieldId)||new Set(sourceIds).size!==sourceIds.length||
+          sourceIds.some(id=>!sources.has(id)))throw Error('请核对字段和来源 '+fieldId);
+        cited.add(fieldId);
+      }
+      const value={id:edit.id,typeId:edit.typeId,schemaVersion:definition.version,fields:edit.fields,
+        ...(edit.note===undefined?{}:{mailuoNote:edit.note}),
+        ...(edit.fieldSources?{mailuoFieldSources:{format:'mailuo-field-sources',version:1,fields:edit.fieldSources}}:{})};
+      operations.push({type:'record.upsert',value});
+      records.set(edit.id,value);notes.add(edit.id);
+      continue;
+    }
     if(edit.type==='relation-type.derive'){
       const value=deriveRelationType(types,edit.fromTypeId,edit.id,edit.label);
       types.push(value);
@@ -26,7 +56,7 @@ export function planChangeSet(workspace, input) {
       continue;
     }
     if(edit.type==='record.note.set'){
-      const record=workspace.records.find(item=>item.id===edit.recordId);
+      const record=records.get(edit.recordId);
       if(!record||notes.has(record.id))throw Error('请为每条已有记录提供一次完整笔记。');
       if(record.mailuoNote!==undefined&&typeof record.mailuoNote!=='string')throw Error('无法识别原笔记格式。');
       if((record.mailuoNote??'')===edit.note)throw Error('笔记未变化，请移除此操作。');

@@ -154,3 +154,16 @@ if ($LASTEXITCODE -ne 0) { throw '图层预览失败' }
 | `tools/local-project-server.mjs` | 服务端 HTTP 路由，进入项目会话和领域事务 |
 
 运行 `npm run build:core` 后执行 `node --test tests/runtime/project-clients.test.mjs`。该测试启动隔离的 Node 服务、CLI 子进程和官方 SDK 的 stdio 客户端，以带附件的书页和牛顿案例副本检查工具发现、增量图层编辑、跨入口撤销、重启后按原请求重试、重做和导出重开。
+
+### 交给作者审阅
+
+在 `project_change_preview` 中传入 `reviewTitle`（1 至 100 个字符），服务返回 `awaiting-review`。作者在同一项目会话中点「审阅 Agent 提案」，核对实际改动后选择「接受全部修改」或「拒绝」。接受只产生一条撤销记录。拒绝不写入项目。每次只保留一个待审提案，项目发生变更或服务重启后需要重新预览。
+
+已送审的预览不能再通过 `project_change_commit` 确认。省略 `reviewTitle` 沿用私有预览协议。此流程用于协作，拥有本机服务凭据的客户端仍可另行调用写入接口。
+
+资料整理可以在同一批中组合下列操作，再接 `node-display.add`、关系或笔记操作。按依赖顺序先登记来源，再引用其 ID。
+
+| 操作 | 字段 |
+| --- | --- |
+| `source.create` | `id, title, locator, location`，定位字段 `locator` 可选 `uri`、`url`、`archive_id`。新来源标记为未核实 |
+| `record.create` | `id, typeId, fields`，可选 `note` 与 `fieldSources: [{fieldId,sourceIds}]`。类型须已存在，字段出处必须能定位到同项目的来源 |

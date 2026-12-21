@@ -87,6 +87,10 @@ export interface ProjectFileState {
   name:string;fileName?:string;sessionId:string;canSave:boolean;readOnly:boolean;originalSha256:string;
   issue?:FileWriteIssue;written:boolean;detached?:boolean;visibilityOnly?:true;
 }
+export interface ChangeReview {
+  previewId:string;expectedRevision:number;requestId:string;title:string;
+  changes:Array<{kind:string;id:string;label:string;lines:string[];before:Record<string,unknown>|null;after:Record<string,unknown>|null}>;
+}
 export interface ProjectHistoryState {key:string;workspaceId:string;revision:number;canUndo:boolean;canRedo:boolean;}
 export interface ProjectServiceView {hasWorkspace:boolean;revision:number;pendingDraft:boolean;}
 type DesiredField={field:string;present:boolean;value:unknown};
@@ -188,11 +192,27 @@ export class ProjectService {
     return this.#host();
   }
   historyState():ProjectHistoryState|undefined {const remote=this.#remote;if(!remote)return;const s=remote.snapshot;return {key:`remote:${remote.client.sessionId}`,workspaceId:s.projectId,revision:s.revision,canUndo:s.canUndo,canRedo:s.canRedo};}
-  async hasNewRevision():Promise<boolean>{
+  async revisionStatus(){
     const remote=this.#remote;if(!remote)throw Error('项目服务尚未连接');
-    const revision=await remote.client.revision();
+    const {revision,reviewId}=await remote.client.status();
     if(this.#remote!==remote)throw Error('项目会话已变化');
-    return revision!==remote.snapshot.revision;
+    return {changed:revision!==remote.snapshot.revision,reviewId};
+  }
+  async inspectReview(previewId:string){
+    const remote=this.#remote;
+    if(!remote)throw Error('项目服务尚未连接');
+    const review=await remote.client.post<ChangeReview>('inspect-change-review',{previewId});
+    if(remote!==this.#remote||review.expectedRevision!==remote.snapshot.revision||review.previewId!==previewId)
+      throw Error('项目已变化，请重新审阅。');
+    return review;
+  }
+  async declineReview(previewId:string){
+    const remote=this.#remote;
+    if(!remote)throw Error('项目服务尚未连接');
+    await remote.client.post('decline-change-review',{previewId});
+  }
+  commitReview({previewId,expectedRevision,requestId}:ChangeReview){
+    return this.#commitRemotePlan('commit-change-review',{previewId,expectedRevision,requestId},expectedRevision);
   }
   async bindRemote(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,expected?:ProjectChoice):Promise<Workspace>{
     const reader=createProjectWorkspaceReader();

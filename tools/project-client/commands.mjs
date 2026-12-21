@@ -85,8 +85,9 @@ export const commands = {
   relation_context: descriptor('按一条关系或一条记录的 ID 查项目当前修订。返回各项语义、角色、参与者、类型定义、各图显示、已知直接引用及证据。relationId 和 recordId 只传一个。', {
     ...connection, relationId:identity.optional(), recordId:identity.optional(),
   }, (http, {sessionId,clientId,...query}) => post(http,{sessionId,clientId},'relation-context',query)),
-  change_preview: descriptor('预览一组改稿操作，不写入项目。先查 project_relation_context 和 project_layer_targets。核对返回的实际变更后用 project_change_commit。每位客户端仅保留本类最新预览。', {
+  change_preview: descriptor('预览一组改稿操作，不写入项目。先查 project_relation_context 和 project_layer_targets。填写 reviewTitle 将提案送到编辑器交由作者接受或拒绝，不能用 project_change_commit 提交。省略时为私有预览。', {
     ...connection, ...version, operations:changeOperations,
+    reviewTitle:z.string().trim().min(1).max(100).optional().describe('在编辑器中请求作者审阅的标题。每个会话同时只接受一个待审提案。'),
   }, (http, {sessionId,clientId,...request}) => post(http,{sessionId,clientId},'preview-change-set',request)),
   change_commit: descriptor('一次提交 project_change_preview 已核对的完整预览。传同一客户端、修订、请求 ID 和 previewId。回复丢失时原样重试。过期时重读并重新预览。', {
     ...connection, ...version, previewId:id,
