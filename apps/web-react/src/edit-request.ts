@@ -52,7 +52,7 @@ export interface DraftContext {
 
 export interface Recovery {
   draft?:{session:string;viewId:string;kind:'record'|'relation'|'source';id:string;typeId:string;draftRevision:number;wasNew:boolean;fieldIds:string[];groupId?:string;input?:LiveInputReceipt;canvasDraft?:CanvasCreateDraft};
-  batch?:{session:string;viewId:string;query:string;group:SearchBatchGroup;selection:CanvasSelectionItem[];draftRevision:number;targets:{kind:'record';id:string;fields:string[]}[];input?:LiveInputReceipt<string>};
+  batch?:{session:string;viewId:string;query:string;group:SearchBatchGroup;selection:CanvasSelectionItem[];draftRevision:number;input?:LiveInputReceipt<string>};
   context?:{session:string;viewId:string;id:string;draftRevision:number;groupId:string;group:ContextGroup;input?:LiveInputReceipt<string>};
   position?:{session:string;viewId:string;group:BatchPositionGroup;draftRevision:number;input?:LiveInputReceipt<string>};
   singlePosition?:SinglePositionIntent;
@@ -66,19 +66,6 @@ function matchingGroup<T extends {id:string;historyId?:string}>(id:string|undefi
   if(!id)return;
   if(hint&&(hint.historyId??hint.id)===id)return hint;
   if(active&&(active.historyId??active.id)===id)return active;
-}
-
-function batchTargets(group:SearchBatchGroup,changes:readonly unknown[]){
-  const fields=new Map<string,Set<string>>();
-  for(const option of group.options)for(const id of option.recordIds){
-    if(!fields.has(id))fields.set(id,new Set());
-    fields.get(id)!.add(option.field.id);
-  }
-  const ids=changes.length?changes.flatMap(change=>{
-    const op=change as {type?:string;value?:{id?:unknown}}|undefined;
-    return op?.type==='record.upsert'&&typeof op.value?.id==='string'?[op.value.id]:[];
-  }):[...fields.keys()];
-  return ids.map(id=>({kind:'record' as const,id,fields:[...fields.get(id)??[]]}));
 }
 
 // Resolve field diffs against the immutable pre-edit workspace only if the
@@ -126,10 +113,7 @@ export function captureRecovery(ws:Workspace,session:string,request:EditRequest,
     const outcome:Recovery={singlePosition:request.singlePosition};
     const origin=entityOrigin(ws,ctx,request,changes);
     if(origin)outcome.draft={...base,...origin,wasNew:origin.wasNew??false,groupId,canvasDraft};
-    if(batch&&selection){
-      const targets=batchTargets(batch,edit?.cancelGroup?[]:changes);
-      if(targets.length)outcome.batch={...base,group:batch,selection,query:batch.query,targets};
-    }
+    if(batch&&selection)outcome.batch={...base,group:batch,selection,query:batch.query};
     if(position)outcome.position={...base,viewId:position.viewId,group:position};
     if(context&&groupId){
       const op=changes.find(item=>item&&typeof item==='object'&&'type' in item&&item.type==='context.upsert') as

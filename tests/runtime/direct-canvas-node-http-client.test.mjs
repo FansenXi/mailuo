@@ -188,3 +188,22 @@ test('a confirmed rename promotes that session, but unchanged or failed renames 
   await assert.rejects(service.renameProject(''),/项目名称/);assert.equal(local.get(key),undefined);
   await service.renameProject('修改后名称');assert.equal(local.get(key),opened.client.sessionId);
 });
+
+test('a lost undo reply followed by a peer redo cannot replace a live form draft',async t=>{
+  const {service,host,opened,loseNext,directory}=await fixture(t);
+  const plan=await service.previewCanvasNode('default',input,0,()=>true);
+  host.workspace=(await service.commitCanvasNode(plan)).workspace;
+  loseNext('commit');
+  await assert.rejects(service.edit({kind:'undo'}),ProjectEditOutcomeError);
+  const original=opened.client.pending().request.requestId;
+  const peer=new LocalProjectAuthority(directory),connected=await peer.connect(opened.client.sessionId);
+  await peer.commit(connected.sessionId,connected.clientId,{expectedRevision:2,requestId:randomUUID(),action:{kind:'redo'}});
+  await assert.rejects(service.recoverEditOutcome(()=>true,{protectRevision:true}),/其他操作已修改工作区/);
+  assert.equal(opened.client.pending().request.requestId,original);
+  assert.throws(()=>service.requireResolvedEdit(),ProjectEditOutcomeError);
+  const confirmed=await service.recoverEditOutcome(()=>true,{protectRevision:false});
+  assert.equal(confirmed.superseded,true);
+  assert.equal(confirmed.state.revision,3);
+  assert.equal(confirmed.workspace.editor.snapshot.records.get(plan.recordId).fields.name,input.name);
+  assert.equal(opened.client.pending(),undefined);
+});

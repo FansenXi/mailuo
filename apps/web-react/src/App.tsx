@@ -11,7 +11,7 @@ import {AgentReview} from './AgentReview';
 import {useSessionRevision} from './useSessionRevision';
 import {EditButton,GuardedButton} from './EditButton';
 import {createPanelReader,displayLabels,type EditorPanelData} from './editor-panel-data';
-import {recoveryFieldValues} from './recovery-field-values';
+import {recoveryScope} from './recovery-scope';
 import {evidenceStatusLabel} from './evidence-status';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react';
 import type {ChangeEvent,KeyboardEvent as ReactKeyboardEvent} from 'react';
@@ -539,7 +539,7 @@ function App(){
       if(!captured.bases)captured.bases=records.map(record=>structuredClone(record));
       const nextFields=(record:RecordEntity)=>{const fields={...record.fields};for(const [id,value] of updates.get(record.id)??[])if(value===undefined)delete fields[id];else fields[id]=value;return fields;};
       const unchanged=captured.bases.every(record=>sameValue(record.fields,nextFields(record)));
-      if(unchanged){projectService.requireResolvedEditForRevert(captured.options.flatMap(option=>option.recordIds.map(id=>({kind:'record' as const,id,field:option.field.id}))));if(captured.committed){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},batch:captured,input});captured.committed=false;}}
+      if(unchanged){projectService.requireResolvedEdit();if(captured.committed){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},batch:captured,input});captured.committed=false;}}
       else if(records.some(record=>!sameValue(record.fields,nextFields(record)))){
         const edits=records.flatMap(record=>[...(updates.get(record.id)??[])].map(([field,value])=>({kind:'record' as const,id:record.id,typeId:record.typeId,field,definition:recordTypes.get(record.typeId)!.fields.find(item=>item.id===field)!,...(listAction?{op:listAction.kind==='add'?'add-source' as const:'remove-source' as const,value:listAction.sourceId}:value===undefined?{op:'remove' as const}:{op:'set' as const,value})})));
         await publishFieldInput(current,input,{groupId:historyId,edits},captured);captured.committed=true;
@@ -568,12 +568,12 @@ function App(){
       const included=input?invalidPositionValues.includedIncomplete(input,currentPosition):undefined;
       const intent:SinglePositionIntent={session:captured.session,viewId,recordId,displayId,axis,groupId,group:captured,input};
       let historyId=liveInputs.group(groupId)?.historyId??groupId;
-      if(cancel&&(!included||currentPosition?.[included.axis]===included.value)){projectService.requireResolvedGroupForRevert(historyId);if(captured.committed){
+      if(cancel&&(!included||currentPosition?.[included.axis]===included.value)){projectService.requireResolvedEdit();if(captured.committed){
         if(await projectService.canCancelGroup(historyId)){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},input,singlePosition:intent});captured.committed=false;if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}
         captured.committed=false;liveInputs.rebase(groupId);historyId=liveInputs.group(groupId)?.historyId??groupId;
       }else if(currentPosition?.[axis]===value[axis]){if(input&&included&&currentPosition)invalidPositionValues.confirmIncluded(input,currentPosition);if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}}
       const position=axis==='x'?{x:value.x,y:included?.axis==='y'?included.value:currentPosition?.y??value.y}:{x:included?.axis==='x'?included.value:currentPosition?.x??value.x,y:value.y};
-      if(currentPosition?.x===position.x&&currentPosition.y===position.y){projectService.requireResolvedGroupForRevert(groupId);if(input&&included)invalidPositionValues.confirmIncluded(input,currentPosition);if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}
+      if(currentPosition?.x===position.x&&currentPosition.y===position.y){projectService.requireResolvedEdit();if(input&&included)invalidPositionValues.confirmIncluded(input,currentPosition);if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}
       if(node){
         // An explicitly automatic layer may still carry dormant author coordinates.
         const base=automatic?scenePosition:node.position??scenePosition;
@@ -621,7 +621,7 @@ function App(){
         liveInputs.settle(input,'applied');onApplied?.();refreshLiveInputs();
       };
       if(cancel){
-        projectService.requireResolvedGroupForRevert(historyId);
+        projectService.requireResolvedEdit();
         if(committed)await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},input});
         finish(false);return;
       }
@@ -629,7 +629,7 @@ function App(){
         const layerId=input.target.path[1];
         const inspected=inspectAuthoredDisplay(view),layer=inspected.status==='authored'?inspected.config.layers.find(item=>item.id===layerId):undefined;
         if(!layer)throw Error('图层已不存在');
-        if(layer.name===input.value){projectService.requireResolvedGroupForRevert(historyId);finish(committed);return;}
+        if(layer.name===input.value){projectService.requireResolvedEdit();finish(committed);return;}
         const plan=await projectService.previewLayerAction(viewId,undefined,{type:'rename-layer',id:layer.id,name:input.value},historyId,publishingInput(current,input));
         if(latestWorkspace.current!==current)throw Error('工作区已变化，请保留输入。');
         await submitEdit(current,{commit:()=>projectService.commitLayerAction(plan),groupId:historyId,input});
@@ -638,13 +638,13 @@ function App(){
         const otherDraft=lastNonStyleDraft.current;
         const ownsInput=()=>liveInputs.isPublishing(input)&&lastNonStyleDraft.current===otherDraft&&latestWorkspace.current===current;
         const plan=await projectService.previewLiveStyle({operation:value.operation,before:value.before,anchor:value.anchor,...(value.effectiveBefore!==undefined?{effectiveBefore:value.effectiveBefore}:{})},historyId,ownsInput);
-        if(plan.unchanged){projectService.requireResolvedGroupForRevert(historyId);finish(committed);return;}
+        if(plan.unchanged){projectService.requireResolvedEdit();finish(committed);return;}
         if(latestWorkspace.current!==current)throw Error('工作区已变化，请保留输入。');
         await submitEdit(current,{commit:()=>projectService.commitLiveStyle(plan),groupId:historyId,changes:[value.operation],input});
       }else if(input.target.kind==='context-pin'){
         const value=JSON.parse(input.value) as {pin:LiveContextPin;before:unknown};
         const plan=await projectService.previewContext({kind:'pin',pin:value.pin},historyId,value.before,publishingInput(current,input));
-        if(plan.unchanged){projectService.requireResolvedGroupForRevert(historyId);finish(committed);return;}
+        if(plan.unchanged){projectService.requireResolvedEdit();finish(committed);return;}
         if(latestWorkspace.current!==current)throw Error('工作区已变化，请保留输入。');
         await submitEdit(current,{commit:()=>projectService.commitContext(plan),groupId:historyId,input});
       }else throw Error('输入与视图编辑目标不一致。');
@@ -748,10 +748,10 @@ function App(){
       const submitted=normalize(structuredClone(document)),previous=input?.previous?normalize(JSON.parse(input.previous) as ResearchContextDocument):undefined;
       const candidate=previous?mergeLiveInput(previous,submitted,normalize(structuredClone(existing)),sameValue) as ResearchContextDocument:submitted;
       if(sameValue(normalize(structuredClone(candidate)),original,true)){
-        projectService.requireResolvedGroupForRevert(historyId);
+        projectService.requireResolvedEdit();
         if(captured.committed){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},input});captured.committed=false;}if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;
       }
-      if(sameValue(normalize(structuredClone(candidate)),normalize(structuredClone(existing)),true)){projectService.requireResolvedGroupForRevert(historyId);if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}
+      if(sameValue(normalize(structuredClone(candidate)),normalize(structuredClone(existing)),true)){projectService.requireResolvedEdit();if(input)liveInputs.settle(input,'applied');refreshLiveInputs();return;}
       Object.assign(candidate.context,{version:captured.version,updatedAt:captured.at,createdAt:original.context.createdAt,
         revisionHistory:[...original.context.revisionHistory,{revision:captured.version,author:candidate.context.author,at:captured.at,summary:'编辑研究语境',ops:1}]});
       const encoded=JSON.parse(JSON.stringify(candidate)) as ResearchContextDocument;
@@ -1841,8 +1841,9 @@ function App(){
     }:undefined);
     const batch=recovery.current.batch;
     const viewDraft=recovery.current.view,styleDraft=recovery.current.style,pinDraft=recovery.current.pin,positionDraft=recovery.current.position,singlePosition=recovery.current.singlePosition,contextDraft=recovery.current.context;
-    const styleInputs=liveInputs.pending(session).filter((item):item is LiveInputReceipt<string>=>item.target.kind==='style'&&typeof item.value==='string');
-    const pendingPins=liveInputs.pending(session).filter((item):item is LiveInputReceipt<string>=>item.target.kind==='context-pin'&&typeof item.value==='string');
+    const receipts=liveInputs.pending(session);
+    const styleInputs=receipts.filter((item):item is LiveInputReceipt<string>=>item.target.kind==='style'&&typeof item.value==='string');
+    const pendingPins=receipts.filter((item):item is LiveInputReceipt<string>=>item.target.kind==='context-pin'&&typeof item.value==='string');
     const pinMatches=()=>!!pinDraft&&pinDraft.session===session&&current.viewEditors.some(item=>item.view.id===pinDraft.viewId)&&(pendingPins.some(item=>LiveInputCoordinator.key(item.target)===LiveInputCoordinator.key(pinDraft.input.target))||liveInputs.uncertain(session)?.sequence===pinDraft.input.sequence);
     const trackedPin=pinMatches();
     const styleMatches=()=>!!styleDraft&&styleDraft.session===session&&current.viewEditors.some(item=>item.view.id===styleDraft.viewId)&&(styleInputs.some(item=>LiveInputCoordinator.key(item.target)===LiveInputCoordinator.key(styleDraft.input.target))||liveInputs.uncertain(session)?.sequence===styleDraft.input.sequence);
@@ -1856,7 +1857,7 @@ function App(){
     const positionMatches=()=>!!positionDraft&&positionDraft.session===session&&current.viewEditors.some(item=>item.view.id===positionDraft.viewId)&&batchPositionDrafts.get(batchPositionDraftKey(session,positionDraft.viewId,positionDraft.group.selection,positionDraft.group.axis))===positionRaw&&relatedPositions.every(([key],index)=>batchPositionDrafts.has(key)&&batchPositionDrafts.get(key)===positionRaws[index]?.[1]);
     const trackedPosition=positionMatches();
     const singleKey=singlePosition&&JSON.stringify([session,singlePosition.viewId,singlePosition.recordId,singlePosition.displayId]);
-    const allPositionInputs=liveInputs.pending(session).filter((item):item is LiveInputReceipt<string>=>item.target.kind==='position'&&typeof item.value==='string');
+    const allPositionInputs=receipts.filter((item):item is LiveInputReceipt<string>=>item.target.kind==='position'&&typeof item.value==='string');
     const singleInputs=singleKey?(['x','y'] as const).flatMap(axis=>{const item=invalidPositionValues.receipt(singleKey,axis);return item?[item]:[]}):[];
     const singleMatches=()=>!!singlePosition&&singlePosition.session===session&&!!singleKey&&singleInputs.length>0&&singleInputs.every(item=>invalidPositionValues.receipt(singleKey,item.target.path.at(-1) as 'x'|'y')?.sequence===item.sequence);
     const trackedSingle=singleMatches();
@@ -1879,57 +1880,23 @@ function App(){
     const canAdopt=()=>session===currentSession()&&draftClock.current===draftRevision&&latestWorkspace.current===current&&modeRef.current===recoveryMode&&selectedRecordRef.current===recoverySelected&&sameValue(canvasSelectionRef.current,recoverySelection)&&
       (!tracked||targetMatches())&&(!trackedBatch||batchMatches())&&(!trackedView||viewMatches())&&(!trackedStyle||styleMatches())&&(!trackedPin||pinMatches())&&(!trackedPosition||positionMatches())&&(!trackedSingle||singleMatches())&&(!trackedContext||contextMatches())&&!hasOtherDraft();
     try{
-      const sourceField= pending?.kind==='source'&&pending.fieldIds.length===1&&['title','url','uri','archive_id'].includes(pending.fieldIds[0]!)?pending.fieldIds[0]:undefined;
-      const desiredFields=(kind:'record'|'relation'|'source',id:string,fields:readonly string[])=>{
-        const channel=kind==='record'?invalidRecordValues:kind==='relation'?invalidRelationValues:invalidSourceValues;
-        return recoveryFieldValues(kind,fields,field=>channel.get(JSON.stringify([session,id,field])),()=>{
-          const entity=kind==='record'?editorData(current).snapshot.records.get(id):workspaceRelation(current,id);
-          const type=entity&&(kind==='record'?current.editor.schema.getRecordType(entity.typeId):current.editor.schema.getRelationType(entity.typeId));
-          return type?.fields;
-        },parseFieldValue);
-      };
       const literature=recovery.current.literature;
-      const positionTarget=trackedPosition&&positionDraft?{kind:'batch-position' as const,viewId:positionDraft.viewId,axis:positionDraft.group.axis,items:positionDraft.group.selection.map(item=>{const inspection=inspectAuthoredDisplay(positionDraft.group.baseView!);const node=inspection.status==='authored'&&inspection.config.nodeDisplays.find(node=>node.id===item.nodeDisplayId&&node.entityId===item.recordId);if(!node)throw Error('位移目标无法核对，请保留输入。');return {id:node.id,entityId:node.entityId,layerId:node.layerId};})}:undefined;
-      const contextPendingInputs=trackedContext&&contextDraft?contextInputs.entries().map(entry=>entry.receipt as LiveInputReceipt<string>).filter(item=>item.target.session===session&&item.target.path[0]===contextDraft.id):[];
-      const batchRaw=trackedBatch&&batch?invalidSearchBatchValues.get(batchDraftKey(batch.session,batch.viewId,batch.group.options)):undefined;
-      const singleTarget=trackedSingle&&singlePosition?{kind:'node-position' as const,viewId:singlePosition.viewId,recordId:singlePosition.recordId,displayId:singlePosition.displayId,axes:singleInputs.map(item=>{const axis=item.target.path.at(-1) as 'x'|'y';let desired:number|undefined;try{const raw=JSON.parse(item.value) as {x:string;y:string};if(raw[axis].trim()&&Number.isFinite(Number(raw[axis])))desired=Number(raw[axis]);}catch{/* Invalid intermediate numbers remain drafts. */}return {axis,desired};})}:undefined;
-      const targets=positionTarget?[positionTarget]:singleTarget?[singleTarget]:trackedContext&&contextDraft?[{kind:'context' as const,id:contextDraft.id,inputs:contextPendingInputs.map(item=>({value:item.value,previous:item.previous}))}]:(tracked||trackedDetached)&&pending?[{kind:pending.kind,id:pending.id,...(sourceField?{field:sourceField}:{}),...(!pending.wasNew&&pending.kind!=='source'&&pending.fieldIds.length?{fields:pending.fieldIds}:{}),desired:desiredFields(pending.kind,pending.id,pending.fieldIds)},
-        ...(literature&&literature.session===session&&pending.kind==='record'&&literature.recordId===pending.id?[{kind:'source' as const,id:literature.sourceId}]:[])]:trackedBatch&&batch?batch.targets.map(target=>({...target,desired:batchRaw===undefined?[]:batch.group.options.filter(option=>option.recordIds.includes(target.id)&&target.fields.includes(option.field.id)).flatMap(option=>{try{if(option.field.required&&!batchRaw.trim())return [];const value=parseFieldValue(option.field,batchRaw);return [{field:option.field.id,present:value!==undefined,value}];}catch{return [];}})})):trackedView&&viewDraft?[{kind:'layer-name' as const,id:viewDraft.layerId,viewId:viewDraft.viewId,desired:invalidLayerNames.get(JSON.stringify([session,viewDraft.viewId,viewDraft.layerId]))}]:[];
-      const blockedPositions=new Map<string,{kind:'node-position';viewId:string;recordId:string;displayId?:string;blocked:true;axes:{axis:'x'|'y';desired?:number}[]}>();
-      for(const item of allPositionInputs){const [viewId,recordId,displayId,axis]=item.target.path;
-        if(typeof viewId!=='string'||typeof recordId!=='string'||displayId!==undefined&&typeof displayId!=='string'||axis!=='x'&&axis!=='y')throw Error('节点位置草稿无法核对，请保留输入。');
-        if(singleTarget&&singleTarget.viewId===viewId&&singleTarget.recordId===recordId&&singleTarget.displayId===displayId)continue;
-        const key=JSON.stringify([viewId,recordId,displayId]),target=blockedPositions.get(key)??{kind:'node-position' as const,viewId,recordId,displayId,blocked:true as const,axes:[]};
-        let desired:number|undefined;try{const raw=JSON.parse(item.value) as {x:string;y:string};if(raw[axis].trim()&&Number.isFinite(Number(raw[axis])))desired=Number(raw[axis]);}catch{/* Invalid intermediate numbers remain drafts. */}
-        target.axes.push({axis,desired});blockedPositions.set(key,target);
+      const scope=recoveryScope(receipts,!!(pending||batch||contextDraft||positionDraft||singlePosition||viewDraft||styleDraft||pinDraft));
+      // Validate each position group against its original displays. A moved or removed display must
+      // never inherit another record's coordinates after recovery.
+      for(const [,group] of allBatchPositions){
+        const original=group===positionDraft?.group;
+        const view=original?group.baseView:current.viewEditors.find(item=>item.view.id===group.viewId)?.view;
+        const inspection=view&&inspectAuthoredDisplay(view);
+        if(inspection?.status!=='authored')throw Error('原位移视图已变化，请保留输入。');
+        const nodes=new Map(inspection.config.nodeDisplays.map(node=>[node.id,node]));
+        for(const item of group.selection){
+          const node=item.nodeDisplayId&&nodes.get(item.nodeDisplayId);
+          if(!node||node.entityId!==item.recordId||!original&&!group.scenePositions.has(node.id))
+            throw Error('原位移目标已变化，请保留输入。');
+        }
       }
-      const blockedBatches=allBatchPositions.flatMap(([key,group])=>{
-        if(positionDraft&&group===positionDraft.group)return [];
-        const view=current.viewEditors.find(item=>item.view.id===group.viewId)?.view,inspection=view&&inspectAuthoredDisplay(view),raw=batchPositionDrafts.get(key),amount=raw?.trim()?Number(raw):NaN;
-        if(!view||inspection?.status!=='authored')throw Error('原位移视图已变化，请保留输入。');
-        return [{kind:'batch-position' as const,viewId:group.viewId,axis:group.axis,blocked:true as const,items:group.selection.map(item=>{const node=inspection.config.nodeDisplays.find(node=>node.id===item.nodeDisplayId&&node.entityId===item.recordId),seen=node&&group.scenePositions.get(node.id);if(!node||!seen)throw Error('原位移目标已变化，请保留输入。');return {id:node.id,entityId:node.entityId,layerId:node.layerId,...(Number.isFinite(amount)?{desired:seen[group.axis]+amount}:{})};})}];
-      });
-      const blockedLayers=liveInputs.pending(session).filter((item):item is LiveInputReceipt<string>=>item.target.kind==='layer'&&typeof item.value==='string').flatMap(item=>{
-        const [viewId,id]=item.target.path;if(typeof viewId!=='string'||typeof id!=='string')throw Error('图层名称草稿无法核对，请保留输入。');
-        if(viewDraft&&viewDraft.viewId===viewId&&viewDraft.layerId===id)return [];
-        return [{kind:'layer-name' as const,viewId,id,blocked:true as const,desired:item.value.trim()?item.value:undefined}];
-      });
-      // Only still-present later drafts need their independently captured baseline.
-      const blockedSourceFields=[...invalidSourceValues.keys()].flatMap(key=>{
-        try{const [owner,id,field]=JSON.parse(key) as string[];return owner===session&&typeof id==='string'&&['title','url','uri','archive_id'].includes(field)?[{id,field,desired:desiredFields('source',id,[field])[0]}]:[];}catch{return [];}
-      });
-      const blockedEntities=([['record',invalidRecordValues],['relation',invalidRelationValues]] as const).flatMap(([kind,values])=>{
-        const groups=new Map<string,string[]>();for(const key of values.keys())try{const [owner,id,field]=JSON.parse(key) as string[];
-          if(owner===session&&typeof id==='string'&&typeof field==='string'){const fields=groups.get(id)??[];fields.push(field);groups.set(id,fields);}}catch{/* Invalid draft keys cannot identify a target. */}
-        return [...groups].map(([id,fields])=>({kind,id,fields,desired:desiredFields(kind,id,fields)}));});
-      for(const input of liveInputs.pending(session).filter(item=>item.target.kind==='batch-field')){const group=batchGroups.current.get(input.groupId);if(!group||typeof input.value!=='string')continue;
-        for(const option of group.options)for(const id of option.recordIds){let active=blockedEntities.find(item=>item.kind==='record'&&item.id===id);
-          if(!active){active={kind:'record',id,fields:[],desired:[]};blockedEntities.push(active);}if(!active.fields.includes(option.field.id))active.fields.push(option.field.id);
-          try{if(option.field.required&&!input.value.trim())continue;const value=parseFieldValue(option.field,input.value);active.desired.push({field:option.field.id,present:value!==undefined,value});}catch{/* Invalid input remains pending. */}}
-      }
-      const blockedStyles=styleInputs.map(item=>{const value=JSON.parse(item.value) as {operation:LiveStyleOperation;before:unknown;anchor:LiveStyleAnchor;invalid?:boolean;effectiveBefore?:unknown};return {kind:'style' as const,operation:value.operation,before:value.before,anchor:value.anchor,invalid:value.invalid,effectiveBefore:value.effectiveBefore};});
-      const blockedPins=pendingPins.map(item=>{const value=JSON.parse(item.value) as {pin:LiveContextPin;before:unknown};return {kind:'context-pin' as const,pin:value.pin,before:value.before};});
-      const refreshed=await projectService.recoverEditOutcome(canAdopt,[...targets,...blockedPositions.values(),...blockedBatches,...blockedLayers,...blockedStyles,...blockedPins],blockedSourceFields,blockedEntities);
+      const refreshed=await projectService.recoverEditOutcome(canAdopt,{protectRevision:scope.protectRevision});
       if(!canAdopt())throw Error('项目或输入已变化，请重新操作。');
       if(pending?.groupId)liveInputs.recoverHistory(pending.groupId,refreshed.outcome==='committed'&&refreshed.focusContinues);
       if(pending?.input&&refreshed.outcome==='committed')liveInputs.settle(pending.input,'applied');
@@ -1981,8 +1948,8 @@ function App(){
         if(refreshed.outcome==='committed'&&refreshed.focusContinues){const latest=refreshed.workspace.contexts?.find(item=>item.context.id===contextDraft.id),base=contextDraft.group.base;if(!latest||!base)throw Error('专题目标无法核对，请保留输入。');contextDraft.group.committed=true;if(contextDraft.input)liveInputs.bindFocus(contextDraft.input.groupId,liveContextGroups.current,contextDraft.groupId,contextDraft.group);
           else liveContextGroups.current.set(contextDraft.groupId,contextDraft.group);
           if(!contextDraft.input)resumedContext.current={session,id:contextDraft.id,groupId:contextDraft.groupId,latest:structuredClone(latest),paths:contextChangedPaths(base,latest)};}}
-      if(blockedEntities.some(item=>item.kind==='record'))liveRecordGroup.current=undefined;
-      if(blockedEntities.some(item=>item.kind==='relation'))liveRelationGroup.current=undefined;
+      if(scope.record)liveRecordGroup.current=undefined;
+      if(scope.relation)liveRelationGroup.current=undefined;
       livePositionGroups.current.clear();
       if(trackedSingle&&singlePosition){if(refreshed.outcome==='committed'&&singlePosition.input){const view=refreshed.workspace.viewEditors.find(item=>item.view.id===singlePosition.viewId)?.view,inspection=view&&inspectAuthoredDisplay(view),published=singlePosition.displayId&&inspection?.status==='authored'?inspection.config.nodeDisplays.find(item=>item.id===singlePosition.displayId&&item.entityId===singlePosition.recordId)?.position:view?.positions[singlePosition.recordId];if(published)invalidPositionValues.confirmIncluded(singlePosition.input,published);liveInputs.settle(singlePosition.input,'applied');}
         if(refreshed.outcome==='committed'&&refreshed.focusContinues){singlePosition.group.committed=true;if(singlePosition.input)liveInputs.bindFocus(singlePosition.input.groupId,livePositionGroups.current,singlePosition.groupId,singlePosition.group);
@@ -3178,13 +3145,13 @@ function App(){
         captured.baseView=structuredClone(targetView);captured.expected=nodes.map(node=>structuredClone(node));captured.committed=false;captured.signature=undefined;
         historyId=crypto.randomUUID();captured.historyId=historyId;
       }
-      if(amount===(captured.baselineAmount??0)){projectService.requireResolvedGroupForRevert(historyId);if(captured.committed){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},position:captured,input});captured.committed=false;captured.signature=undefined;}}
+      if(amount===(captured.baselineAmount??0)){projectService.requireResolvedEdit();if(captured.committed){await submitEdit(current,{action:{kind:'edit',groupId:historyId,cancelGroup:true,operations:[]},position:captured,input});captured.committed=false;captured.signature=undefined;}}
       else{
         const items=nodes.map(node=>({node:node!,position:captured.positions!.get(node!.id)!})),delta=axis==='x'?{x:amount,y:0}:{x:0,y:amount},signature=JSON.stringify([items.map(item=>[item.node.id,item.position]),delta]);
         if(signature!==captured.signature){const plan=await projectService.previewPositionOffset({viewId:captured.viewId,items,delta,groupId:historyId},publishingInput(current,input));
           const accepted=await confirmPositionChange(plan,current);if(!accepted)throw Error('已取消移动');
           await submitEdit(current,{commit:()=>projectService.commitPositionOffset(plan,accepted),groupId:historyId,position:captured,input});captured.committed=true;captured.signature=signature;}
-        else projectService.requireResolvedGroupForRevert(historyId);
+        else projectService.requireResolvedEdit();
       }
       const updatedView=latestWorkspace.current?.viewEditors.find(item=>item.view.id===captured.viewId)?.view,updated=updatedView&&inspectAuthoredDisplay(updatedView);
       if(updated?.status==='authored')captured.expected=captured.selection.map(item=>structuredClone(updated.config.nodeDisplays.find(node=>node.id===item.nodeDisplayId)));

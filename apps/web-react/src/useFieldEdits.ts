@@ -17,7 +17,7 @@ type FieldHost={
   currentSession:()=>string;
   latest:()=>Workspace|null;
   read:(workspace:Workspace)=>EditorPanelData;
-  service:Pick<ProjectService,'canCancelGroup'|'requireResolvedEditForRevert'>;
+  service:Pick<ProjectService,'canCancelGroup'|'requireResolvedEdit'>;
   submit:(workspace:Workspace,request:EditRequest)=>Promise<Workspace>;
   publish:(workspace:Workspace,receipt:LiveInputReceipt,intent:FieldIntent)=>Promise<Workspace>;
   edits:Pick<ReturnType<typeof useLiveEdits>,'liveInputs'|'invalidRecordValues'|'invalidRelationValues'|
@@ -100,7 +100,7 @@ export function useFieldEdits(host:FieldHost){
     if(accepted&&liveInputs.canDiscardUnpublishedEarlier(input)){
       try{
         if(sameValue(parse(target,raw),readValue(target,accepted))){
-          service.requireResolvedEditForRevert([field]);
+          service.requireResolvedEdit();
           liveInputs.discardEarlier(input);
           liveInputs.settle(input,'applied');edits.refreshLiveInputs();
           return;
@@ -141,7 +141,7 @@ export function useFieldEdits(host:FieldHost){
         throw Error('输入字段已被修改，请保留输入并检查冲突。');
       validate(target,entity,value,panel);
       if(sameValue(value,initial)){
-        service.requireResolvedEditForRevert([field]);
+        service.requireResolvedEdit();
         if(group.committed){
           await host.submit(current,{action:{kind:'edit',groupId:group.historyId,cancelGroup:true,operations:[]},input});
           liveInputs.markCommitted(groupId,false);

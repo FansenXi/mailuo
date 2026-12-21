@@ -11,8 +11,7 @@ import type {ProjectPickerHandle} from './project-file-adapter.js';
 import {readExchange,createProjectWorkspaceReader,planWorkspaceLink,planWorkspaceNode,expectedRecordCreation,selectWorkspaceView,workspaceRecord,workspaceRelation,workspaceSource,type Workspace,type RecordCreationIntent} from './workspace.js';
 import {ProjectClient,ProjectResultUnknown,ProjectHistoryNotCommitted,ProjectPlanResultUnknown,ProjectPlanExpired,submittedPlan,usesDirectCommit,type RemoteProjectSnapshot,type RemoteHistoryRequest,type RemoteCommitResult} from './project-client.js';
 import type {CutClipboardSelection,CutPastePreview,CutPasteTarget} from '../../../packages/workspace-commands/src/cut-clipboard.js';
-import type {LiveStyleAnchor,LiveStyleIntent,LiveStyleOperation} from '../../../packages/workspace-commands/src/live-style-intent.js';
-import type {LiveContextPin} from './live-context-pin.js';
+import type {LiveStyleIntent} from '../../../packages/workspace-commands/src/live-style-intent.js';
 import type {CitationPreservingCopyPlan,CitationPreservingCopyRequest} from '../../../packages/workspace-commands/src/copy-citation-transaction.js';
 import type {NodeDisplayDeletionPreview} from '../../../packages/workspace-commands/src/node-display-deletion.js';
 import type {NodeDeletionBatchPreview,NodeDeletionPreview,ParticipantImpact} from '../../../packages/workspace-commands/src/index.js';
@@ -93,8 +92,6 @@ export interface ChangeReview {
 }
 export interface ProjectHistoryState {key:string;workspaceId:string;revision:number;canUndo:boolean;canRedo:boolean;}
 export interface ProjectServiceView {hasWorkspace:boolean;revision:number;pendingDraft:boolean;}
-type DesiredField={field:string;present:boolean;value:unknown};
-type RecoveryTarget={kind:'record'|'relation'|'source';id:string;field?:string;fields?:readonly string[];desired?:readonly DesiredField[]}|{kind:'layer-name';id:string;viewId:string;blocked?:boolean;desired?:string}|{kind:'style';operation:LiveStyleOperation;before:unknown;anchor:LiveStyleAnchor;invalid?:boolean;effectiveBefore?:unknown}|{kind:'context-pin';pin:LiveContextPin;before:unknown}|{kind:'node-position';viewId:string;recordId:string;displayId?:string;blocked?:boolean;axes:readonly {axis:'x'|'y';desired?:number}[]}|{kind:'batch-position';viewId:string;axis:'x'|'y';blocked?:boolean;items:readonly {id:string;entityId:string;layerId:string;desired?:number}[]}|{kind:'context';id:string;inputs?:readonly {value:string;previous?:string}[]};
 export class ProjectEditOutcomeError extends Error {
   constructor(readonly outcome:'committed'|'unknown',readonly originating=false){
     super(outcome==='committed'?'操作已提交，但界面尚未同步。请先重新读取项目并检查操作历史，暂勿重复操作。':'操作结果尚未确认。请先重新读取项目并检查操作历史，暂勿重复操作。');
@@ -129,14 +126,8 @@ export class ProjectService {
    #cutUncertain=false;
   #host:()=>ProjectServiceHost;
   constructor(host:()=>ProjectServiceHost){this.#host=host;}
-  #assertEditOutcome(){
+  requireResolvedEdit(){
     if(this.#remote?.pending)throw new ProjectEditOutcomeError('unknown');
-  }
-  requireResolvedGroupForRevert(groupId:string):void{
-    void groupId;this.#assertEditOutcome();
-  }
-  requireResolvedEditForRevert(targets:readonly {kind:'record'|'relation'|'source';id:string;field:string}[]):void{
-    void targets;this.#assertEditOutcome();
   }
   view():ProjectServiceView {const h=this.#host();return {hasWorkspace:!!h.workspace,revision:h.revision,pendingDraft:h.pendingDraft};}
   requestedCopy():ProjectCopyState|undefined {
@@ -226,7 +217,7 @@ export class ProjectService {
     const workspace=captured.defaultViewId?selectWorkspaceView(parsed,captured.defaultViewId):parsed;
     // Decoding can yield long enough for the user to enter more text. Do
     // the final check immediately before replacing this session's binding.
-    if(expected){this.#assertEditOutcome();this.#check(expected,true);}
+    if(expected){this.requireResolvedEdit();this.#check(expected,true);}
     // The service revision can outlive this page. Resuming does not write the
     // source file, so a later revision remains unsaved after a page reload.
     this.#remote={client,reader,snapshot:captured,name,openedFromFile:snapshot.openedFromFile===true,directFields:snapshot.capabilities?.directFieldIntent===true,directNodes:snapshot.capabilities?.directCanvasNode===true,directRecords:snapshot.capabilities?.directRecordCreation===true,directSources:snapshot.capabilities?.directSourceCreation===true,directLayers:snapshot.capabilities?.directLayerEdit===true,directLinks:snapshot.capabilities?.directCanvasLink===true,directOffsets:snapshot.capabilities?.directPositionOffset===true,directOffsetFreeze:snapshot.capabilities?.directPositionOffsetFreeze===true};
@@ -789,7 +780,7 @@ export class ProjectService {
     return {href:`?project-session=${encodeURIComponent(result.sessionId)}`,name:result.name};
   }
   async syncCurrent(key=this.#host().cacheKey):Promise<void>{
-    this.#assertEditOutcome();
+    this.requireResolvedEdit();
     const h=this.#host();if(!h.workspace||h.cacheKey!==key)throw Error('工作区已切换，请重新操作');
     if(!this.#remote)throw Error('项目服务尚未连接');
     if(this.#remote.pending)throw new ProjectEditOutcomeError('unknown');
@@ -807,7 +798,7 @@ export class ProjectService {
   /** The prior receipt can confirm this exact focus. The next write still
    * checks its revision, focus owner and target set at the authority. */
   async canCancelGroup(groupId:string):Promise<boolean>{
-    this.#assertEditOutcome();
+    this.requireResolvedEdit();
     if(this.#remote){
       if(confirmsEditGroup(this.#remote.snapshot,groupId))return true;
       try{await this.#remote.client.preview({expectedRevision:this.#remote.snapshot.revision,requestId:crypto.randomUUID(),action:{kind:'edit',groupId,cancelGroup:true,operations:[]}});return true;}
@@ -845,7 +836,7 @@ export class ProjectService {
     throw Error('项目服务尚未连接');
   }
   /** Resolve only this host's interrupted request while preserving the caller's unchanged draft. */
-  async recoverEditOutcome(canAdopt:()=>boolean,targets:readonly RecoveryTarget[]=[],activeBlockedSourceFields:readonly {id:string;field:string;desired?:DesiredField}[]=[],activeBlockedEntities:readonly {kind:'record'|'relation';id:string;fields:readonly string[];desired?:readonly DesiredField[]}[]=[]):Promise<{state:ProjectHistoryState;workspace:Workspace;outcome:'committed'|'not-committed';focusContinues:boolean;previewExpired?:boolean;superseded?:boolean}>{
+  async recoverEditOutcome(canAdopt:()=>boolean,{protectRevision=false}:{protectRevision?:boolean}={}):Promise<{state:ProjectHistoryState;workspace:Workspace;outcome:'committed'|'not-committed';focusContinues:boolean;previewExpired?:boolean;superseded?:boolean}>{
     if(this.#remote){
       const remote=this.#remote,current=this.#host().workspace,client=remote.client;
       const pending=remote.pending?.kind==='action'?remote.pending.request:undefined;
@@ -884,7 +875,7 @@ export class ProjectService {
         const directLink=plan?.path==='commit-canvas-link'&&(plan.request as {direct?:boolean}).direct===true;
         const directSource=plan?.path==='commit-source-authoring'&&(plan.request as {direct?:boolean}).direct===true;
         const directOffset=plan?.path==='commit-position-offset'&&(plan.request as {direct?:boolean}).direct===true;
-        if(later&&(targets.length||activeBlockedSourceFields.length||activeBlockedEntities.length||directNode||directRecord||directLink||directSource||directOffset))throw Error('其他操作已修改工作区，请保留输入并检查冲突。');
+        if(later&&(protectRevision||directNode||directRecord||directLink||directSource||directOffset))throw Error('其他操作已修改工作区，请保留输入并检查冲突。');
         const captured=await remote.reader.open(result);
         const workspace=selectWorkspaceView(captured.workspace,current.view.id);
         if(!later&&result.status==='committed'&&directNode)
@@ -915,7 +906,7 @@ export class ProjectService {
   }
   async open(bytes:Uint8Array,handle:ProjectPickerHandle|undefined,choice:ProjectChoice,fileName?:string):Promise<void>{
     if(this.#remote){
-      this.#assertEditOutcome();this.#check(choice,true);
+      this.requireResolvedEdit();this.#check(choice,true);
       const {client,snapshot}=await ProjectClient.open(bytes,fileName);
       this.#check(choice,true);
       await this.#host().adoptRemote(client,snapshot,snapshot.name,choice);
@@ -927,7 +918,7 @@ export class ProjectService {
   /** Read the current source into an independent session. Recheck the choice
    * before and after file I/O, just as for the platform file picker. */
   async reopenSource(choice:ProjectChoice):Promise<void>{
-    this.#assertEditOutcome();
+    this.requireResolvedEdit();
     this.#check(choice,true);
     const file=this.#remote?.file;
     if(!file||!this.isActive())throw Error('请重新选择项目文件。');
