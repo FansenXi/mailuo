@@ -11,11 +11,12 @@ const banned=new Set(['BrowserProjectBinding','createBrowserWorkspaceHistoryStor
   'createImportedProjectCache','createWorkspaceCache','prepareProjectOpenCache','restoreLocalSnapshot',
   'previewLocalSnapshotRestore','createLocalSnapshot']);
 const files=[];
-function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())walk(p);else if(p.endsWith('.tsx'))files.push(p);}}
+function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())walk(p);else if(p.endsWith('.tsx')||p.endsWith('.ts'))files.push(p);}}
 walk(ui);
 let fileControls=0;
+const historyOwners=new Map(['edit','activateHistory'].map(method=>[method,new Set()]));
 for(const file of files){
-  const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
   function visit(node){
     if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.tagName.getText(source)==='ProjectFileControls'){
       const props=node.attributes.properties;
@@ -30,6 +31,7 @@ for(const file of files){
     if(ts.isImportSpecifier(node)&&banned.has((node.propertyName??node.name).text))throw Error(`${file}: forbidden UI import ${(node.propertyName??node.name).text}`);
     if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)){
       const access=node.expression,owner=access.expression;
+      if(['service','projectService'].includes(owner.getText(source)))historyOwners.get(access.name.text)?.add(file);
       if(['transact','undo','redo'].includes(access.name.text)&&ts.isPropertyAccessExpression(owner)&&['editor','viewEditor'].includes(owner.name.text))
         throw Error(`${file}: UI calls active editor mutator ${access.getText(source)}`);
     }
@@ -37,14 +39,14 @@ for(const file of files){
   }
   visit(source);
 }
-const controls=fs.readFileSync(path.join(ui,'ProjectFileControls.tsx'),'utf8'),app=fs.readFileSync(path.join(ui,'App.tsx'),'utf8');
+const controls=fs.readFileSync(path.join(ui,'ProjectFileControls.tsx'),'utf8');
 const component=ts.createSourceFile('controls.tsx',controls,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),calls=new Set();
 function collect(node){if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.expression.getText(component)==='service')calls.add(node.expression.name.text);ts.forEachChild(node,collect);}
 collect(component);
 for(const method of ['open','save','download','downloadBackup'])assert.ok(calls.has(method),`file controls must call service.${method}`);
 assert.ok(fileControls>0,'App must bind project file controls');
-assert.match(app,/projectService\.edit\(action\)/);
-assert.match(app,/projectService\.activateHistory\(\)/);
+for(const [method,owners] of historyOwners)
+  assert.deepEqual([...owners],[path.join(ui,'useWorkspaceHistory.ts')],method+' must be owned by the workspace history controller');
 const source=fs.readFileSync(path.join(ui,'project-service.ts'),'utf8');
 for(const field of ['remote','fileGeneration','mutation'])assert.match(source,new RegExp(`#${field}\\b`));
 assert.ok(!/\b(stage|replaceWorkspace)\s*\(/.test(source.replace(/file\.stage\(/g,'')),'service must not expose snapshot staging');

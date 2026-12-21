@@ -94,6 +94,10 @@ export async function run({page,button,dir,openProject,step}){
   await step('选择保持分开，再点叶宁确认相似提示消失',async()=>{
     await button('保持分开',panel).click();
     await button('取消保持分开',panel).waitFor();
+    await button('撤销').click();
+    await button('保持分开',panel).waitFor();
+    await button('重做').click();
+    await button('取消保持分开',panel).waitFor();
     await button('关闭比较',panel).click();
     await names.first().click();
     await page.getByRole('button',{name:/^共享记录 · \d+ 处$/}).click();
