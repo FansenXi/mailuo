@@ -5835,8 +5835,9 @@ function App(){
           catch(error){setNotice(error instanceof Error?error.message:String(error));}
         }}>{autoCanvasCreation?'添加节点 · 自动排布':'画布建点'}</button>}
         </div>}
-        {canvasCreateMode&&!canvasCreateDraft&&<button type="button" className="canvas-create-hint" aria-keyshortcuts="Escape" onClick={exitCanvasCreation}>
-          {autoCanvasCreation?'点击空白处添加节点，位置自动排布 · ':''}退出建点 <kbd aria-hidden="true">Esc</kbd>
+        {canvasCreateMode&&!canvasCreateDraft&&<button type="button" className="canvas-create-hint" aria-label="退出建点"
+          aria-describedby={autoCanvasCreation?'creation-layout':undefined} aria-keyshortcuts="Escape" onClick={exitCanvasCreation}>
+          {autoCanvasCreation&&<><span id="creation-layout">点击空白处添加节点，位置自动排布</span> · </>}退出建点 <kbd aria-hidden="true">Esc</kbd>
         </button>}
         {activeRelationRole!==null&&relationRolePick&&<div className="canvas-role-pick">
           <span role="status" aria-atomic="true">
