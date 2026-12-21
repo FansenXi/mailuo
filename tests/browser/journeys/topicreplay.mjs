@@ -111,7 +111,12 @@ export async function run(ctx,{peerEdit=false}={}){
       await page.route(path,async route=>{await hold.promise;await route.abort('failed');},{times:1});
       try{
         await Promise.all([page.waitForRequest(path),recover.click()]);
-        await button('正在核对…',dialog).waitFor();
+        const checking=button('正在核对…',dialog);
+        await checking.waitFor();
+        assert.equal(await checking.getAttribute('aria-busy'),'true');
+        assert.equal(await checking.isDisabled(),true);
+        assert.equal(await button('正在保存…',dialog).count(),0);
+        assert.equal(await dialog.getByRole('alert').count(),0);
         await page.keyboard.press('Enter');await page.keyboard.press('Escape');
         assert.ok(await dialog.isVisible());assert.equal(calls.length,2);
         assert.deepEqual(calls[1],calls[0]);

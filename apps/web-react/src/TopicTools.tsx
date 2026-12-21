@@ -157,7 +157,13 @@ function TopicNamingDialog({dialog,nodes,activity,error,props,cancel,submit,reco
   const ref=useRef<HTMLDialogElement>(null),started=useRef<string|undefined>(undefined),cleanupPaused=useRef<boolean|undefined>(undefined);
   const owner=useEditOwner(activity),busy=!!owner;
   const stale=!props.recovery&&(!!dialog.invalid||dialog.scope!==props.scope||dialog.revision!==props.revision||nodes.get(dialog.target.id)?.entityId!==dialog.target.entityId);
-  const alert=stale?'原主题已变化，请保留内容并返回画布重新选择。':error||props.recovery?.message;
+  const phase=stale?'invalid':dialog.completed?'complete':
+    props.recovery?(owner?.control===dialog?'checking':'interrupted'):
+    busy?'saving':error?'rejected':queue.state.paused?'paused':'draft';
+  const alert=phase==='invalid'?'原主题已变化，请保留内容并返回画布重新选择。':
+    phase==='interrupted'?error||props.recovery?.message:phase==='rejected'?error:undefined;
+  const submitLabel={saving:'正在保存…',checking:'正在核对…',interrupted:'重新读取项目',
+    paused:'继续保存',draft:'添加',rejected:'添加',complete:'',invalid:''}[phase];
   useLayoutEffect(()=>{
     // React's development Strict Mode immediately replays the same effect.
     // A real unmount keeps the pause; the replay restores its prior state.
@@ -182,7 +188,7 @@ function TopicNamingDialog({dialog,nodes,activity,error,props,cancel,submit,reco
     if(!current.paused&&!busy&&!stale&&props.enabled&&props.canvasFocusReady&&props.canFocusCanvas())finish();
   },[dialog.completed,dialog.revision,queue.state.items.length,queue.state.paused,busy,stale,props.enabled,props.canvasFocusReady]);
   function confirm(event:FormEvent){
-    event.preventDefault();if(busy||stale||queue.composing.current)return;
+    event.preventDefault();if(busy||stale||dialog.completed||queue.composing.current)return;
     if(props.recovery){recover();return;}
     clearError();started.current=undefined;
     const head=queue.current.current.items[0];if(head&&!head.submitted)queue.submit(head.id);else queue.resume();
@@ -193,13 +199,13 @@ function TopicNamingDialog({dialog,nodes,activity,error,props,cancel,submit,reco
     onCancel={event=>{event.preventDefault();escape();}}>
     <form onSubmit={confirm}><h2 id="topic-heading">{dialog.action==='child'?'添加子主题':'添加同级主题'}</h2>
       {!stale&&<strong>{props.recordName(dialog.target.entityId)}</strong>}
-      <TopicDraftInputs queue={queue} onEscape={escape} firstLabel="主题名称" firstBusy={busy||!!dialog.completed} firstLocked={stale||!!props.recovery} editableFirst={!!error&&!busy&&!props.recovery}/>
-      {dialog.completed&&!queue.state.paused&&<p role="status">主题已添加，可继续输入下一条。</p>}
-      {queue.state.paused&&!stale&&<p role="status">主题草稿已保留，继续保存前请核对内容。</p>}
+      <TopicDraftInputs queue={queue} onEscape={escape} firstLabel="主题名称" firstBusy={phase==='saving'} firstLocked={phase==='complete'||stale||!!props.recovery} editableFirst={phase==='rejected'}/>
+      {phase==='complete'&&<p role="status">主题已添加，可继续输入下一条。</p>}
+      {(phase==='paused'||phase==='saving'&&queue.state.paused)&&<p role="status">主题草稿已保留，继续保存前请核对内容。</p>}
       {alert&&<p role="alert">{alert}</p>}
-      <footer><button type="button" disabled={busy} onClick={dialog.completed?finish:cancel}>{stale?'放弃未提交主题':dialog.completed?'完成':'取消'}</button>
+      <footer><button type="button" disabled={busy} onClick={dialog.completed?finish:cancel}>{stale?'关闭':dialog.completed?'完成':'取消'}</button>
         {!stale&&!dialog.completed&&<button className="primary" type="submit" disabled={busy||(props.recovery?props.recovery.busy:!first?.name.trim())}
-          aria-busy={busy||undefined} data-edit-pending={busy||undefined}>{props.recovery?'重新读取项目':busy?'正在保存…':queue.state.paused?'继续保存':'添加'}</button>}</footer>
+          aria-busy={busy||undefined} data-edit-pending={busy||undefined}>{submitLabel}</button>}</footer>
     </form>
   </dialog>;
 }
@@ -271,6 +277,29 @@ export function useTopicTools(props:Props){
     if(dialog?.action==='parent'&&dialog.cutParentId)props.clearCut();
     return props.onCommitted(op,selectId);
   }
+  // A replay confirms the original request. It may advance its queue once,
+  // but must never submit the next draft without a new decision by the author.
+  function acknowledgeTopic(op:TopicCommand,selectId:string,nextRevision:number,queue?:TopicDraftQueue,replayed=false){
+    interrupted.current=undefined;
+    setError('');
+    const selected=committed(op,selectId);
+    if(!queue||!dialog||dialog.action==='copy'||dialog.action==='outline'){
+      close(true);
+    }else if(queue.current.current.items.length>1){
+      queue.shift();
+      if(replayed)queue.pause();
+      if(selected)setPrompt({...dialog,target:selected,action:queue.current.current.items[0]!.action,revision:nextRevision});
+      else{
+        queue.pause();
+        setPrompt({...dialog,invalid:true});
+        setError('主题已保存，选择已变化。请核对保留的草稿。');
+      }
+    }else if(selected){
+      if(replayed)queue.resume();
+      setPrompt({...dialog,target:selected,revision:nextRevision,completed:true});
+    }else close(true);
+    return selected;
+  }
   async function recover(){
     if(!dialog||!props.recovery||props.recovery.busy)return;
     const release=activity.acquire(dialog);
@@ -281,13 +310,7 @@ export function useTopicTools(props:Props){
       const pending=interrupted.current;
       if(pending?.dialog!==dialog){setError('项目已更新，请返回画布重新选择。');return;}
       if(result.outcome==='committed'){
-        const selected=committed(pending.op,pending.selectId),queue=pending.queue;
-        if(queue&&queue.current.current.items.length>1&&dialog.action!=='copy'&&dialog.action!=='outline'){
-          queue.shift();queue.pause();
-          if(selected)setPrompt({...dialog,target:selected,action:queue.current.current.items[0]!.action,revision:result.revision});
-          else{setPrompt({...dialog,invalid:true});setError('主题已保存，选择已变化。请核对保留的草稿。');}
-        }else if(queue&&selected&&dialog.action!=='copy'&&dialog.action!=='outline')setPrompt({...dialog,target:selected,revision:result.revision,completed:true});
-        else close(true);
+        acknowledgeTopic(pending.op,pending.selectId,result.revision,pending.queue,true);
         return;
       }
       // Keep the draft, never silently reapply it to a changed hierarchy.
@@ -373,7 +396,7 @@ export function useTopicTools(props:Props){
     try{
       const nextRevision=await props.onCommit(op);
       if(op.type==='topic.outline'&&savePolicy)savePolicy();
-      const selected=committed(op,selectId);
+      const selected=acknowledgeTopic(op,selectId,nextRevision,queue);
       // Paste changes the selection while its button can stay mounted. Let F2,
       // Enter and Tab act on the new selection, unless focus has moved since.
       if(selected&&pasteOwner&&document.activeElement===pasteOwner)props.focusCanvas();
@@ -383,12 +406,6 @@ export function useTopicTools(props:Props){
       if(clip&&(op.type==='branch.copy'||op.type==='topic.outline'||op.type==='topic.edit'&&(op.action==='child'||op.action==='sibling'))){
         setClipboard({...clip,revision:nextRevision});
       }
-      if(queue&&queue.current.current.items.length>1&&dialog&&dialog.action!=='copy'&&dialog.action!=='outline'){
-        queue.shift();
-        if(selected)setPrompt({...dialog,target:selected,action:queue.current.current.items[0]!.action,revision:nextRevision});
-        else{queue.pause();setPrompt({...dialog,invalid:true});setError('主题已保存，选择已变化。请核对保留的草稿。');}
-      }else if(queue&&selected&&dialog&&dialog.action!=='copy'&&dialog.action!=='outline')setPrompt({...dialog,target:selected,revision:nextRevision,completed:true});
-      else close(true);
     }catch(e){
       const text=e instanceof Error?e.message:String(e);
       if(queue)queue.pause();
