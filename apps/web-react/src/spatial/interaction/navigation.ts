@@ -91,7 +91,6 @@ export class SpatialNavigator {
    * Enter the research layer. Returns the resolved entry macro id so the shell can also frame the cluster.
    */
   enterDetail(recordId?:string|null):string|undefined{
-    const adapter=this.deps.getAdapter();
     const entryMacroId=this.resolveEntryMacroId(recordId);
     const camera=this.deps.getCameraState();
     this.nav.enterDetail(entryMacroId,camera?{position:camera.position,target:camera.target,scale:camera.zoom}:undefined);

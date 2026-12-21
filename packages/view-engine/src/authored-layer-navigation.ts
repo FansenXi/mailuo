@@ -1,4 +1,3 @@
-import type {AuthoredDisplayConfig} from '../../core-model/src/index.js';
 import {authoredNavigationEvidence,authoredTransitionDuplicateIds,parseAuthoredDisplay,type AuthoredNavigationEvidence} from './authored-display.js';
 import type {CrossLayerRelationQuery} from './cross-layer-relation-candidates.js';
 

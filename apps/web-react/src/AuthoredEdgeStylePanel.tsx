@@ -4,7 +4,7 @@ import {useViewInputFocus} from './useViewInputFocus';
 import {projectEditFailureMessage} from './project-service';
 import type {LiveStyleAnchor} from '../../../packages/workspace-commands/src/live-style-intent.js';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
-import type {AuthoredDirection,AuthoredEdgeStyle,GraphSnapshot,RelationEntity,ViewDefinition} from '../../../packages/core-model/src/index.js';
+import type {AuthoredDirection,GraphSnapshot,RelationEntity,ViewDefinition} from '../../../packages/core-model/src/index.js';
 import {colorAtLightness,type AuthoredStyleSource,type EdgeStyleProperty} from '../../../packages/presentation-engine/src/index.js';
 import {applyAuthoredStyleEdit} from '../../../packages/view-engine/src/index.js';
 import type {ViewStyleClearOperation,ViewStyleSetOperation} from '../../../packages/workspace-commands/src/index.js';

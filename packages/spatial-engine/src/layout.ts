@@ -1,7 +1,7 @@
-import type {GraphProjection, ID, ProjectedEdge, RecordEntity, RelationEntity, ViewDefinition} from '../../core-model/src/index.js';
+import type {ID,ProjectedEdge,RecordEntity} from '../../core-model/src/index.js';
 import {isDashedRelationStatus, presentationForView, resolveDateNumber, resolveReviewWeight} from '../../presentation-engine/src/index.js';
 import {IncrementalLayout} from '../../layout-engine/src/index.js';
-import type {Bounds3, CrossScaleAnchor, EdgeDynamic, EdgeLine, NodeState, SemanticTiers, SpatialBuildInput, SpatialConfig, SpatialEdge, SpatialLayer, SpatialNode, SpatialProjection, SpatialStem, SpatialStrata, SpatialVisuals, Vec3} from './types.js';
+import type {Bounds3,CrossScaleAnchor,EdgeDynamic,EdgeLine,NodeState,SpatialBuildInput,SpatialConfig,SpatialEdge,SpatialLayer,SpatialNode,SpatialProjection,SpatialStem,SpatialStrata,Vec3} from './types.js';
 
 interface TwoD {x:number;y:number;}
 const centerOf=(points:TwoD[]):TwoD=>{
@@ -16,7 +16,6 @@ const centroidOf=(points:Vec3[]):Vec3=>{
   for(const point of points){x+=point[0];y+=point[1];z+=point[2];}
   return [x/points.length,y/points.length,z/points.length];
 };
-const round=(value:number)=>Number.isFinite(value)?value:0;
 
 /** Compose the renderer-facing SpatialProjection from the existing GraphProjection and view policy. */
 export function composeSpatialProjection(input:SpatialBuildInput):SpatialProjection {
@@ -80,10 +79,6 @@ export function composeSpatialProjection(input:SpatialBuildInput):SpatialProject
   // (the 脉络), and entering from a skeleton node frames exactly that node's context.
   const detailStrata=detailLayer.strata??[];
   const detailAnchorCentroid=centroidOf(detailIds.map(id=>anchorCenterOf(id)));
-  const categoryIndexOf=(stratum:SpatialStrata|undefined):number=>{
-    const index=detailStrata.findIndex(item=>item.id===stratum?.id);
-    return index<0?detailStrata.length/2:index;
-  };
   const yearOf=(record:RecordEntity|undefined):number=>{
     const year=resolveDateNumber(record,presentation);
     return year===undefined?99999:year;
@@ -329,7 +324,7 @@ export function composeSpatialProjection(input:SpatialBuildInput):SpatialProject
   const researchCenter:Vec3=detailFinal.size?centroidOf([...detailFinal.values()].map(entry=>entry.position)):[0,0,depthOf(detailLayer)];
   const detailCenters:Record<string,Vec3>={};
   const centersByAnchor=new Map<string,Vec3[]>();
-  for(const [recordId,entry] of detailFinal){
+  for(const entry of detailFinal.values()){
     const primary=entry.anchorIds[0];
     if(!primary)continue;
     const list=centersByAnchor.get(primary)??[];

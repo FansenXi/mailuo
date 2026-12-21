@@ -253,7 +253,6 @@ export class CameraRig implements CameraRigLike {
 
   fitBounds(bounds:Bounds3,options?:{duration?:number;padding?:number;horizontalInset?:number}):void{
     const padding=options?.padding??1.28;
-    const radius=Math.max(.001,finite(bounds.radius,1));
     const halfWidth=Math.max(.001,(bounds.max[0]-bounds.min[0])/2);
     const halfHeight=Math.max(.001,(bounds.max[1]-bounds.min[1])/2);
     const visible=this.getVisibleViewport();
@@ -796,13 +795,6 @@ export class CameraRig implements CameraRigLike {
     return overviewScale*(Math.max(1,this.fitDistance)/Math.max(EPSILON,distance));
   }
 
-  private visibleAspect():number{
-    const region=this.viewOffset;
-    const width=region?Math.max(1,region.width):this.viewport.width;
-    const height=region?Math.max(1,region.height):this.viewport.height;
-    return width/height;
-  }
-
   private yawLimit():number{return clamp(finite(this.motion.yawLimit,.55),0,Math.PI/2-.05);}
   private pitchMaximum():number{return clamp(finite(this.motion.pitchMax,.5),.02,Math.PI/2-.08);}
   private pitchFloor():number{return this.readingView||this.authoredStack?READING_PITCH_FLOOR:PITCH_MIN;}
@@ -980,11 +972,6 @@ export class CameraRig implements CameraRigLike {
     current.tx=goal.tx;
     current.ty=goal.ty;
     current.tz=goal.tz;
-  }
-
-  private orbitOffset(yaw:number,pitch:number,distance:number):Vector3{
-    const cosPitch=Math.cos(pitch);
-    return this.scratchVecB.set(Math.sin(yaw)*cosPitch*distance,Math.sin(pitch)*distance,Math.cos(yaw)*cosPitch*distance);
   }
 
   private basisFor(yaw:number,pitch:number):CameraBasis{

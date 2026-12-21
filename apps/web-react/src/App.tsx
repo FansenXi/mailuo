@@ -16,13 +16,10 @@ import {evidenceStatusLabel} from './evidence-status';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react';
 import type {ChangeEvent,KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {SemanticProjector,type SemanticConfig} from '../../../packages/projection-engine/src/semantic.js';
-import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay,FieldDefinition,RelationEntity,RelationSemantic,RecordEntity,SourceEntity,TypeDefinition,RelationTypeDefinition,GraphProjection,GraphSnapshot,ProjectedAuthoredBranch,ViewDefinition} from '../../../packages/core-model/src/index.js';
+import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay,FieldDefinition,RelationEntity,RelationSemantic,RecordEntity,TypeDefinition,RelationTypeDefinition,GraphProjection,GraphSnapshot,ProjectedAuthoredBranch,ViewDefinition} from '../../../packages/core-model/src/index.js';
 import {emptyFieldSources,readFieldSources} from '../../../packages/core-model/src/field-sources.js';
-import {StructuralDependencyError,type CitationPreservingCopyPlan,type CitationPreservingCopyRequest,type SelectedLayerCopyPreview,type GraphDeletion,type NodeDeletionPreview,type ParticipantEditPlan} from '../../../packages/workspace-commands/src/index.js';
+import {StructuralDependencyError,type CitationPreservingCopyRequest,type GraphDeletion} from '../../../packages/workspace-commands/src/index.js';
 import {sameValue} from '../../../packages/workspace-commands/src/value-equality.js';
-import type {RelationDeletionPreview} from '../../../packages/workspace-commands/src/relation-deletion.js';
-import type {NodeDeletionBatchPreview} from '../../../packages/workspace-commands/src/index.js';
-import type {NodeDisplayDeletionPreview} from '../../../packages/workspace-commands/src/node-display-deletion.js';
 import {type CanvasNodeTarget} from '../../../packages/workspace-commands/src/canvas-node-create.js';
 import {readExchange,showWorkspaceStart,materializeWorkspace,selectWorkspaceView,contextSaveProposal,workspaceRecord,workspaceRelation,workspaceSource,workspaceHas,type Workspace,type WorkspaceViewEdit} from './workspace';
 import {readingViews,otherLocations,readingLayerLabel} from './reading-views';
@@ -83,7 +80,7 @@ import {SourceVersionEditor} from './SourceVersionEditor';
 import {RecordPositionPanel} from './RecordPositionPanel';
 import {draftNeedsDecision,type EditorDraftIntent,type EditorDraftOwner} from './editor-draft-coordinator';
 import {changedInputPaths,mergeLiveInput,LiveInputCoordinator,LiveInputValidationError,type LiveInputReceipt} from './live-input-coordinator';
-import {applyLiveStyle,desiredLiveStyle,inspectLiveStyle,mergeLiveStyle,type LiveStyleAnchor,type LiveStyleOperation} from '../../../packages/workspace-commands/src/live-style-intent.js';
+import {applyLiveStyle,inspectLiveStyle,mergeLiveStyle,type LiveStyleAnchor,type LiveStyleOperation} from '../../../packages/workspace-commands/src/live-style-intent.js';
 import {prepareViewInput,recoverViewInput} from './live-view-input';
 import {inspectLiveContextPin,type LiveContextPin} from './live-context-pin';
 import {LocalCheckpointMenu} from './LocalCheckpointMenu';
@@ -112,7 +109,6 @@ import {LayerCopyPanel} from './LayerCopyPanel';
 import {RecordFusionPanel} from './RecordFusionPanel';
 import {fusionRecordTypes,fusionRole} from './fusion-comparison';
 import {similarRecordNames} from './record-similarity';
-import {decodeWorkspaceV3} from '../../../packages/package-io/src/index.js';
 import {readRecordSeparation} from '../../../packages/workspace-commands/src/record-separation.js';
 import {CutPastePanel} from './CutPastePanel';
 import {AuthoredEdgeStylePanel} from './AuthoredEdgeStylePanel';
@@ -125,7 +121,7 @@ import type {SchemaStyleImpact} from '../../../packages/workspace-commands/src/s
 import {sharedDirectHit,type RelationLineHit} from './network-display';
 import {parseContextProjectionConfig,projectContextAtScale,resolveMacroRegion,type ResearchContextDocument} from '../../../packages/context-engine/src/index.js';
 import {adjacencyProjection} from '../../../packages/projection-engine/src/index.js';
-import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,authoredLayerLayoutMode,automaticLayerConfirmation,authoredReadingRoutes,readAuthoredDisplay,inspectAuthoredDisplay,inspectAuthoredStyles,updateCanvasSelection,type CanvasSelectionItem} from '../../../packages/view-engine/src/index.js';
+import {AUTHORED_DISPLAY_KEY,authoredLayerLayoutMode,automaticLayerConfirmation,authoredReadingRoutes,readAuthoredDisplay,inspectAuthoredDisplay,updateCanvasSelection,type CanvasSelectionItem} from '../../../packages/view-engine/src/index.js';
 import {useReducedMotion} from './spatial/motion-config';
 import {nextReadingRoute,scopedReading,overviewReading,canvasReading,layeredReading,hasReadingStack,nodeDisplayRenderId,relationDisplayRenderId,planPreviewReading,readingContextOf,spatialReading,type ReadingScope,type PreviewReadingPlan} from './preview-reading';
 import {withReadingTrail} from './preview-trail';
@@ -183,7 +179,6 @@ type VisitFrame={
 type LayerVisit=VisitFrame&(
   {kind:'route';direction:'enter'|'exit';landingDisplayId:string}|{kind:'lookup'|'inspect'}
 );
-const LAYER_ZOOM_STEP=1.45;
 type LayerCamera={mode:'3d';state:SpatialCameraSnapshot};
 type ContextVisit={sectionId:string;recordId:string;scope?:string;renderId?:string;selection?:CanvasSelectionItem[];camera?:SpatialCameraSnapshot};
 type PendingAuthoringLayerFocus={viewScope:string;layerId:string;plan:AuthoringLayerFocusPlan;cached?:LayerCamera};
@@ -3150,7 +3145,7 @@ function App(){
     const captured=group,key=batchPositionDraftKey(group.session,group.viewId,group.selection,axis),input=retry??batchPositionDrafts.accept(key,group.id,raw,group.composing);setBatchPositionText(axis,raw);setBatchPositionDraftRevision(value=>value+1);
     if(captured.composing){captured.invalid=true;return;}
     captured.pending++;
-    const prior=liveQueue.current;let reported:unknown;
+    let reported:unknown;
     const report=(error:unknown)=>{if(reported===error)return;reported=error;if(liveInputs.settle(input,error instanceof ProjectEditOutcomeError?'unknown':'failed'))captured.invalid=true;if(error instanceof ProjectEditOutcomeError)blockedPositionGroups.current.set(key,captured);setBatchPositionDraftRevision(value=>value+1);setNotice(editFailureMessage(error,`位移尚未生效：${error instanceof Error?error.message:String(error)}`));};
     const execute=async()=>{try{
       await new Promise(resolve=>setTimeout(resolve,0));const current=latestWorkspace.current;
@@ -4218,35 +4213,6 @@ function App(){
       await submitEdit(ws,{commit:()=>projectService.commitSchemaMigration(plan)});
       setTypeId(plan.typeId??'');setMode('record');clearEditorDraft();setNotice('已更新工作区');
     }catch(error){setNotice(editFailureMessage(error,`操作未执行：${String(error)}`));}
-  };
-  const modifySelectedRecord=()=>{
-    setNotice('');
-    if(ws){
-      void (async()=>{try{
-        const target=recordDraftTarget;
-        if(!target||target.session!==draftSession)throw Error('请先载入要编辑的记录');
-        const current=workspaceRecord(ws,target.record.id);
-        if(!current||!sameValue(current,target.record))throw Error('记录已发生变化，请保留输入并重新载入');
-        const type=ws.editor.schema.getRecordType(target.record.typeId)!;
-        const fields=applyFieldDraft(type.fields,values,target.record.fields);
-        const changed=[...new Set([...Object.keys(target.record.fields),...Object.keys(fields)])].filter(id=>Object.hasOwn(target.record.fields,id)!==Object.hasOwn(fields,id)||!sameValue(target.record.fields[id],fields[id]));
-        if(changed.length){const groupId=crypto.randomUUID(),plan=await projectService.previewFieldIntent({groupId,edits:changed.map(field=>({kind:'record',id:target.record.id,typeId:target.record.typeId,field,...(Object.hasOwn(fields,field)?{op:'set' as const,value:fields[field]}:{op:'remove' as const})}))});
-          await submitEdit(ws,{
-            commit:()=>projectService.commitFieldIntent(plan),
-            groupId,
-            origin:{kind:'record',id:target.record.id,typeId:target.record.typeId,fieldIds:changed}
-          });}
-        const updated=workspaceRecord(latestWorkspace.current,target.record.id);
-        focusDraftCache.current.delete(focusDraftKey(draftSession,target.record.id));
-        if(updated)setRecordDraftTarget({session:draftSession,record:structuredClone(updated),values:{...values}});
-        clearEditorDraft();setNotice('已更新工作区');
-      }catch(error){
-        if(error instanceof Error&&error.message==='history preview is stale: revision or baseline changed')
-          setNotice('其他标签页已修改工作区，当前输入仍保留。请先复制或妥善保存输入，再重新打开工作区。');
-        else setNotice(editFailureMessage(error,`操作未执行：${String(error)}`));
-      }})();
-      return;
-    }
   };
   function startNewRecord(afterLive=false,discardDraft=false){
     const intent=afterLive?transitionIntent.current:++transitionIntent.current;
@@ -6395,7 +6361,7 @@ function App(){
             return {operation:{...operation,expectedPreviewSha256:preview.summary.previewSha256},mappingGroups:preview.summary.mappingGroups};
           }catch(error){if(isContextRestoreConflict(error))throw new ContextRestoreConflict();throw error;}
         }} onRefreshRestore={async (id,version)=>{
-          await liveQueue.current;const current=latestWorkspace.current,key=cacheKeyRef.current,target=JSON.stringify([draftSession,id,'context',ws.view.id]),draftRevision=draftClock.current;
+          await liveQueue.current;const current=latestWorkspace.current,target=JSON.stringify([draftSession,id,'context',ws.view.id]),draftRevision=draftClock.current;
           const canAdopt=()=>contextRestoreTarget.current===target&&draftSession===currentSession()&&draftClock.current===draftRevision&&!hasContextRestoreDraft(draftSession);
           if(!current||contextRestoreTarget.current!==target)throw Error('项目或专题已变化，请重新选择版本。');
           if(!canAdopt())throw Error('请先处理尚未生效的输入，草稿仍然保留。');

@@ -1,5 +1,4 @@
-import type {AuthoredDisplayConfig,AuthoredEdgeDisplayStyle,AuthoredEdgeStyle,AuthoredNodeDisplayStyle,AuthoredStyleLayer,AuthoredStyleMatch,
-  AuthoredStyleRule,AuthoredStylesConfig,ViewDefinition} from '../../core-model/src/index.js';
+import type {AuthoredDisplayConfig,AuthoredStyleMatch,AuthoredStylesConfig,ViewDefinition} from '../../core-model/src/index.js';
 import {AUTHORED_DISPLAY_KEY,readAuthoredDisplay,diagnoseAuthoredDisplay,inspectAuthoredDisplay,type AuthoredDisplayGraph} from './authored-display.js';
 
 export const AUTHORED_STYLES_KEY='authoredStyles';

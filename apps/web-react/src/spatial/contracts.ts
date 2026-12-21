@@ -1,9 +1,6 @@
 import type {PerspectiveCamera} from 'three';
 import type {ID, DataOrganization, RecordEntity, RelationEntity, ViewDefinition} from '../../../../packages/core-model/src/index.js';
-import type {
-  Bounds3, CrossScaleAnchor, SpatialConfig, SpatialEdge, SpatialLayerState, SpatialNode,
-  SpatialProjection, SpatialVisuals, Vec3,
-} from '../../../../packages/spatial-engine/src/index.js';
+import type {Bounds3,CrossScaleAnchor,SpatialConfig,SpatialEdge,SpatialLayerState,SpatialProjection,SpatialVisuals,Vec3} from '../../../../packages/spatial-engine/src/index.js';
 import type {ConnectionExpansionConfig, PresentationConfig} from '../../../../packages/presentation-engine/src/index.js';
 import type {GraphProjection} from '../../../../packages/core-model/src/index.js';
 import type {SelectRelationLine} from '../network-display.js';

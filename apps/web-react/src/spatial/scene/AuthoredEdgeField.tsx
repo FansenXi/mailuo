@@ -11,7 +11,7 @@ import type {SpatialEdge,Vec3} from '../../../../../packages/spatial-engine/src/
 import type {RuntimeNodeFrame} from '../runtime.js';
 import type {RelationLineHit} from '../../network-display.js';
 import {visibleAuthoredBranches} from '../authored-edge-visibility.js';
-import {AUTHORED_COINCIDENT_OFFSET_PX,AUTHORED_DASH_GAP,AUTHORED_DASH_ON,authoredCoincidentBranchGroups,authoredCurveControl,authoredCurvePoint,authoredEndpointPairKey,pickAuthoredEdgeGeometry,type AuthoredEdgePickGeometry,type AuthoredLinePattern} from '../../authored-edge-geometry.js';
+import {AUTHORED_COINCIDENT_OFFSET_PX,AUTHORED_DASH_GAP,AUTHORED_DASH_ON,authoredCoincidentBranchGroups,authoredCurveControl,authoredCurvePoint,pickAuthoredEdgeGeometry,type AuthoredEdgePickGeometry,type AuthoredLinePattern} from '../../authored-edge-geometry.js';
 import {authoredEdgeLabelT} from '../../authored-edge-selection.js';
 export type {AuthoredEdgePickGeometry,AuthoredLinePattern} from '../../authored-edge-geometry.js';
 

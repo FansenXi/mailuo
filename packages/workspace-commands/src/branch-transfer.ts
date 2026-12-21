@@ -1,5 +1,5 @@
 import {preserveTopicSides} from '../../view-engine/src/topic-sides.js';
-import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay,DomainSchema,RecordEntity,RelationEntity,ViewDefinition} from '../../core-model/src/index.js';
+import type {AuthoredDisplayConfig,DomainSchema,RecordEntity,RelationEntity,ViewDefinition} from '../../core-model/src/index.js';
 import type {CitationEntity,SourceVersionEntity} from '../../citation-engine/src/index.js';
 import {declaredSourceIds,sourceReferenceIssues} from '../../core-model/src/source-references.js';
 import {readFieldSources} from '../../core-model/src/field-sources.js';

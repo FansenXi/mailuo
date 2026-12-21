@@ -1,8 +1,4 @@
-import type {
-  AnchorBasis, ClaimReviewStatus, ContextCrossScaleAnchor, ContextMembership, ContextProjectionConfig, ContextProjectionLevel, ContextReferenceContext,
-  ContextRevision, ContextView, ContextViewLevel, HistoricalClaim, ProvenanceRef, ResearchContext,
-  ResearchContextDocument, ResearchPath, ResearchSection,
-} from './types.js';
+import type {AnchorBasis,ContextCrossScaleAnchor,ContextMembership,ContextProjectionConfig,ContextProjectionLevel,ContextReferenceContext,ContextRevision,ContextView,ContextViewLevel,HistoricalClaim,ProvenanceRef,ResearchContext,ResearchContextDocument,ResearchPath,ResearchSection} from './types.js';
 
 const fail=(message:string):never=>{throw new Error(message);};
 const recordOf=(value:unknown,where:string):Record<string,unknown>=>{

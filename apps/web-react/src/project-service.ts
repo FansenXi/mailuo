@@ -127,7 +127,6 @@ export class ProjectService {
    #mutation=0;
    #editing=false;
    #cutUncertain=false;
-   #cutUncertainOwner?:string;
   #host:()=>ProjectServiceHost;
   constructor(host:()=>ProjectServiceHost){this.#host=host;}
   #assertEditOutcome(){
@@ -797,7 +796,7 @@ export class ProjectService {
     if(!matchesSnapshot(h.workspace,this.#remote.snapshot))throw Error('工作区与项目服务不一致，请保留输入');
   }
   async activateHistory():Promise<ProjectHistoryState>{
-    const host=this.#host(),workspace=host.workspace,key=host.cacheKey;
+    const host=this.#host(),workspace=host.workspace;
     if(!workspace||host.readOnly)throw Error('当前工作区不能使用统一操作历史');
     if(this.#remote){
       if(!matchesSnapshot(workspace,this.#remote.snapshot))throw Error('工作区与项目服务不一致，请保留输入');
@@ -906,7 +905,7 @@ export class ProjectService {
         const focusContinues=!client.resumedPending&&result.status==='committed'&&!later&&(!!pending&&pending.action.kind==='edit'&&!!pending.action.groupId&&!pending.action.cancelGroup||!!fieldPlan?.intent?.groupId||!!offsetPlan?.intent?.groupId);
         client.acknowledge(pending?'commit':plan!.path,pending??plan!.request);
         remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
-        if(plan?.path==='commit-cut'){remote.cut=undefined;this.#cutUncertain=false;this.#cutUncertainOwner=undefined;}
+        if(plan?.path==='commit-cut'){remote.cut=undefined;this.#cutUncertain=false;}
         if(result.status==='committed')rememberEdit(result.projectId,fresh.sessionId,later?undefined:result.revision);
         return {state:this.historyState()!,workspace,outcome:result.status==='committed'?'committed':'not-committed',focusContinues,
           ...(later&&result.status==='committed'?{superseded:true}:{})};
