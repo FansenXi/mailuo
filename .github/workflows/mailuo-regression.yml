@@ -1,0 +1,60 @@
+name: Mailuo editor regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: editor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: node tests/integration/semantic-newton.mjs
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:project
+      - name: Author, review, share offline and reopen projects in Chrome
+        env:
+          MAILUO_ACTION_TIMEOUT_MS: '20000'
+        run: |
+          export MAILUO_EDGE="$(command -v google-chrome)"
+          "$MAILUO_EDGE" --version
+          mkdir test-results
+          for scenario in outlinereuse agentreview readingexport; do
+            node tests/browser/journeys/run.mjs "$scenario" test-results 1024
+          done
+          for scenario in projectnaming projectexit chapterscope displaycompat outlineappend; do
+            node tests/browser/journeys/run.mjs "$scenario" test-results 1440
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure
+          path: |
+            test-results/**/*.png
+            test-results/**/steps.json
+          retention-days: 3

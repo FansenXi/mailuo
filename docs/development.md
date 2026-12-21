@@ -13,7 +13,7 @@ npm start
 
 构建完成后，在浏览器打开终端显示的地址，默认为 [127.0.0.1:5180](http://127.0.0.1:5180/)。按 `Ctrl+C` 停止服务。下文的命令均在仓库根目录执行。
 
-服务默认将项目和访问凭据保存在用户主目录的 `.mailuo/projects`。备份或分享作品时，用「下载副本」导出 `.mlproj` 文件，勿分享整个目录。
+服务默认将项目和访问凭据保存在用户主目录的 `.mailuo/projects`。备份完整项目用「下载副本」导出 `.mlproj` 文件。只公开选定内容用[「分享交互图」](#交互图分享)。请勿分享整个数据目录。
 
 测试时可在启动前将 `MAILUO_SERVICE_ROOT` 指向独立的空目录，避免改动日常项目。将 `MAILUO_SERVICE_PORT` 设为 `0` 可由系统分配端口。
 
@@ -25,6 +25,8 @@ npm start
 4. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。
 
 ## 验证
+
+[编辑器回归](../.github/workflows/mailuo-regression.yml)在拉取请求和主分支推送时运行。内核与浏览器使用独立的构建目录。本地运行时请顺序执行 `npm test` 和 `npm run build:project`，两个命令都会重写 `dist`。浏览器验收失败时保留步骤和截图三天。
 
 | 命令 | 检查范围 |
 | --- | --- |
