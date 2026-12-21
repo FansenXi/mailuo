@@ -1,6 +1,21 @@
 # 开发与测试
 
-从[仓库首页](../README.md)的步骤开始。所有命令都在仓库根目录执行。开发时可以把 `MAILUO_SERVICE_ROOT` 设为独立的空目录，以免测试项目出现在日常工作区中。`MAILUO_SERVICE_PORT` 控制本机端口，设为 `0` 可由系统分配。
+## 从源码运行
+
+安装 Git、[Node.js](https://nodejs.org/) 24 和 npm。
+
+```sh
+git clone https://github.com/FansenXi/mailuo.git
+cd mailuo
+npm ci
+npm start
+```
+
+构建完成后，在浏览器打开终端显示的地址，默认为 [127.0.0.1:5180](http://127.0.0.1:5180/)。按 `Ctrl+C` 停止服务。下文的命令均在仓库根目录执行。
+
+服务默认将项目和访问凭据保存在用户主目录的 `.mailuo/projects`。备份或分享作品时，用「下载副本」导出 `.mlproj` 文件，勿分享整个目录。
+
+测试时可在启动前将 `MAILUO_SERVICE_ROOT` 指向独立的空目录，避免改动日常项目。将 `MAILUO_SERVICE_PORT` 设为 `0` 可由系统分配端口。
 
 ## 一次编辑经过的模块
 
