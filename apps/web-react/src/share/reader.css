@@ -1,0 +1,40 @@
+:root { color-scheme:dark; font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif; color:#dee9ef; background:#10161c; --line:#2a363f; --a:#ffcf78; --link:#99dbcc; }
+* { box-sizing:border-box }
+body { margin:0; display:grid; grid-template-rows:auto minmax(0,1fr); height:100vh; height:100dvh }
+header,nav { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line) }
+header strong { margin-right:auto; max-width:40vw; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; letter-spacing:.02em }
+button,input,select { background:#1a252e; color:inherit; border:1px solid #30414e; border-radius:7px; font:inherit; font-size:14px; padding:6px 11px; min-width:0 }
+button,select { cursor:pointer }
+button:hover:enabled,button:focus-visible { background:#263942; border-color:var(--link) }
+button:disabled { opacity:.42; cursor:default }
+header button { white-space:nowrap }
+select { max-width:35vw }
+input { width:12em }
+main { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) clamp(256px,26vw,370px) }
+#stage { position:relative; overflow:hidden; cursor:grab; background:radial-gradient(ellipse at 52% 42%,#12232b,#080e13 76%); touch-action:none; user-select:none }
+#scene { position:absolute; top:0; left:0; transform-origin:0 0 }
+#scene svg { overflow:visible; width:1px; height:1px; position:absolute; pointer-events:none }
+line { stroke:#526f82; stroke-width:1.6 }
+line.focus { stroke:var(--a); stroke-width:2.3 }
+.node,.link { position:absolute; transform:translate(-50%,-50%); overflow-wrap:anywhere; text-align:center; line-height:1.4 }
+.node { width:170px; font-size:15px; background:#182931; border-color:#47616b; padding:10px 9px; box-shadow:0 6px 20px #03090f59 }
+.node span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.node[aria-pressed=true],.node[aria-pressed=true]:hover { color:var(--a); border-color:var(--a); background:#352b1c; box-shadow:0 0 30px #ffbd4c20 }
+.node.dim { opacity:.58 }
+.node i { position:absolute; bottom:-11px; left:calc(50% - 10px); background:#245049; border-radius:50%; width:21px; font-style:normal; color:#c0ffee }
+.link { padding:3px 8px; border-radius:5px; background:#102128; color:var(--link); border:1px solid #2d4d52; white-space:nowrap; max-width:114px; overflow:hidden; text-overflow:ellipsis; font-size:13px; pointer-events:none }
+nav { position:absolute; bottom:12px; left:12px; padding:0; border:none; gap:4px }
+aside { padding:20px; overflow:auto; min-width:0; border-left:1px solid var(--line); overflow-wrap:anywhere; scrollbar-width:thin }
+aside h2 { font-size:19px; margin:0 0 12px }
+aside h3 { font-size:13px; font-weight:500; color:#9bb0bc; margin:18px 0 6px }
+aside p { white-space:pre-wrap; margin:6px 0 14px; line-height:1.8 }
+aside button { display:block; color:#e3edf2; text-align:left; width:100%; margin:4px 0; background:#182128; border-color:transparent; overflow-wrap:anywhere }
+aside .route { background:#163430; color:var(--link); border-color:#265a54 }
+@media(max-width:740px){
+  header { display:grid; grid-template-columns:auto 1fr; padding:8px; gap:6px }
+  header strong { grid-column:1/3; max-width:95vw }
+  header input { grid-column:1/3; width:100% }
+  select { max-width:none; width:100% }
+  main { grid-template-columns:1fr;grid-template-rows: minmax(0,58%) minmax(0,42%) }
+  aside { border-top:1px solid var(--line); padding:12px 16px }
+}

@@ -2,6 +2,7 @@ import {useCanvasSelection} from './useCanvasSelection';
 import {SourceLink} from './SourceLink';
 import {SourceSearch} from './SourceSearch';
 import {createEditActivity} from './edit-activity';
+import {ShareDialog} from './share/ShareDialog';
 import {AgentReview} from './AgentReview';
 import {useSessionRevision} from './useSessionRevision';
 import {EditButton,GuardedButton} from './EditButton';
@@ -417,6 +418,7 @@ function App(){
   // The service owns file and draft state. A transfer can change it without
   // changing the workspace. Ordinary edits already render with the new value.
   const [,refreshFileState]=useReducer((epoch:number)=>epoch+1,0);
+  const [sharing,setSharing]=useState<{session:string;revision:number;viewId:string}>();
   const [projectPanelOpen,setProjectPanelOpen]=useState(false),[projectPreparing,setProjectPreparing]=useState(false);
   const projectPanelAnchor=useRef<HTMLButtonElement>(null);
   const projectPanelRef=useDismissiblePopup<HTMLDivElement>(projectPanelOpen,()=>setProjectPanelOpen(false),projectPanelAnchor,'menu');
@@ -5982,6 +5984,11 @@ function App(){
         </select>
       </label>}
     </nav></header>
+    {sharing&&ws&&snapshot&&authoredConfig&&sharing.session===draftSession&&<ShareDialog
+      name={typeof ws.view.label==='string'&&ws.view.label||projectFile?.name||'关系图'}
+      input={{viewId:ws.view.id,config:authoredConfig,graph:snapshot,relationTypes,recordName:id=>getName(snapshot.records.get(id),ws.presentation)}}
+      stale={sharing.revision!==revision||sharing.viewId!==ws.view.id||externalRevision||!!livePending}
+      close={()=>setSharing(undefined)}/>}
     {manageViews&&ws&&<ViewManager key={viewScopeId} views={availableViews} current={ws.view}
       emptyStart={ws.implicitView&&!readExchange(ws.exchangeState).records.length} onApply={applyViewOperation} onClose={()=>setManageViews(false)}/>}
     {(restoreWriting||queuedRestoreChoice?.session===draftSession)&&<div className="toast" role="status">
@@ -5996,6 +6003,8 @@ function App(){
         onHome={()=>{setProjectPanelOpen(false);requestNavigation('home');}}
         refreshDisabled={editors.dirty||writingWorkspace.current||historyDraftBlocked||recoveredLiveDraft||hasBatchPositionDraft||fusionDraftDirty} saveRef={shortcuts.save} saveHost={saveHost} onShowFiles={()=>setProjectPanelOpen(true)}
         onFileChange={refreshFileState} shouldWarnBeforeUnload={()=>!allowNavigation.current} disabled={!!historyOutcome||restoreWriting||projectPreparing||projectNameDraft!==undefined||projectNameBusy||!!canvasCreateDraft||livePending||layerHistoryDraft||stylePanelOpen||nodeStyleOpen||copyPanelOpen}/>
+      {authoredConfig&&ws&&<button type="button" disabled={exportDisabled||!!historyOutcome||historyDraftBlocked||editorDraftDirty||!!livePending||externalRevision}
+        onClick={()=>{setProjectPanelOpen(false);setSharing({session:draftSession,revision,viewId:ws.view.id});}}>分享交互图</button>}
       {previewReading&&<button type="button" disabled={exportDisabled} onClick={()=>exportCanvas('viewport')}>导出画布 PNG</button>}
       {!previewReading?.fromFile&&<div className="project-file-actions">
         <button type="button" disabled={projectPreparing||!!canvasCreateDraft}
