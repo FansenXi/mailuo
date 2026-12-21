@@ -194,7 +194,13 @@ export async function run(context){
     await button('切换并打开',guard).click();await (await pending).setFiles(output);
     await guard.waitFor({...savedState,state:'hidden'});
     await files.getByText(basename(output),{exact:true}).waitFor(savedState);
-    await button('关闭项目文件').click();await count(4);
+    await button('关闭项目文件').click();
+    await count(53);
+  });
+  await step('副本默认进入阅读，点击进入编辑，核对科学发现层的四个节点',async()=>{
+    await button('进入编辑').click();
+    await button('预览').waitFor();
+    await count(4);
   });
   await step('重开后从图层查阅科学命题，核对两条来源',async()=>{
     await fromLayer(idea.name);await checkReader(idea);
