@@ -1,0 +1,32 @@
+# 开发与测试
+
+从[仓库首页](../README.md)的步骤开始。所有命令都在仓库根目录执行。开发时可以把 `MAILUO_SERVICE_ROOT` 设为独立的空目录，以免测试项目出现在日常工作区中。`MAILUO_SERVICE_PORT` 控制本机端口，设为 `0` 可由系统分配。
+
+## 一次编辑经过的模块
+
+1. [页面入口](../apps/web-react/index.html)加载 [main.tsx](../apps/web-react/src/main.tsx)。React 将 [App](../apps/web-react/src/App.tsx) 挂载到 `#root`。界面由 TypeScript、TSX 和 [CSS](../apps/web-react/src/style.css) 编写，空间画布使用 Three.js。Vite 构建页面和示例资源。
+2. [项目服务](../tools/local-project-server.mjs)只监听本机。桌面、浏览器、[CLI 和 MCP](../tools/project-client/README.md) 通过项目会话提交修改。开发完整编辑功能要启动项目服务，单独预览静态页面无法验证项目读写。
+3. [数据模型](../packages/core-model/src/)定义记录、关系、角色和判断。[工作区命令](../packages/workspace-commands/src/)组织变更。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)生成画面。记录内容在多张图中共享，某张图里的位置和连线显示范围归这张图管理。
+4. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。
+
+## 验证
+
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm run build:project` | 编译内核、检查前端类型并构建站点 |
+| `npm test` | 重新编译内核，运行编辑器回归测试，跳过和待办项均会导致失败 |
+| `npm run test:data` | 使用 Python 3 检查数据迁移和领域包工具 |
+| `npm run test:performance` | 单独运行性能测试 |
+
+浏览器测试使用构建后的站点和临时项目目录。安装 Edge，或将 `MAILUO_EDGE` 设为 Chromium 可执行文件的绝对路径。下面的命令把操作记录和截图写到新的输出目录。重复运行时请更换目录名。
+
+```sh
+npm run build:project
+node tests/browser/journeys/run.mjs displaycompat test-results/first 1440
+```
+
+## 桌面客户端
+
+[Windows 构建和验收流程](../.github/workflows/mailuo-client.yml)在 Linux 上下载固定版本的 Electron，核对摘要后生成 MSI。两个独立的 Windows 环境检查安装、项目读写、修复、卸载和重装。安装测试会实际修改当前用户的程序和快捷方式，请在临时账户中运行。
+
+[安装验收脚本](../desktop/verify-windows.ps1)检查安装包与程序的发布者是否一致。设置 `MAILUO_WINDOWS_PUBLISHER` 后，两者都必须有 Windows 信任的有效签名、时间戳和匹配的证书主体。未配置发布者时允许两者都未签名。发行文件的 GitHub 签名用于独立核验下载内容，不能改变 Windows 的发布者提示。

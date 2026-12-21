@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+*.mlproj binary
+*.png binary
+domain-packs/**/*.jsonl -text
+domain-packs/history-of-science/views/atlas-overview.json text eol=lf
+LICENSE text eol=lf
