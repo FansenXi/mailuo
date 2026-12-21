@@ -1,6 +1,6 @@
 import type {RelationEntity,ViewDefinition} from '../../core-model/src/index.js';
 import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,readAuthoredDisplay,checkAuthoredDisplay} from '../../view-engine/src/index.js';
-import type {WorkspaceOperation} from './index.js';
+import type {WorkspaceOperation} from './workspace-operations.js';
 import {planStructuralViewChange,StructuralDependencyError} from './structural-view-plan.js';
 import {sameValue} from './value-equality.js';
 

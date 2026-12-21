@@ -5,7 +5,7 @@ import {assertDeletionReferences} from './deletion-references.js';
 import {opaqueDeletionReferences} from './deletion-opaque-references.js';
 import {sameValue} from './value-equality.js';
 import {planStructuralViewChange} from './structural-view-plan.js';
-import {requireJsonValue} from './versioned-batch.js';
+import {requireJsonValue} from './json-data.js';
 
 export type RelationDeletionOperation =
   | {type:'relation.display.remove';viewId:string;displayId:string;expectedRelationRevision:number;expectedPreviewSha256?:string}

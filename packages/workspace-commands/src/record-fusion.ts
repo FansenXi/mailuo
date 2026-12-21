@@ -6,7 +6,7 @@ import {supportsExistingLayerStyleCopy} from './copy-style-safety.js';
 import {opaqueDeletionReferences} from './deletion-opaque-references.js';
 import {assertNoNewInvalidRelationBranches} from './relation-participant-edit.js';
 import {sameValue} from './value-equality.js';
-import {requireJsonValue} from './versioned-batch.js';
+import {requireJsonValue} from './json-data.js';
 import {readRecordSeparation} from './record-separation.js';
 import {commitContextSet,remapContextDocument} from './fusion-context.js';
 import {addFusionAlias,describeFusionRecord} from './fusion-alias.js';

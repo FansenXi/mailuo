@@ -10,7 +10,7 @@ import type {
   ViewNodeRuleSetOperation,
   ViewStyleClearOperation,
   ViewStyleSetOperation,
-} from './index.js';
+} from './workspace-operations.js';
 import { sameValue } from './value-equality.js';
 import { inheritedNodeProperty, nodeOverride } from '../../presentation-engine/src/node-style-inheritance.js';
 

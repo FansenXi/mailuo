@@ -1,4 +1,4 @@
-import {prepareContextCommit} from './index.js';
+import {prepareContextCommit} from './context-commit.js';
 import {decodeWorkspaceV3} from '../../package-io/src/index.js';
 import {sameValue} from './value-equality.js';
 import {readFusionAliases,type FusionIdentityDescription} from './fusion-alias.js';

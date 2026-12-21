@@ -3,7 +3,7 @@ import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,readAuthoredDisplay,stageWorksp
 import {synchronizeSemanticDisplay} from '../../view-engine/src/semantic-display.js';
 import {planStructuralViewChange,StructuralDependencyError} from './structural-view-plan.js';
 import {sameValue} from './value-equality.js';
-import type {WorkspaceChange} from './index.js';
+import type {WorkspaceChange} from './workspace-operations.js';
 
 /** Stage all views against the final graph. Structural dependency checks also
  * remove styles for deleted branches and reject dangling opaque references. */

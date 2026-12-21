@@ -1,12 +1,12 @@
 import {type PortablePackV3,decodeWorkspaceV2,decodeWorkspaceV3,importWorkspaceJson} from '../../package-io/src/index.js';
-import {prepareWorkspaceBatch,type PreparedWorkspace,previewRelationReconnect,stageRelationReconnect,publicRelationReconnectPreview,
-  undoRelationReconnect,redoRelationReconnect,assertPreservableJson} from './index.js';
+import {prepareWorkspaceBatch,stageDecodedWorkspaceBatchV3,assertPreservableJson,type PreparedWorkspace} from './workspace-operations.js';
+import {previewRelationReconnect,stageRelationReconnect,publicRelationReconnectPreview,undoRelationReconnect,redoRelationReconnect} from './relation-reconnect.js';
 import {citationOperationRegistry,prepareCitationBatchV2} from '../../citation-engine/src/index.js';
 import {previewRelationLayerDeletion,stageRelationLayerDeletion,publicRelationLayerDeletionPreview,
   undoRelationLayerDeletion,redoRelationLayerDeletion} from './relation-layer-deletion.js';
 import {sameValue} from './value-equality.js';
-import {checkJsonData} from './json-data.js';
-import {consumeHistoryBatchSource} from './workspace-history.js';
+import {checkJsonData,strictJsonText,captureJson,requireJsonValue} from './json-data.js';
+export {captureJson,requireJsonValue} from './json-data.js';
 import {validateWorkspaceJson} from './workspace-validation.js';
 import {previewRelationDeletion,publicRelationDeletionPreview} from './relation-deletion.js';
 import {previewRecordFusion,publicRecordFusionPreview,prepareRecordSeparation} from './record-fusion.js';
@@ -47,26 +47,6 @@ export function assertGenericWritePreservesSnapshot(workspace:unknown):void{
     throw Error('named snapshot cannot be written by the generic CLI; import and restore it in the browser');
 }
 
-function strictJsonText(value:unknown,label:string):string{
-  checkJsonData(value,label,new Set(),true);
-  let text;
-  try{text=JSON.stringify(value);}catch(error){throw Error(`${label} is not a JSON value: ${error instanceof Error?error.message:String(error)}`);}
-  if(typeof text!=='string')throw Error(`${label} contains values that cannot be preserved as JSON`);
-  return text;
-}
-// The round-trip check already produced an independent copy. Preserve it
-// for the transaction instead of cloning the same input again before await.
-export function captureJson<T>(value:T,label:string):{text:string;captured:T}{
-  const text=strictJsonText(value,label);
-  const captured=JSON.parse(text);
-  if(!sameValue(captured,value))throw Error(`${label} contains values that cannot be preserved as JSON`);
-  return {text,captured};
-}
-
-/** Reject JS values which stringify would otherwise silently change. */
-export function requireJsonValue(value:unknown,label='workspace'):string{
-  return captureJson(value,label).text;
-}
 /** V2 is JSON, so reject JS values which stringify would otherwise silently change. */
 export async function validateWorkspaceV2Value(workspace:unknown){
   const text=requireJsonValue(workspace);
@@ -251,32 +231,39 @@ function guardCitationReferences(before:JsonObject,after:JsonObject,deletionPrev
   }
 }
 
-export {prepareVersionedWorkspaceBatch} from './index.js';
+type FinishHistory=(workspace:Record<string,unknown>)=>Promise<Record<string,unknown>>;
+
+/** Only the history engine owns these prevalidated, frozen inputs. The public
+ * entry point below always captures JSON, even when passed frozen objects. */
+export function prepareOwnedHistoryBatch(workspace:Record<string,unknown>,operations:readonly unknown[],finish:FinishHistory){
+  if(!Object.isFrozen(workspace)||!Object.isFrozen(operations))throw Error('history inputs must be frozen');
+  return prepareCapturedWorkspaceBatch(workspace,operations,{},undefined,stageDecodedWorkspaceBatchV3,finish);
+}
+
+export function prepareVersionedWorkspaceBatch(workspace:unknown,operations:unknown,options:{preview?:boolean}={}):Promise<VersionedWorkspaceBatchResult>{
+  return prepareVersionedBatch(workspace,operations,options,stageDecodedWorkspaceBatchV3);
+}
+
 type PrepareV3=(raw:PortablePackV3,operations:unknown,
   options:{preview?:boolean},history:boolean)=>Promise<PreparedWorkspace>;
 
 /** Capture inputs before asynchronous validation and never return a stale transaction. */
 export async function prepareVersionedBatch(workspace:unknown,operations:unknown,options:{preview?:boolean},prepareV3:PrepareV3):Promise<VersionedWorkspaceBatchResult>{
-  const privateSource=consumeHistoryBatchSource(workspace,operations);
-  const {text:workspaceText,captured:capturedWorkspace}=privateSource
-    ?{text:undefined,captured:workspace}:captureJson(workspace,'workspace');
-  // A one-shot history source also authenticates its private operation
-  // array by identity. It was already captured as JSON and deeply frozen.
-  const {text:operationsText,captured:capturedOperations}=privateSource
-    ?{text:undefined,captured:operations}:captureJson(operations,'operations');
+  const {text:workspaceText,captured:capturedWorkspace}=captureJson(workspace,'workspace');
+  const {text:operationsText,captured:capturedOperations}=captureJson(operations,'operations');
   const {text:optionsText,captured:capturedOptions}=captureJson(options,'options');
-  const result=await prepareCapturedWorkspaceBatch(capturedWorkspace,capturedOperations,capturedOptions,workspaceText,prepareV3,privateSource);
+  const result=await prepareCapturedWorkspaceBatch(capturedWorkspace,capturedOperations,capturedOptions,workspaceText,prepareV3);
   // Compare the exact source again, including unknown metadata key order.
   // The original captures already resolved JSON round-trip fidelity.
-  if((!privateSource&&(strictJsonText(workspace,'workspace')!==workspaceText||!sameValue(workspace,capturedWorkspace)||
-    strictJsonText(operations,'operations')!==operationsText||!sameValue(operations,capturedOperations)))||
+  if((strictJsonText(workspace,'workspace')!==workspaceText||!sameValue(workspace,capturedWorkspace)||
+    strictJsonText(operations,'operations')!==operationsText||!sameValue(operations,capturedOperations))||
     strictJsonText(options,'options')!==optionsText||!sameValue(options,capturedOptions))
     throw Error('workspace transaction input changed during preparation');
   return result;
 }
 
 async function prepareCapturedWorkspaceBatch(workspace:unknown,operations:unknown,options:{preview?:boolean},
-  workspaceText:string|undefined,prepareV3:PrepareV3,finishHistory:ReturnType<typeof consumeHistoryBatchSource>):Promise<VersionedWorkspaceBatchResult>{
+  workspaceText:string|undefined,prepareV3:PrepareV3,finishHistory?:FinishHistory):Promise<VersionedWorkspaceBatchResult>{
   const sourceText=()=>workspaceText??JSON.stringify(workspace);
   async function checkedOutput(value:JsonObject,version:unknown){
     if(finishHistory){

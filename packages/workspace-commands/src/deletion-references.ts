@@ -3,7 +3,7 @@ import {parseResearchContextDocuments} from '../../context-engine/src/index.js';
 import type {SemanticConfig} from '../../projection-engine/src/semantic.js';
 import type {CrossScaleAnchor,SpatialConfig} from '../../spatial-engine/src/types.js';
 import {inspectAuthoredDisplay} from '../../view-engine/src/index.js';
-import type {GraphDeletion} from './index.js';
+import type {GraphDeletion} from './workspace-operations.js';
 
 /** The graph transaction checks graph fields. This checks the workspace resources that refer to it. */
 export function assertDeletionReferences(workspace:Record<string,unknown>,graph:GraphSnapshot,deletions:readonly GraphDeletion[]){

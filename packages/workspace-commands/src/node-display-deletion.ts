@@ -2,7 +2,7 @@ import {retainTopicParents} from '../../view-engine/src/topic-integrity.js';
 import {decodeWorkspaceV3} from '../../package-io/src/index.js';
 import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,preserveTopicSides,ViewEditor,inspectAuthoredDisplay,inspectAuthoredStyles} from '../../view-engine/src/index.js';
 import {planStructuralViewChange} from './structural-view-plan.js';
-import {requireJsonValue} from './versioned-batch.js';
+import {requireJsonValue} from './json-data.js';
 import {sameValue} from './value-equality.js';
 
 export interface NodeDisplayDeletionIntent {viewId:string;displayIds:readonly string[];}

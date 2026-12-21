@@ -1,7 +1,7 @@
 import {decodeWorkspaceV3} from '../../package-io/src/index.js';
 import {resolvePresentation} from '../../presentation-engine/src/index.js';
 import type {ResearchContextDocument} from '../../context-engine/src/index.js';
-import {prepareContextCommit} from './index.js';
+import {prepareContextCommit} from './context-commit.js';
 import {previewContextVersionRestore,type RestoreContextVersionOperation} from './fusion-context.js';
 import {inspectLiveContextPin,planLiveContextPin,type LiveContextPin} from './live-context-pin.js';
 import {sameValue} from './value-equality.js';
