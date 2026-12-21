@@ -1,3 +1,4 @@
+import {useFieldEdits,parseLiveField,ownField} from './useFieldEdits';
 import {useLiveEdits} from './useLiveEdits';
 import {sessionKey,useWorkspaceHistory} from './useWorkspaceHistory';
 import type {SearchBatchOption,SearchBatchGroup,BatchPositionGroup,LivePositionGroup,SinglePositionIntent,ContextGroup} from './edit-request';
@@ -186,10 +187,7 @@ const LAYER_ZOOM_STEP=1.45;
 type LayerCamera={mode:'3d';state:SpatialCameraSnapshot};
 type ContextVisit={sectionId:string;recordId:string;scope?:string;renderId?:string;selection?:CanvasSelectionItem[];camera?:SpatialCameraSnapshot};
 type PendingAuthoringLayerFocus={viewScope:string;layerId:string;plan:AuthoringLayerFocusPlan;cached?:LayerCamera};
-type LiveRecordGroup={id:string;session:string;recordId:string;fieldId:string;composing:boolean};
 const batchDraftKey=(session:string,viewId:string,options:SearchBatchOption[])=>JSON.stringify([session,viewId,options.map(option=>[option.key,[...option.recordIds].sort()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))]);
-type LiveRelationGroup={id:string;session:string;relationId:string;fieldId:string;composing:boolean};
-type LiveSourceGroup={id:string;session:string;sourceId:string;field:'title'|'url'|'uri'|'archive_id';composing:boolean};
 type ViewEdit={input:LiveInputReceipt<string>;cancel:boolean;onApplied?:()=>void}|{input?:never;viewId:string;operations:unknown[]};
 type CanvasLinkPending={session:string;viewId:string;generation:number;sourceDisplayId:string;targetDisplayId:string;sourceRecordId:string;targetRecordId:string;layerId:string;baseline:unknown};
 type LayerEditorIntent={focusName?:boolean;recordId?:string;focusReference?:'record'|'relation'};
@@ -219,9 +217,10 @@ function App(){
   const editorHierarchy=hierarchyPlace!=='hidden';
   const [relationsOnly,setRelationsOnly]=useState(false);
   const [dockTab,setDockTab]=useState<ReadingDock['dockTab']>('layers');
+  const edits=useLiveEdits();
   const {liveInputs,invalidSearchBatchValues,batchPositionDrafts,pinInputs,invalidRecordValues,invalidRelationValues,
     invalidSourceValues,invalidLayerNames,contextInputs,canvasInputs,invalidPositionValues,livePending,livePendingRef,
-    liveQueue,liveFailures,liveInputRevision,refreshLiveInputs,scheduleField,scheduleInput,trackResume,trackPublication}=useLiveEdits();
+    liveQueue,liveFailures,liveInputRevision,refreshLiveInputs,scheduleInput,trackResume,trackPublication}=edits;
   const [startPage,setStartPage]=useState(()=>showWorkspaceStart());
   const resumeFocusGuard=useRef<ReturnType<typeof watchEditResumeFocus>|undefined>(undefined);
   const pendingResumeFocus=useRef<{scope:string;session:string;viewId:string;recordId:string;displayId:string;layerId:string;renderId:string}|undefined>(undefined);
@@ -489,7 +488,6 @@ function App(){
   const [typeId,setTypeId]=useState(''),[values,setValues]=useState<Record<string,string>>({}),[relationType,setRelationType]=useState(''),[relRoles,setRelRoles]=useState<Record<string,string[]>>({}),[relationValues,setRelationValues]=useState<Record<string,string>>({});
   const typeIdRef=useRef(typeId),relationTypeRef=useRef(relationType);typeIdRef.current=typeId;relationTypeRef.current=relationType;
   const [recordDraftTarget,setRecordDraftTarget]=useState<{session:string;record:RecordEntity;values:Record<string,string>}>();
-  const liveRecordGroup=useRef<LiveRecordGroup|undefined>(undefined);
   const recordDraftTargetRef=useRef(recordDraftTarget);recordDraftTargetRef.current=recordDraftTarget;
   /** Unsaved shared-record text survives temporary layer navigation until it is saved or discarded. */
   const focusDraftCache=useRef(new Map<string,{session:string;record:RecordEntity;values:Record<string,string>;dirtyBase:boolean}>());
@@ -504,36 +502,9 @@ function App(){
   const chooseSearchDisplayRef=useRef<((record:RecordEntity,displayId:string,additive:boolean,afterLive?:boolean,discardPosition?:boolean,discardLiterature?:boolean)=>void)|undefined>(undefined);
   const selectCanvasRecordRef=useRef<((id:string|null,renderId?:string,additive?:boolean,options?:SelectOptions)=>void)|undefined>(undefined);
   const selectAuthoringLayerRef=useRef<((id:string,options:{additive:boolean;selectionOnly?:boolean},discardLiterature?:boolean,afterLive?:boolean)=>void)|undefined>(undefined);
-  const liveRelationGroup=useRef<LiveRelationGroup|undefined>(undefined);
-  const liveSourceGroup=useRef<LiveSourceGroup|undefined>(undefined);
   function hasActiveCoordinateInput(){return liveInputs.pending(draftSession).some(item=>item.target.kind==='position'&&item.target.path[0]===latestWorkspace.current?.view.id&&item.target.path[1]===selectedRecordRef.current);}
-  async function currentInputBaseline<T>(input:LiveInputReceipt,current:T):Promise<T>{
-    const group=liveInputs.group(input.groupId);
-    if(group?.committed&&!await projectService.canCancelGroup(group.historyId))liveInputs.rebase(input.groupId);
-    return liveInputs.captureBaseline(input,current) as T;
-  }
-  function rebaseFollowingFocus(input:LiveInputReceipt<string>,current:unknown,desired:unknown,parse:(raw:string)=>unknown,valid?:(value:unknown)=>boolean):void{
-    if(input.previous===undefined||liveInputs.group(input.groupId)?.committed)return;
-    let previous:unknown;try{previous=parse(input.previous);if(valid&&!valid(previous))return;}catch{return;}
-    if(!sameValue(current,previous)&&!sameValue(current,desired))throw Error('输入目标已被修改，请保留输入并检查冲突。');
-    liveInputs.rebase(input.groupId);
-  }
-  function ownField(fields:Record<string,unknown>,id:string):unknown{return Object.hasOwn(fields,id)?fields[id]:undefined;}
-  function parseLiveField(field:FieldDefinition,raw:string):unknown{
-    if(field.required&&!raw.trim())throw new LiveInputValidationError('必填字段尚未填写');
-    try{return parseFieldValue(field,raw);}catch(error){throw new LiveInputValidationError(error instanceof Error?error.message:String(error));}
-  }
-  function discardUnpublishedRevert(input:LiveInputReceipt,kind:'record'|'relation'|'source',id:string,field:string,value:unknown,current:unknown):boolean{
-    if(!sameValue(value,current)||!liveInputs.canDiscardUnpublishedEarlier(input))return false;
-    try{projectService.requireResolvedEditForRevert([{kind,id,field}]);}catch{return false;}
-    liveInputs.discardEarlier(input);liveInputs.settle(input,'applied');refreshLiveInputs();return true;
-  }
   const livePositionGroups=useRef(new Map<string,LivePositionGroup>());
   const liveContextGroups=useRef(new Map<string,ContextGroup>());
-  function beginRecordField(field:FieldDefinition){
-    if(!recordDraftTarget)return;
-    liveRecordGroup.current={id:crypto.randomUUID(),session:draftSession,recordId:recordDraftTarget.record.id,fieldId:field.id,composing:false};
-  }
   function publishingInput(current:Workspace,input?:LiveInputReceipt){
     if(!input)return undefined;
     return ()=>latestWorkspace.current===current&&liveInputs.isPublishing(input)&&
@@ -542,44 +513,6 @@ function App(){
   function publishFieldInput(current:Workspace,input:LiveInputReceipt|undefined,intent:FieldIntent,batch?:SearchBatchGroup){
     const owner=publishingInput(current,input);
     return submitEdit(current,{commit:()=>projectService.publishFieldInput(intent,owner),groupId:intent.groupId,canCommit:owner,batch,input});
-  }
-  function queueRecordField(field:FieldDefinition,raw:string,discrete=false,retry?:LiveInputReceipt<string>){
-    if(!recordDraftTarget)return;
-    let group=retry?{id:retry.groupId,session:retry.target.session,recordId:retry.target.path[0] as string,fieldId:field.id,composing:false}:liveRecordGroup.current;
-    if(discrete||!group||group.session!==draftSession||group.recordId!==recordDraftTarget.record.id||group.fieldId!==field.id){
-      group={id:crypto.randomUUID(),session:draftSession,recordId:recordDraftTarget.record.id,fieldId:field.id,composing:false};
-      if(!discrete)liveRecordGroup.current=group;
-    }
-    const captured=group,invalidKey=JSON.stringify([captured.session,captured.recordId,field.id]);
-    const input=retry??invalidRecordValues.accept(invalidKey,captured.id,raw,captured.composing);
-    if(discrete)liveInputs.close(input.groupId);
-    const acceptedRecord=acceptedGraph()?.records.get(captured.recordId);if(acceptedRecord)liveInputs.rememberBaseline(input,acceptedRecord);
-    setValues(previous=>({...previous,[field.id]:raw}));touchEditorDraft();
-    if(captured.composing)return;
-    try{const current=acceptedRecord;if(current&&(!field.required||!!raw.trim())&&discardUnpublishedRevert(input,'record',captured.recordId,field.id,parseFieldValue(field,raw),ownField(current.fields,field.id)))return;}catch{/* Invalid intermediate input remains visible. */}
-    let reported:unknown;
-    const report=(error:unknown)=>{if(reported===error)return;reported=error;liveFailures.current++;liveInputs.settle(input,error instanceof ProjectEditOutcomeError?'unknown':'failed');refreshLiveInputs();setNotice(editFailureMessage(error,`输入尚未生效：${error instanceof Error?error.message:String(error)}`));};
-    const execute=async()=>{try{
-      const current=latestWorkspace.current;
-      if(!current||captured.session!==currentSession())throw Error('项目已切换，请重新选择对象');
-      const {snapshot:graph,schema}=editorData(current);
-      const record=graph.records.get(captured.recordId);
-      if(!record)throw Error('记录已不存在');
-      const value=parseLiveField(field,raw);rebaseFollowingFocus(input,ownField(record.fields,field.id),value,previous=>parseLiveField(field,previous),previous=>{const fields={...record.fields};if(previous===undefined)delete fields[field.id];else fields[field.id]=previous;return !schema.validateRecord({...record,fields}).errors.some(error=>error.startsWith(`${field.id}:`));});
-      const base=await currentInputBaseline(input,record),group=liveInputs.group(input.groupId)!;
-      if(!group.committed&&!sameValue(ownField(record.fields,field.id),ownField(base.fields,field.id))&&!sameValue(ownField(record.fields,field.id),value))throw Error('输入字段已被修改，请保留输入并检查冲突。');
-      const candidateFields={...record.fields};if(value===undefined)delete candidateFields[field.id];else candidateFields[field.id]=value;
-      const errors=schema.validateRecord({...record,fields:candidateFields}).errors.filter(error=>error.startsWith(`${field.id}:`));if(errors.length)throw new LiveInputValidationError('输入不符合字段约束。');
-      if(sameValue(value,ownField(base.fields,field.id))){
-        projectService.requireResolvedEditForRevert([{kind:'record',id:captured.recordId,field:field.id}]);
-        if(group.committed){await submitEdit(current,{action:{kind:'edit',groupId:group.historyId,cancelGroup:true,operations:[]},input});liveInputs.markCommitted(input.groupId,false);}else liveInputs.discardEarlier(input);
-      }else if(!sameValue(ownField(record.fields,field.id),value)){
-        await publishFieldInput(current,input,{groupId:group.historyId,edits:[{kind:'record',id:record.id,typeId:record.typeId,field:field.id,definition:field,...(value===undefined?{op:'remove' as const}:{op:'set' as const,value})}]});
-        liveInputs.markCommitted(input.groupId,true);
-      }
-      liveInputs.settle(input,'applied');refreshLiveInputs();setNotice('');
-    }catch(error){report(error);throw error;}};
-    scheduleField(input,!retry&&!discrete,execute,report);
   }
   function beginSearchBatch(options:SearchBatchOption[],focused=true){
     if(!ws)return;
@@ -860,44 +793,6 @@ function App(){
     }catch(error){report(error);throw error;}};
     return scheduleInput({input,execute,report});
   }
-  function beginRelationField(field:FieldDefinition){
-    if(!editingRelation)return;
-    liveRelationGroup.current={id:crypto.randomUUID(),session:draftSession,relationId:editingRelation.id,fieldId:field.id,composing:false};
-  }
-  function queueRelationField(field:FieldDefinition,raw:string,discrete=false,retry?:LiveInputReceipt<string>){
-    if(!editingRelation)return;
-    let group=retry?{id:retry.groupId,session:retry.target.session,relationId:retry.target.path[0] as string,fieldId:field.id,composing:false}:liveRelationGroup.current;
-    if(discrete||!group||group.session!==draftSession||group.relationId!==editingRelation.id||group.fieldId!==field.id){
-      group={id:crypto.randomUUID(),session:draftSession,relationId:editingRelation.id,fieldId:field.id,composing:false};
-      if(!discrete)liveRelationGroup.current=group;
-    }
-    const captured=group,invalidKey=JSON.stringify([captured.session,captured.relationId,field.id]);
-    const input=retry??invalidRelationValues.accept(invalidKey,captured.id,raw,captured.composing);
-    if(discrete)liveInputs.close(input.groupId);
-    const acceptedRelation=acceptedGraph()?.relations.get(captured.relationId);if(acceptedRelation)liveInputs.rememberBaseline(input,acceptedRelation);
-    setRelationValues(previous=>({...previous,[field.id]:raw}));touchEditorDraft();
-    if(captured.composing)return;
-    try{const current=acceptedRelation;if(current&&(!field.required||!!raw.trim())&&discardUnpublishedRevert(input,'relation',captured.relationId,field.id,parseFieldValue(field,raw),ownField(current.fields,field.id)))return;}catch{/* Invalid intermediate input remains visible. */}
-    let reported:unknown;
-    const report=(error:unknown)=>{if(reported===error)return;reported=error;liveFailures.current++;liveInputs.settle(input,error instanceof ProjectEditOutcomeError?'unknown':'failed');refreshLiveInputs();setNotice(editFailureMessage(error,`输入尚未生效：${error instanceof Error?error.message:String(error)}`));};
-    const execute=async()=>{try{
-      const current=latestWorkspace.current;
-      if(!current||captured.session!==currentSession())throw Error('项目已切换，请重新选择关系');
-      const {snapshot:graph,schema}=editorData(current);
-      const relation=graph.relations.get(captured.relationId);if(!relation)throw Error('关系已不存在');
-      const value=parseLiveField(field,raw);rebaseFollowingFocus(input,ownField(relation.fields,field.id),value,previous=>parseLiveField(field,previous),previous=>{const fields={...relation.fields};if(previous===undefined)delete fields[field.id];else fields[field.id]=previous;return !schema.validateRelation({...relation,fields},graph.records,{allowIncomplete:true}).errors.some(error=>error.startsWith(`${field.id}:`));});
-      const base=await currentInputBaseline(input,relation),group=liveInputs.group(input.groupId)!;
-      if(!group.committed&&!sameValue(ownField(relation.fields,field.id),ownField(base.fields,field.id))&&!sameValue(ownField(relation.fields,field.id),value))throw Error('输入字段已被修改，请保留输入并检查冲突。');
-      const candidateFields={...relation.fields};if(value===undefined)delete candidateFields[field.id];else candidateFields[field.id]=value;
-      const errors=schema.validateRelation({...relation,fields:candidateFields},graph.records,{allowIncomplete:true}).errors.filter(error=>error.startsWith(`${field.id}:`));if(errors.length)throw new LiveInputValidationError('输入不符合字段约束。');
-      if(sameValue(value,ownField(base.fields,field.id))){projectService.requireResolvedEditForRevert([{kind:'relation',id:captured.relationId,field:field.id}]);if(group.committed){await submitEdit(current,{action:{kind:'edit',groupId:group.historyId,cancelGroup:true,operations:[]},input});liveInputs.markCommitted(input.groupId,false);}else liveInputs.discardEarlier(input);}
-      else if(!sameValue(ownField(relation.fields,field.id),value)){
-        await publishFieldInput(current,input,{groupId:group.historyId,edits:[{kind:'relation',id:relation.id,typeId:relation.typeId,field:field.id,definition:field,...(value===undefined?{op:'remove' as const}:{op:'set' as const,value})}]});liveInputs.markCommitted(input.groupId,true);
-      }
-      liveInputs.settle(input,'applied');refreshLiveInputs();setNotice('');
-    }catch(error){report(error);throw error;}};
-    scheduleField(input,!retry&&!discrete,execute,report);
-  }
   function changeRecordValues(next:Record<string,string>){
     const baseline=recordDraftTarget?.values??{};
     const changed=[...new Set([...Object.keys(baseline),...Object.keys(next)])].some(key=>(baseline[key]??'')!==(next[key]??''));
@@ -1115,39 +1010,20 @@ function App(){
     }
   },[mode,editingSource]);
   const editingSourceRef=useRef(editingSource);editingSourceRef.current=editingSource;
-  function beginSourceField(field:'title'|'url'|'uri'|'archive_id'){
-    if(editingSource)liveSourceGroup.current={id:crypto.randomUUID(),session:draftSession,sourceId:editingSource.id,field,composing:false};
-  }
-  function queueSourceField(field:'title'|'url'|'uri'|'archive_id',raw:string,retry?:LiveInputReceipt<string>){
-    if(field==='title')setSourceTitle(raw);else setSourceUri(raw);
-    if(!editingSource)return;
-    let group=retry?{id:retry.groupId,session:retry.target.session,sourceId:retry.target.path[0] as string,field,composing:false}:liveSourceGroup.current;
-    if(!group||group.session!==draftSession||group.sourceId!==editingSource.id||group.field!==field){
-      group={id:crypto.randomUUID(),session:draftSession,sourceId:editingSource.id,field,composing:false};liveSourceGroup.current=group;
-    }
-    const captured=group,key=JSON.stringify([captured.session,captured.sourceId,field]);touchEditorDraft();
-    const input=retry??invalidSourceValues.accept(key,captured.id,raw,captured.composing);
-    const acceptedSource=acceptedGraph()?.sources.get(captured.sourceId);if(acceptedSource)liveInputs.rememberBaseline(input,acceptedSource);
-    if(captured.composing)return;
-    const currentSource=acceptedSource;
-    if(currentSource&&(field!=='title'||!!raw.trim())&&discardUnpublishedRevert(input,'source',captured.sourceId,field,raw,String(currentSource[field]??'')))return;
-    let reported:unknown;
-    const report=(error:unknown)=>{if(reported===error)return;reported=error;liveFailures.current++;liveInputs.settle(input,error instanceof ProjectEditOutcomeError?'unknown':'failed');refreshLiveInputs();setNotice(editFailureMessage(error,`来源输入尚未生效：${error instanceof Error?error.message:String(error)}`));};
-    const execute=async()=>{try{
-      const current=latestWorkspace.current;
-      if(!current||captured.session!==currentSession())throw Error('项目已切换，请重新选择来源');
-      const source=editorData(current).snapshot.sources.get(captured.sourceId);if(!source)throw Error('来源已不存在');
-      if(field==='title'&&!raw.trim())throw new LiveInputValidationError('来源标题不能为空');
-      rebaseFollowingFocus(input,String(source[field]??''),raw,previous=>previous,previous=>field!=='title'||typeof previous==='string'&&!!previous.trim());
-      const base=await currentInputBaseline(input,source),group=liveInputs.group(input.groupId)!;
-      const initial=String(base[field]??'');
-      if(!group.committed&&!sameValue(String(source[field]??''),initial)&&!sameValue(String(source[field]??''),raw))throw Error('输入字段已被修改，请保留输入并检查冲突。');
-      if(raw===initial){projectService.requireResolvedEditForRevert([{kind:'source',id:captured.sourceId,field}]);if(group.committed){await submitEdit(current,{action:{kind:'edit',groupId:group.historyId,cancelGroup:true,operations:[]},input});liveInputs.markCommitted(input.groupId,false);}else liveInputs.discardEarlier(input);}
-      else if(source[field]!==raw){await publishFieldInput(current,input,{groupId:group.historyId,edits:[{kind:'source',id:source.id,field,op:'set',value:raw}]});liveInputs.markCommitted(input.groupId,true);}
-      liveInputs.settle(input,'applied');refreshLiveInputs();setNotice('');
-    }catch(error){report(error);throw error;}};
-    scheduleField(input,!retry,execute,report);
-  }
+  const {liveRecordGroup,liveRelationGroup,liveSourceGroup,beginRecordField,beginRelationField,beginSourceField,
+    queueRecordField,queueRelationField,queueSourceField}=useFieldEdits({
+    edits,session:draftSession,currentSession,latest:()=>latestWorkspace.current,read:editorData,
+    service:projectService,submit:submitEdit,publish:publishFieldInput,notice:message=>setNotice(message),touch:touchEditorDraft,
+    ids:{record:recordDraftTarget?.record.id,relation:editingRelation?.id,source:editingSource?.id},
+    update:(target,raw)=>{
+      if(target.kind==='source'){
+        if(target.field==='title')setSourceTitle(raw);else setSourceUri(raw);
+      }else{
+        const set=target.kind==='record'?setValues:setRelationValues;
+        set(previous=>({...previous,[target.field.id]:raw}));
+      }
+    },
+  });
   const [search,setSearch]=useState('');
   const lookupOrigin=useRef<{viewScope:string;renderId?:string;dock:ReadingDock}|undefined>(undefined);
   const [message,publishMessage]=useState<{workspace:string;text:string;transient:boolean}>();
@@ -1302,10 +1178,6 @@ function App(){
   const panelData=ws?readPanel(ws.editor):undefined;
   const wsSnapshot=panelData?.snapshot;
   function editorData(current:Workspace){return readPanel(current.editor);}
-  function acceptedGraph(){
-    const current=latestWorkspace.current;
-    return current&&editorData(current).snapshot;
-  }
   const authoredView=useMemo(()=>ws?inspectAuthoredDisplay(ws.view):undefined,[ws?.view]);
   const authoredConfig=authoredView?.status==='authored'?authoredView.config:undefined;
   const authoringLayer=authoredConfig?.layers.find(layer=>layer.id===authoringLayerId)??
