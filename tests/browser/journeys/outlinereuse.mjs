@@ -32,6 +32,16 @@ export async function run(ctx){
     assert.equal(nodes[1].entityId,nodes[3].entityId);
     assert.notEqual(nodes[1].mailuoParentDisplayId,nodes[3].mailuoParentDisplayId);
   });
+  await step('取消更改偏好，回到首页重新打开原项目',async()=>{
+    await open('接口');
+    await button('同名默认复用 · 更改',dialog).click();
+    await choice('分别新建').check();
+    await button('取消',dialog).click();
+    await button('返回工作区首页').click();
+    await button('返回首页',page.getByRole('dialog',{name:'未保存的修改'})).click();
+    await page.getByRole('region',{name:'项目',exact:true}).getByRole('link',{name:/^打开项目/}).first().click();
+    await button('添加大纲').waitFor();
+  });
   await step('复用现有记录，允许单次例外',async()=>{
     await open('接口\n接口');
     await button('同名默认复用 · 更改',dialog).click();
