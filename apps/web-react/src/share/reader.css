@@ -21,7 +21,7 @@ line.focus { stroke:var(--a); stroke-width:2.3 }
 .node span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .node[aria-pressed=true],.node[aria-pressed=true]:hover { color:var(--a); border-color:var(--a); background:#352b1c; box-shadow:0 0 30px #ffbd4c20 }
 .node.dim { opacity:.58 }
-.node i { position:absolute; bottom:-11px; left:calc(50% - 10px); background:#245049; border-radius:50%; width:21px; font-style:normal; color:#c0ffee }
+.node i { position:absolute; bottom:-11px; left:50%; transform:translateX(-50%); background:#245049; border-radius:12px; min-width:21px; white-space:nowrap; padding-inline:4px; font-style:normal; color:#c0ffee }
 .link { padding:3px 8px; border-radius:5px; background:#102128; color:var(--link); border:1px solid #2d4d52; white-space:nowrap; max-width:114px; overflow:hidden; text-overflow:ellipsis; font-size:13px; pointer-events:none }
 nav { position:absolute; bottom:12px; left:12px; padding:0; border:none; gap:4px }
 aside { padding:20px; overflow:auto; min-width:0; border-left:1px solid var(--line); overflow-wrap:anywhere; scrollbar-width:thin }

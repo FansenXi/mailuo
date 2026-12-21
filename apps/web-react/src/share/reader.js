@@ -21,8 +21,18 @@
       append(copies,n.also??n.id,n.id);
       if(n.parent!==undefined)append(children,n.parent,n.id);
     }
-    for(const edge of layer.links)for(const id of new Set(edge.ends.map(e=>e.node)))append(links,id,edge);
   });
+  // Index by occurrence. A complete relationship can span layers, even
+  // when both records have separate occurrences on the current layer.
+  const across=new Set();
+  for(const page of layers)for(const edge of page.links){
+    const first=nodes.get(edge.ends[0].node).layer;
+    const cross=edge.ends.some(e=>nodes.get(e.node).layer!==first);
+    for(const id of new Set(edge.ends.map(e=>e.node))){
+      append(links,id,edge);
+      if(cross)across.add(id);
+    }
+  }
   for(const [from,to] of routes)append(down,from,to);
   let layer=0,current,scale=1,x=0,y=0,drag,points=new Map();
   function paint(){scene.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';}
@@ -87,7 +97,10 @@
     for(const edge of links.get(n.id)||[]){
       const roles=edge.ends.filter(e=>e.node===n.id).map(e=>e.role);
       add(panel,'h3',edge.name+' · '+roles.join('、'));
-      for(const e of edge.ends)if(e.node!==n.id)locate(e.node,e.role+' · '+nodes.get(e.node).name);
+      for(const e of edge.ends)if(e.node!==n.id){
+        const dest=nodes.get(e.node),cross=dest.layer!==n.layer;
+        locate(e.node,e.role+' · '+dest.name+(cross?' ↗ '+layers[dest.layer].name:''),cross);
+      }
     }
     const others=copies.get(n.also??n.id).filter(id=>id!==current&&!targets.has(id));
     if(others.length){
@@ -146,6 +159,8 @@
       line(points.get(n.id),points.get(n.parent),focus);
     }
     for(const link of data.links){
+      // Never draw a partial line between just the local participants.
+      if(link.ends.some(e=>!points.has(e.node)))continue;
       const list=link.ends.map(e=>points.get(e.node));
       const hub={x:0,y:0};
       for(const p of list){hub.x+=p.x/list.length;hub.y+=p.y/list.length;}
@@ -159,7 +174,8 @@
       el.setAttribute('aria-label',n.name);el.setAttribute('aria-pressed',String(n.id===current));
       if(current!==undefined&&!active.has(n.id))el.classList.add('dim');
       add(el,'span',n.name);
-      if(down.has(n.id))add(el,'i','↓');
+      const mark=(down.has(n.id)?'↓':'')+(across.has(n.id)?'↗':'');
+      if(mark)add(el,'i',mark);
       position(el,points.get(n.id));
       el.onclick=()=>visit(layer,n.id);
       el.ondblclick=()=>{scale=Math.max(scale,.85);center(n.id);};

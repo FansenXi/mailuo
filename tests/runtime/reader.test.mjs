@@ -62,3 +62,16 @@ test('a partially included multi-party judgment is never published as a binary l
   relation.mailuoSemantics.items[1].completion={};
   assert.deepEqual(createReadingDocument(input,publish).layers[0].links,[]);
 });
+
+test('cross-layer participants follow the selected occurrences, never same-record substitutes on another layer',()=>{
+  const {input,publish,config}=fixture();
+  const target={id:'target',layerId:'sub',entityId:'b',position:{x:8,y:22}};
+  config.nodeDisplays.push(target);
+  for(const branch of config.relationDisplays[0].branches)if(branch.participantId==='b')branch.nodeDisplayId=target.id;
+  assert.deepEqual(createReadingDocument(input,publish).layers[0].links,[]);
+  publish.selected.add(target.id);
+  const out=createReadingDocument(input,publish);
+  assert.deepEqual(out.layers[0].links[0].ends.map(e=>e.node),[out.layers[0].nodes[0].id,out.layers[1].nodes[1].id]);
+  publish.selected.delete('occurrence-a');
+  assert.deepEqual(createReadingDocument(input,publish).layers[0].links,[]);
+});

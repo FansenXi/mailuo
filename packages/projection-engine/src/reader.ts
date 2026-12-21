@@ -77,7 +77,6 @@ export function createReadingDocument(input:ReadingInput,options:Publication):Re
   const displays=config.relationDisplays.filter(d=>included.has(d.layerId));
   const projected=projectAuthoredDisplays({viewId,records:graph.records,relations:graph.relations,
     nodeDisplays:config.nodeDisplays,relationDisplays:displays,visibleNodeDisplayIds:new Set(publicIds.keys())});
-  const layerById=new Map(config.nodeDisplays.map(node=>[node.id,node.layerId]));
   const groups=new Map<string,ProjectedAuthoredBranch[]>();
   for(const b of projected.edges){
     if(b.partial)continue;
@@ -87,7 +86,6 @@ export function createReadingDocument(input:ReadingInput,options:Publication):Re
   }
   for(const branches of groups.values()){
     const b=branches[0],relation=graph.relations.get(b.relationId)!;
-    if(branches.some(e=>layerById.get(e.nodeDisplayId)!==b.layerId))continue;
     const item=relation.mailuoSemantics?.items.find(s=>s.id===(b.semanticId??primarySemanticId(relation)));
     if(relation.mailuoSemantics&&!item||item?.completion||(!item&&relation.mailuoRelationCompletion))continue;
     const fields=item?.fields??relation.fields;

@@ -83,4 +83,31 @@ export async function run({page,step,button,dir,width,height}){
       assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
     }finally{await other.close();}
   });
+  await step('回到首页，分享书页案例的两层',async()=>{
+    await button('关闭分享').click();
+    await button('返回工作区首页').click();
+    const leave=button('返回首页');
+    await leave.or(button('新建项目')).first().waitFor();
+    if(await leave.isVisible())await leave.click();
+    await page.getByRole('combobox',{name:'打开示例副本'}).selectOption('2');
+    await page.locator('canvas:visible').first().waitFor();
+    await button('项目文件').click();await button('分享交互图').click();
+    if(await button('全选',dialog).isVisible())await button('全选',dialog).click();
+    await button('预览分享',dialog).click();
+    await button('克虏伯公司',stage).click();
+    await panel.getByRole('heading',{name:/授予总代理权/}).waitFor();
+  });
+  await step('沿跨层关系跳到指定的满德商行，返回后排除目标层',async()=>{
+    await panel.getByRole('button',{name:/满德商行 ↗ 仿制与交流/}).click();
+    await panel.getByRole('heading',{name:'满德商行',exact:true}).waitFor();
+    assert.equal(await preview.getByLabel('切换图层').inputValue(),'1');
+    await button('← 返回',preview).click();
+    assert.equal(await preview.getByLabel('切换图层').inputValue(),'0');
+    await button('修改范围').click();
+    await dialog.getByRole('checkbox',{name:/分享图层「仿制与交流/}).uncheck();
+    await button('预览分享').click();
+    await button('克虏伯公司',stage).click();
+    assert.doesNotMatch(await preview.locator('#data').textContent(),/授予总代理权|仿制与交流/);
+    assert.equal(await button('满德商行',stage).count(),1);
+  });
 }
