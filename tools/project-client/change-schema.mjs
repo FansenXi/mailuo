@@ -42,6 +42,8 @@ export const changeOperations = z.array(z.discriminatedUnion('type',[
     .describe('同一对端点已有关系时，为原关系添加一项独立语义。'),
   z.strictObject({type:z.literal('relation.create'),id:newId,...assertion})
     .describe('新建关系实体。二元关系按无序端点对唯一。创建后要在图上显示请另加 relation-display.add。'),
+  z.strictObject({type:z.literal('record.fields.set'),recordId:identity,fields:z.record(identity,z.unknown())})
+    .describe('修改已有记录中列出的字段，保留其余字段、出处和笔记。每条记录只传一次。'),
   z.strictObject({type:z.literal('record.note.set'),recordId:identity,note:z.string()})
     .describe('替换指定记录的完整笔记。所有引用这条记录的视图共享该笔记。'),
   nodeAddition.extend({viewId:identity}),

@@ -33,6 +33,7 @@ export async function run(ctx){
         {type:'record.create',id:'record:guest',typeId:r.typeId,fields:{name:'受访者甲'},
           fieldSources:[{fieldId:'name',sourceIds:['source:oral']}]},
         {type:'node-display.add',id:'node:guest',recordId:'record:guest',viewId:view.id,layerId:view.authoredDisplay.layers[0].id},
+        {type:'record.fields.set',recordId:r.id,fields:{name:'访谈提纲'}},
         {type:'record.note.set',recordId:r.id,note:body}
       ]};
     });
@@ -43,6 +44,7 @@ export async function run(ctx){
         requestId:request.requestId,previewId:proposed.previewId})).isError);
       await prompt.click();await review.waitFor();
       await review.getByText(body,{exact:true}).waitFor();
+      await review.getByText(/采访对象 → 访谈提纲/).waitFor();
       assert.deepEqual((await invoke('snapshot',actor)).workspace,before);
     });
     await step('拒绝后无写入，也无残留提案',async()=>{
@@ -55,6 +57,7 @@ export async function run(ctx){
       await button('接受全部修改',review).click();await review.waitFor({state:'hidden'});await settle(page);
       after=await download(ctx,'接受后');
       assert.equal(after.records.length,2);
+      assert.equal(after.records.find(r=>r.id===before.records[0].id).fields.name,'访谈提纲');
       assert.equal(after.records.find(r=>r.id==='record:guest').mailuoFieldSources.fields[0].sourceIds[0],'source:oral');
       assert.equal(after.records.find(r=>r.id===before.records[0].id).mailuoNote,body);
       assert.equal(after.views[0].authoredDisplay.nodeDisplays.length,2);

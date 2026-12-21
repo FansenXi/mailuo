@@ -68,3 +68,24 @@ test('narrow operations reject overwritten identities, altered field types and m
   assert.throws(()=>planChangeSet(base,[{...addition,fields:{newField:'opaque'}}]),/没有该字段/);
   assert.deepEqual(base,before);
 });
+
+test('one reviewed record edit combines a note and fields, rejects ambiguous updates and invalid evidence',async()=>{
+  const base=await fixture(),before=structuredClone(base);
+  const fields={type:'record.fields.set',recordId:'person:a',fields:{name:'修订名'}};
+  const record=base.records.find(r=>r.id===fields.recordId);
+  const plan=planChangeSet(base,[changes[2],fields]);
+  assert.deepEqual(plan.operations,[{type:'record.upsert',expectedRevision:record.revision??0,
+    value:{...record,fields:{...record.fields,name:'修订名'},mailuoNote:changes[2].note}}]);
+  assert.deepEqual(planChangeSet(base,[fields,changes[2]]),plan);
+  assert.throws(()=>planChangeSet(base,[fields,fields]),/一次/);
+  assert.throws(()=>planChangeSet(base,[{...fields,fields:{unknown:'值'}}]),/字段/);
+  assert.throws(()=>planChangeSet(base,[{...fields,fields:record.fields}]),/未变化/);
+  const add={type:'record.create',id:'person:d',typeId:record.typeId,fields:{name:'新人物'},
+    fieldSources:[{fieldId:'name',sourceIds:['new:letter']}]};
+  const source={type:'source.create',id:'new:letter',title:'另一封信',locator:'archive_id',location:'A-2'};
+  assert.throws(()=>planChangeSet(base,[add]),/来源/);
+  assert.throws(()=>planChangeSet(base,[source,source]),/ID/);
+  assert.throws(()=>planChangeSet(base,[source,add,add]),/ID/);
+  assert.deepEqual(planChangeSet(base,[source,add]).operations[1].value.mailuoFieldSources.fields,add.fieldSources);
+  assert.deepEqual(base,before);
+});

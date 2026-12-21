@@ -1,3 +1,7 @@
+import {sameValue} from '../dist/workspace-commands/src/value-equality.js';
+
+const display=value=>typeof value==='string'?value:JSON.stringify(value)??'—';
+
 // Labels describe a server-computed diff. They never replace the reviewed
 // transaction or allow the proposer to supply its own before/after values.
 export function reviewChanges(workspace,changes){
@@ -23,15 +27,19 @@ export function reviewChanges(workspace,changes){
   };
   return changes.map(change=>{
     const {kind,id,before,after}=change,view=kind==='view'?views.get(id):undefined;
-    const label=title(after)||view?.label||(view?'当前图':kind==='relation'?'':id);
+    const label=display(title(after)||view?.label||(view?'当前图':kind==='relation'?'':id));
     const lines=[];
     if(kind==='source')lines.push(after.uri||after.url||after.archive_id);
-    if(kind==='record'&&!before){
+    if(kind==='record'){
       const fields=types.get(after.typeId)?.fields??[];
-      for(const [key,value] of Object.entries(after.fields))if(value!==label)
-        lines.push((fields.find(f=>f.id===key)?.label||key)+'　'+(typeof value==='string'?value:JSON.stringify(value)));
-      for(const field of after.mailuoFieldSources?.fields??[])
-        lines.push('依据　'+field.sourceIds.map(key=>sources.get(key)||key).join('、'));
+      for(const [key,value] of Object.entries(after.fields)){
+        const old=before?.fields[key];
+        if(before?sameValue(old,value):value===label&&!after.mailuoFieldSources)continue;
+        const field=fields.find(f=>f.id===key)?.label||key;
+        lines.push(field+'　'+(before?display(old)+' → ':'')+display(value));
+        const cited=after.mailuoFieldSources?.fields?.find(item=>item.fieldId===key);
+        if(cited)lines.push('依据　'+cited.sourceIds.map(key=>sources.get(key)||key).join('、'));
+      }
     }
     if(kind==='relation'){
       if(before)lines.push('原　'+describe(before));

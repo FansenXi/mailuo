@@ -75,6 +75,7 @@ MCP 服务器通过标准输入输出与宿主通信，通过本机 HTTP 访问�
 | `relation.create` | `id, typeId, roles, fields` | 按类型指定每个角色的参与者数组。无序二元端点对唯一，允许按类型创建多方关系 |
 | `node-display.add` | `viewId, id, layerId, recordId` 和可选的 `position` | 在已有图层增加具体节点显示 |
 | `relation-display.add` | `viewId, id, layerId, relationId, branches` | 分支指定 `id, role, nodeDisplayId`，引用同层显示。跨层导航独立维护 |
+| `record.fields.set` | `recordId, fields` | 仅修改列出的已有记录字段，保留其他字段及出处。可与同一条记录的笔记一同修改 |
 | `record.note.set` | `recordId, note` | 替换整篇笔记。记录在所有视图中共享 |
 
 同一项语义和同一篇笔记在批内各写一次。依赖的类型或关系应先创建。服务先通过已有图事务校验关系，再按最终图同步语义显示，最后按各图内的原顺序增加显示。组合操作不接受整个视图替换、隐式移动、删除或直接写底层实体。删除、参与者重连和结构迁移继续使用各自的规划流程。已有通用 `project_preview` 与 `project_commit` 保持原协议。要求绑定预览结果时使用上述组合接口。

@@ -2,7 +2,7 @@ import {existingSemantics} from '../dist/core-model/src/relation-semantics.js';
 import {sourceReferenceIssues} from '../dist/core-model/src/source-references.js';
 import {deriveRelationType,reclassifySemantic} from '../dist/workspace-commands/src/relation-reclassification.js';
 import {sameValue} from '../dist/workspace-commands/src/value-equality.js';
-import {planSourceSave} from './field-intent-plan.mjs';
+import {planFieldIntent,planSourceSave} from './field-intent-plan.mjs';
 import {changeOperations} from './project-client/change-schema.mjs';
 
 // Translate narrow authoring operations only. The normal history planner
@@ -10,11 +10,11 @@ import {changeOperations} from './project-client/change-schema.mjs';
 export function planChangeSet(workspace, input) {
   const edits=changeOperations.parse(input);
   const types=[...workspace.schema.relationTypes];
-  const records=new Map(workspace.records.map(r=>[r.id,r]));
+  const records=new Map(workspace.records.map(r=>[r.id,r])),newRecords=new Set();
   const relations=new Map(workspace.relations.map(item=>[item.id,item]));
   const reserved=new Set(workspace.relations.flatMap(r=>[r.id,...r.mailuoSemantics?.sourceRelationIds??[]]));
   const sources=new Map(workspace.sources.map(item=>[item.id,item]));
-  const notes=new Set(), touched=new Map(), operations=[], additions=new Map();
+  const notes=new Map(), fieldsByRecord=new Map(), touched=new Map(), operations=[], additions=new Map();
   const typeFor=id=>{
     const type=types.find(item=>item.id===id);
     if(!type)throw Error('找不到关系类型 '+id);
@@ -29,7 +29,7 @@ export function planChangeSet(workspace, input) {
       continue;
     }
     if(edit.type==='record.create'){
-      if(records.has(edit.id))throw Error('记录 ID 已在使用 '+edit.id);
+      if(records.has(edit.id)||newRecords.has(edit.id))throw Error('记录 ID 已在使用 '+edit.id);
       const definition=workspace.schema.recordTypes.find(t=>t.id===edit.typeId);
       if(!definition)throw Error('找不到记录类型 '+edit.typeId);
       const fields=new Set(definition.fields.map(f=>f.id));
@@ -46,7 +46,7 @@ export function planChangeSet(workspace, input) {
         ...(edit.note===undefined?{}:{mailuoNote:edit.note}),
         ...(edit.fieldSources?{mailuoFieldSources:{format:'mailuo-field-sources',version:1,fields:edit.fieldSources}}:{})};
       operations.push({type:'record.upsert',value});
-      records.set(edit.id,value);notes.add(edit.id);
+      newRecords.add(edit.id);
       continue;
     }
     if(edit.type==='relation-type.derive'){
@@ -55,13 +55,17 @@ export function planChangeSet(workspace, input) {
       operations.push({type:'schema.relation.publish',value});
       continue;
     }
+    if(edit.type==='record.fields.set'){
+      if(fieldsByRecord.has(edit.recordId)||!Object.keys(edit.fields).length)throw Error('请为每条已有记录指定一次字段修改。');
+      fieldsByRecord.set(edit.recordId,edit.fields);
+      continue;
+    }
     if(edit.type==='record.note.set'){
       const record=records.get(edit.recordId);
       if(!record||notes.has(record.id))throw Error('请为每条已有记录提供一次完整笔记。');
       if(record.mailuoNote!==undefined&&typeof record.mailuoNote!=='string')throw Error('无法识别原笔记格式。');
       if((record.mailuoNote??'')===edit.note)throw Error('笔记未变化，请移除此操作。');
-      notes.add(record.id);
-      operations.push({type:'record.upsert',expectedRevision:record.revision??0,value:{...record,mailuoNote:edit.note}});
+      notes.set(record.id,edit.note);
       continue;
     }
     if(edit.type==='node-display.add'||edit.type==='relation-display.add'){
@@ -101,6 +105,26 @@ export function planChangeSet(workspace, input) {
     }
     operations.push({type:'relation.semantic.upsert',relationId,expectedRevision:(relation.revision??0)+seen.size,value});
     touched.set(relationId,seen.add(semanticId));
+  }
+  // A field change and a note edit on the same record must share a single
+  // expected revision. Reuse the editor's field planner once for the batch.
+  if(fieldsByRecord.size||notes.size){
+    const edits=Array.from(fieldsByRecord,([id,fields])=>Object.entries(fields).map(([field,value])=>
+      ({kind:'record',id,field,op:'set',value}))).flat();
+    const updated=new Map((edits.length?planFieldIntent(workspace,{edits}):[]).map(op=>[op.value.id,op]));
+    for(const id of fieldsByRecord.keys()){
+      const op=updated.get(id);
+      if(!op)throw Error('记录字段未变化，请移除此操作。');
+      const definition=workspace.schema.recordTypes.find(t=>t.id===op.value.typeId);
+      const issues=sourceReferenceIssues(fieldsByRecord.get(id),definition.fields,sources);
+      if(issues.length)throw Error(issues.join('、'));
+    }
+    for(const [id,note] of notes){
+      const record=records.get(id);
+      const op=updated.get(id)??{type:'record.upsert',expectedRevision:record.revision??0,value:record};
+      updated.set(id,{...op,value:{...op.value,mailuoNote:note}});
+    }
+    operations.push(...updated.values());
   }
   for(const [viewId,items] of additions)operations.push({type:'view.edit',viewId,operations:items});
   return {kind:'edit',operations};
