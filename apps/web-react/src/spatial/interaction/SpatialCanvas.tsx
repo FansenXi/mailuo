@@ -2,14 +2,17 @@ import {useIllustration} from './useIllustration';
 import {publishCanvasFrame} from '../canvas-frames';
 import './drag-target.css';
 import {dragProjector} from '../drag-preview.js';
-import {semanticHits} from '../../authored-edge-semantics.js';
+import {createCanvasPicker,FOREGROUND_OPACITY} from './canvas-picking.js';
+import {createLayerProjector,projectToCanvas} from './canvas-projection.js';
+import {authoredFitBounds,fitCanvas,openWorkspace,occurrencePeers,layerMarkers} from './canvas-framing.js';
+import {EDIT_REVEAL_INSETS,selectedTitleMargin} from './title-metrics.js';
 import {Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Canvas, useFrame} from '@react-three/fiber';
-import {PerspectiveCamera,Plane,Raycaster,Vector2,Vector3} from 'three';
+import {PerspectiveCamera,Vector3} from 'three';
 import type {Camera,Scene,WebGLRenderer} from 'three';
 import {distanceForSemanticZoom} from '../../../../../packages/spatial-engine/src/index.js';
-import type {Bounds3,Vec3} from '../../../../../packages/spatial-engine/src/index.js';
+import type {Vec3} from '../../../../../packages/spatial-engine/src/index.js';
 import type {
   CameraStateSnapshot, CanvasNodeDrag, FrameStats, LabelRecord, MotionConfig, QualitySettings,
   ReadingContext, SceneMetrics, SpatialAdapterResult, SpatialCanvasProps, SpatialDebugApi, SpatialHandle,
@@ -22,8 +25,7 @@ import type {SpatialRuntime} from '../runtime.js';
 import {visualTokens} from '../visual-tokens.js';
 import {GraphScene} from '../scene/GraphScene.js';
 import {CameraRig} from './CameraRig.js';
-import {readingTargetAt} from './reading-targets.js';
-import {contentChangeFrame,editingFrame,stackFrame} from './stack-frame.js';
+import {contentChangeFrame} from './stack-frame.js';
 import {PREVIEW_TRAVEL} from '../overhead-focus.js';
 import {spaceZoomRatio,layerTravelFraction,rewindLayerTravel} from './space-zoom.js';
 import {attachGestures} from './gestures.js';
@@ -31,7 +33,7 @@ import {wheelDeparture,type WheelReadingFrame} from '../../wheel-route.js';
 import type {GestureHandle} from './gestures.js';
 import {FrameMeter, observeLongTasks} from './frame-stats.js';
 import {titleContainsPoint} from './label-placement.js';
-import {EDIT_REVEAL_INSETS,EDIT_TOPIC_GUTTER,LabelLayer,selectedTitleMargin} from './LabelLayer.js';
+import {LabelLayer} from './LabelLayer.js';
 import {controlRects} from './label-placement.js';
 import {AuthoredEdgeLabels} from './AuthoredEdgeLabels.js';
 import {relationPairs} from './relation-pairs.js';
@@ -57,74 +59,7 @@ const SEMANTIC_PUBLISH_MS=140;
 const SEMANTIC_PUBLISH_RATIO=.015;
 const DEFAULT_INSPECTOR_WIDTH=360;
 const DEFAULT_BOTTOM_PANEL_RATIO=.42;
-/** Reading preview: a tap this close to a real focus-layer node centre picks that node. */
-const READING_TAP_CENTER_RADIUS_PX=9;
-const FOREGROUND_OPACITY=.18;
-
 const clamp=(value:number,min:number,max:number)=>value<min?min:value>max?max:value;
-
-// Reserve room for perspective across the layer depth as well as the planar
-// extent; otherwise the nearest layer can fall outside the fitted viewport.
-function authoredFitBounds(bounds:Bounds3):Bounds3{
-  const reserve=(bounds.max[2]-bounds.min[2])*.225;
-  return {...bounds,min:[bounds.min[0]-reserve,bounds.min[1]-reserve,bounds.min[2]],
-    max:[bounds.max[0]+reserve,bounds.max[1]+reserve,bounds.max[2]]};
-}
-
-/** Frame the actual 3D stack in edit mode. Project along the tilted camera
- * basis first, then solve the horizontal and vertical FOV constraints at
- * each marker's own depth. The authored world positions stay untouched. */
-function fitCanvas(rig:CameraRig,adapter:SpatialAdapterResult,duration:number,space=false){
-  const bounds=adapter.macroBounds;
-  if(!bounds)return;
-  if(adapter.authoredLayers&&(space||!rig.isReadingView())){
-    const points=adapter.projection.nodes.filter(node=>node.kind==='record').map(node=>node.position);
-    const frame=stackFrame(points,rig.camera.fov,rig.element.clientHeight,rig.getVisibleViewport());
-    if(frame){
-      const {target,pitch,distance}=frame;
-      rig.restore({...rig.snapshot(),target,yaw:0,pitch,distance,fitDistance:distance,extraZoom:1},duration);
-      return frame;
-    }
-  }
-  const topics=adapter.authoredLayers&&!space&&!rig.isReadingView()&&adapter.projection.nodes.some(node=>node.kind==='record'&&node.topic?.parentRenderId);
-  rig.fitBounds(adapter.authoredLayers?authoredFitBounds(bounds):bounds,{duration,padding:adapter.authoredLayers?1.3:undefined,
-    horizontalInset:topics?EDIT_TOPIC_GUTTER:undefined});
-}
-
-// Visit the rest of the active layer only if revealing a topic needs
-// a pan. Do not allocate a second list of projected positions.
-function* layerMarkers(scene:SpatialAdapterResult,layer:string){
-  for(const node of scene.projection.nodes){
-    if(node.kind==='record'&&node.layerId===layer)yield node.position;
-  }
-}
-
-// Direct participants and neighbouring topics take priority over unrelated
-// markers. Only use occurrences that made it into this layer's projection.
-function* occurrencePeers(scene:SpatialAdapterResult,layer:string,subject:string){
-  const attention=scene.editAttention;
-  const local=attention?.subjectRenderId===subject?attention.localRenderIds:undefined;
-  for(const linked of [true,false]){
-    if(linked&&!local)continue;
-    for(const node of scene.projection.nodes){
-      if(node.kind==='record'&&node.layerId===layer&&node.renderId!==subject&&
-        !!local?.has(node.renderId)===linked)yield node.position;
-    }
-  }
-}
-
-function openWorkspace(rig:CameraRig,adapter:SpatialAdapterResult,layerId?:string|null,selected?:string|null){
-  const stack=fitCanvas(rig,adapter,0);
-  if(!adapter.authoredLayers)return;
-  const records=adapter.projection.nodes.filter(n=>n.kind==='record');
-  const active=records.filter(n=>n.layerId===layerId);
-  const subject=active.find(n=>n.renderId===selected);
-  const frame=editingFrame(active.map(n=>n.position),point=>rig.projectToScreen(point),
-    rig.element.clientHeight/(2*Math.tan(rig.camera.fov*Math.PI/360)),rig.getVisibleViewport(),
-    stack?.pitch??0,subject?.position);
-  if(frame)rig.restore({...rig.snapshot(),...frame,yaw:0,fitDistance:frame.distance,extraZoom:1},0);
-  else if(subject)rig.revealOutside(subject.position,controlRects(rig.element,false));
-}
 
 function emptyFrameStats():FrameStats{
   return {fps:0,p50:0,p95:0,max:0,longTasks:0,frames:0,sampleMs:0};
@@ -573,139 +508,12 @@ export function SpatialCanvas(props:SpatialCanvasProps){
   useEffect(()=>{
     const container=containerRef.current;
     if(!container)return;
-    // Full preview accepts inspection on any layer. Editing stays on its active plane.
-    const hitFocusLayerId=()=>{
-      const {readingContext,focusLayerId}=propsRef.current;
-      return readingContext?.scope==='all'||spatialReading(readingContext?.scope)?null:readingContext?.layerId??focusLayerId??null;
-    };
-    // Focus keeps the old neighbourhood under the pointer on single click.
-    // Its peers remain interactive even when the selected peer lives on a
-    // different layer and is no longer in its own list of destinations.
-    const focusPeer=(id:string)=>{
-      const {displayPick,readingContext}=propsRef.current;
-      const layout=displayPick?.layout??readingContext;
-      return layout?.scope==='focus'&&(layout.subjectRenderId===id||layout.targetRenderIds.has(id));
-    };
-    const resolveTap=(point:{x:number;y:number},inspect=false):{renderId:string|null;blocked:boolean}=>{
-      const rig=rigRef.current,adapter=adapterRef.current;
-      if(!rig||!adapter)return {renderId:null,blocked:false};
-      const camera=rig.camera;
-      const focusLayerId=hitFocusLayerId();
-      const width=container.clientWidth||1,height=container.clientHeight||1;
-      // In a reading preview the focus layer's real node centres win over nearby labels: two nodes can
-      // share a screen line, and a neighbouring label used to swallow a tap on one of the actual balls.
-      // Use only the current frame projection of visible, interactive records.
-      const reading=propsRef.current.readingContext;
-      // Cross-layer edit targets may be inspected, never dragged on another plane.
-      const editableContext=inspect?adapter.editAttention:undefined;
-      const eligible=(layerId:string,id:string)=>isHitFocusEligible(layerId,focusLayerId)||
-        focusPeer(id)||editableContext?.targetRenderIds.has(id);
-      if(reading||editableContext){
-        const projectedCentre=new Vector3();
-        let centreHit:string|null=null,centreDistance=READING_TAP_CENTER_RADIUS_PX*READING_TAP_CENTER_RADIUS_PX;
-        for(const {renderId,layerId,kind} of adapter.projection.nodes){
-          // A relation hub is a virtual junction. Only painted nodes may
-          // outrank an actual title under the pointer.
-          if(kind==='aggregate')continue;
-          if(!eligible(layerId,renderId))continue;
-          const frame=runtimeRef.current.frames.get(renderId);
-          if(!frame||!frame.visible)continue;
-          projectedCentre.set(frame.position[0],frame.position[1],frame.position[2]).project(camera);
-          if(projectedCentre.z>1||projectedCentre.z<-1)continue;
-          const screenX=(projectedCentre.x*.5+.5)*width;
-          const screenY=(-projectedCentre.y*.5+.5)*height;
-          const dx=screenX-point.x,dy=screenY-point.y,distance=dx*dx+dy*dy;
-          if(distance<=centreDistance){centreDistance=distance;centreHit=renderId;}
-        }
-        if(centreHit)return {renderId:centreHit,blocked:false};
-      }
-      let labelHit:string|null=null,labelPriority=-Infinity,labelBlocked=false;
-      for(const label of screenPositionsRef.current.values()){
-        if(label.visible&&label.priority>labelPriority&&titleContainsPoint(label,point,!!propsRef.current.blankCreation)){
-          if(eligible(label.layerId,label.renderId)){
-            labelHit=label.renderId;labelPriority=label.priority;
-          }else labelBlocked=true;
-        }
-      }
-      if(labelHit)return {renderId:labelHit,blocked:false};
-      let best:string|null=null,bestDistance=16*16,backgroundHit=false;
-      const projected=new Vector3();
-      for(const {renderId,layerId} of adapter.projection.nodes){
-        const frame=runtimeRef.current.frames.get(renderId);
-        if(!frame||!frame.visible||frame.opacity<FOREGROUND_OPACITY)continue;
-        // Measure the screen distance before deciding whether a background node blocks. Otherwise
-        // any node anywhere on a non-focus layer would swallow every blank-area gesture.
-        projected.set(frame.position[0],frame.position[1],frame.position[2]).project(camera);
-        if(projected.z>1||projected.z<-1)continue;
-        const screenX=(projected.x*.5+.5)*width;
-        const screenY=(-projected.y*.5+.5)*height;
-        const dx=screenX-point.x,dy=screenY-point.y;
-        const distance=dx*dx+dy*dy;
-        if(!eligible(layerId,renderId)){
-          if(distance<16*16)backgroundHit=true;
-          continue;
-        }
-        if(distance<bestDistance){bestDistance=distance;best=renderId;}
-      }
-      return {renderId:best,blocked:!best&&(labelBlocked||backgroundHit)};
-    };
-    const focusEdgesAt=(point:{x:number;y:number},relationIds:ReadonlySet<string>|undefined)=>{
-      const runtime=runtimeRef.current,adapter=adapterRef.current;
-      if(!runtime||!adapter||!relationIds?.size)return {raw:[],focused:[],foreground:[]};
-      const focusLayerId=hitFocusLayerId();
-      const raw=runtime.pickRelation?.(point,id=>relationIds.has(id))??[];
-      const background=new Set<string>();
-      const focused=raw.filter(line=>{
-        const edge=adapter.projection.edges.find(candidate=>candidate.renderId===line.renderId);
-        if(!edge)return false;
-        // Authored branches take the lesser of the two endpoint opacities.
-        // A subdued junction may be picked in empty space, but must not
-        // outrank the visible reading thread painted over its branches.
-        if(adapter.readingPlanes&&edge.endpointRenderIds.some(id=>
-          (runtime.frames.get(id)?.opacity??0)<FOREGROUND_OPACITY))background.add(line.renderId);
-        return edge.endpointRenderIds.some(renderId=>{
-          const node=adapter.projection.nodes.find(candidate=>candidate.renderId===renderId);
-          return !!node&&isHitFocusEligible(node.layerId,focusLayerId);
-        });
-      });
-      const lines=semanticHits(focused,adapter.semanticGeometry);
-      return {raw,focused:lines,foreground:background.size?lines.filter(line=>!background.has(line.renderId)):lines};
-    };
-    const threadAt=(point:{x:number;y:number},hit:ReturnType<typeof resolveTap>,edges:ReturnType<typeof focusEdgesAt>)=>{
-      const current=propsRef.current,adapter=adapterRef.current,rig=rigRef.current;
-      if(!current.onReadingLink||!adapter?.authoredLayers||!rig||rig.isAnimating()||hit.blocked||
-        current.nodeDrag?.tool==='move'||current.placement||current.blankCreation||current.suppressDoubleSelectNavigation)return;
-      // Real markers, titles and semantic junctions own their hit regions.
-      if(hit.renderId){
-        const marker=adapter.projection.nodes.find(node=>node.renderId===hit.renderId);
-        if(marker?.kind!=='aggregate'||adapter.semanticGeometry?.displays.has(hit.renderId)||
-          hit.renderId.startsWith('relation-hub:')||edges.foreground.length)return;
-      }
-      if(!current.readingContext&&edges.raw.length)return;
-      const projected=new Vector3();
-      return readingTargetAt(point,current.readingContext??adapter.editAttention,runtimeRef.current.readingLinks,position=>{
-        projected.set(...position).project(rig.camera);
-        if(projected.z<-1||projected.z>1)return;
-        return {x:(projected.x*.5+.5)*container.clientWidth,y:(.5-projected.y*.5)*container.clientHeight};
-      },edges.foreground[0]?.distanceSquared);
-    };
-    const relationHasFocusBranch=(relationId:string)=>{
-      const adapter=adapterRef.current;
-      if(!adapter)return false;
-      const focusLayerId=hitFocusLayerId();
-      return adapter.projection.edges.some(edge=>edge.relationId===relationId&&edge.endpointRenderIds.some(renderId=>{
-        const node=adapter.projection.nodes.find(candidate=>candidate.renderId===renderId);
-        return !!node&&isHitFocusEligible(node.layerId,focusLayerId);
-      }));
-    };
-    probeRef.current=(x,y)=>{
-      const hit=resolveTap({x,y});
-      const raw=runtimeRef.current.pickRelation?.({x,y},()=>true)??[];
-      const focused=focusEdgesAt({x,y},new Set(raw.map(line=>line.relationId))).focused;
-      return {renderId:hit.renderId,blocked:hit.blocked,lines:raw.map(line=>line.renderId),focusedLines:focused.map(line=>line.renderId)};
-    };
+    const {resolveTap,hitFocusLayerId,focusPeer,focusEdgesAt,threadAt,relationHasFocusBranch,probe}=createCanvasPicker({
+      container,propsRef,rigRef,adapterRef,runtimeRef,screenPositionsRef
+    });
+    probeRef.current=probe;
     let lastTitle:{renderId:string;x:number;y:number}|undefined;
-    let lastTap:string|null=null,dragPlane:Plane|undefined,
+    let lastTap:string|null=null,dragDepth:number|undefined,
       dragLayer:{scale:number;originX:number;originY:number}|undefined;
     let preparedDrag:{recordId:string;renderId:string;depth:number;layerId:string;label?:ScreenPositionEntry}|undefined;
     let activeDrag:CanvasNodeDrag|undefined;
@@ -728,14 +536,15 @@ export function SpatialCanvas(props:SpatialCanvasProps){
       }
       if(!found){
         let best=9*9;
-        const projected=new Vector3();
+        const projected={x:0,y:0,ndcZ:0,visible:false};
+        const width=container.clientWidth,height=container.clientHeight;
         for(const node of adapter.projection.nodes){
           if(node.renderId===source||node.kind!=='record')continue;
           const frame=runtimeRef.current.frames.get(node.renderId);
           if(!frame||!frame.visible||frame.opacity<FOREGROUND_OPACITY)continue;
-          projected.set(...frame.position).project(rig.camera);
-          if(projected.z>1||projected.z< -1)continue;
-          const x=(projected.x*.5+.5)*container.clientWidth,y=(-projected.y*.5+.5)*container.clientHeight;
+          const pointOnScreen=projectToCanvas(rig.camera,frame.position,width,height,projected);
+          if(!pointOnScreen||pointOnScreen.ndcZ>1||pointOnScreen.ndcZ< -1)continue;
+          const {x,y}=pointOnScreen;
           const distance=(x-point.x)**2+(y-point.y)**2;
           if(distance<best){best=distance;found={id:node.renderId,x:x-11,y:y-11,width:22,height:22,priority:0};}
         }
@@ -759,16 +568,11 @@ export function SpatialCanvas(props:SpatialCanvasProps){
       return {scale:layer?.localScale??adapter?.spatialConfig.unitScale??1,
         originX:layer?.origin?.x??0,originY:layer?.origin?.y??0};
     };
+    const projectOntoLayer=createLayerProjector(container);
     const onDragPlane=(point:{x:number;y:number})=>{
-      const rig=rigRef.current,adapter=adapterRef.current;
-      if(!rig||!adapter||!dragPlane)return null;
-      const ray=new Raycaster();
-      ray.setFromCamera(new Vector2(2*point.x/Math.max(1,container.clientWidth)-1,
-        1-2*point.y/Math.max(1,container.clientHeight)),rig.camera);
-      const intersection=ray.ray.intersectPlane(dragPlane,new Vector3());
-      if(!intersection)return null;
-      const transform=dragLayer??{scale:adapter.spatialConfig.unitScale,originX:0,originY:0};
-      return {x:(intersection.x-transform.originX)/transform.scale,y:(transform.originY-intersection.y)/transform.scale};
+      const rig=rigRef.current;
+      if(!rig||!adapterRef.current||dragDepth===undefined||!dragLayer)return null;
+      return projectOntoLayer(rig.camera,point,dragDepth,dragLayer);
     };
     const releaseTitle=()=>{
       if(!draggedTitle.current)return;
@@ -784,12 +588,7 @@ export function SpatialCanvas(props:SpatialCanvasProps){
         const node=adapter?.projection.nodes.find(candidate=>placement.renderId?candidate.renderId===placement.renderId:
           candidate.entityId===placement.recordId&&candidate.semanticLevel===0);
         if(!adapter||!rig||!node){placement.onPlace(null);return;}
-        const ray=new Raycaster();
-        ray.setFromCamera(new Vector2(2*point.x/Math.max(1,container.clientWidth)-1,
-          1-2*point.y/Math.max(1,container.clientHeight)),rig.camera);
-        const intersection=ray.ray.intersectPlane(new Plane(new Vector3(0,0,1),-node.position[2]),new Vector3());
-        const transform=layerTransformOf(node.layerId);
-        placement.onPlace(intersection?{x:(intersection.x-transform.originX)/transform.scale,y:(transform.originY-intersection.y)/transform.scale}:null);
+        placement.onPlace(projectOntoLayer(rig.camera,point,node.position[2],layerTransformOf(node.layerId)));
         lastTap=null;
         return;
       }
@@ -913,10 +712,10 @@ export function SpatialCanvas(props:SpatialCanvasProps){
         beginNodeDrag:point=>{
           const candidate=preparedDrag,drag=propsRef.current.nodeDrag;
           if(!candidate||!drag||!drag.canBegin(candidate.recordId,candidate.renderId))return false;
-          dragPlane=new Plane(new Vector3(0,0,1),-candidate.depth);
+          dragDepth=candidate.depth;
           dragLayer=layerTransformOf(candidate.layerId);
           const position=onDragPlane(point);
-          if(!position||!drag.begin(candidate.recordId,candidate.renderId,position)){dragPlane=undefined;dragLayer=undefined;return false;}
+          if(!position||!drag.begin(candidate.recordId,candidate.renderId,position)){dragDepth=undefined;dragLayer=undefined;return false;}
           activeDrag=drag;
           dragLabels=[...screenPositionsRef.current.values()].map(label=>({...label}));
           if(candidate.label)draggedTitle.current=candidate.label;
@@ -925,7 +724,7 @@ export function SpatialCanvas(props:SpatialCanvasProps){
         moveNodeDrag:point=>{const position=onDragPlane(point);if(position)activeDrag?.move(position);updateTarget(point);},
         endNodeDrag:commit=>{
           const drop=target?(target.valid?target.id:null):undefined;
-          clearTarget();if(!commit||drop!==undefined)releaseTitle();dragPlane=undefined;dragLayer=undefined;
+          clearTarget();if(!commit||drop!==undefined)releaseTitle();dragDepth=undefined;dragLayer=undefined;
           activeDrag?.end(commit,drop);activeDrag=undefined;preparedDrag=undefined;dragLabels=[];
         },
         tap:(point,_pointerType,modifiers)=>tap(point,false,modifiers.additive),

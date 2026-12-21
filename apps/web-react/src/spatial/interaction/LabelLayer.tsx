@@ -1,8 +1,10 @@
-import {textMeasurement} from '../text-canvas.js';
+import {Vector3} from 'three';
+import {hideUnusedTitles,titlePainter,type Candidate,type LabelElement} from './title-painter.js';
+import {EDIT_TITLE_INSET,MARGIN,OVERLAP_PADDING,EDIT_TOPIC_PX,LABEL_MAX_WIDTH_PX,READING_MAX_WIDTH_PX,measureLabelWidth,titleHeightFor} from './title-metrics.js';
+import {projectToCanvas} from './canvas-projection.js';
 import {projectTopicCurve} from '../scene/topic-curves.js';
 import {useEffect, useLayoutEffect, useRef} from 'react';
 import {canvasButtonGroup} from './canvas-button-group.js';
-import {Vector3} from 'three';
 import type {PerspectiveCamera} from 'three';
 import type {CameraRigLike, LabelRecord, MotionConfig, QualitySettings, ReadingContext, SpatialAdapterResult} from '../contracts.js';
 import type {SpatialProjection, SpatialNode, Vec3} from '../../../../../packages/spatial-engine/src/index.js';
@@ -72,80 +74,10 @@ export interface LabelLayerProps {
   onVisibleCount?:(count:number)=>void;
 }
 
-interface LabelElement {
-  el:HTMLDivElement;
-  leader:HTMLDivElement;
-  badge?:HTMLButtonElement;
-  leadingWidth:number;
-  text:HTMLSpanElement;
-  sub:HTMLSpanElement;
-  record:LabelRecord;
-  node:SpatialNode;
-  widths:Map<number,{text:string;width:number}>;
-}
-
-const MARGIN=8;
-// Keep a whole CSS pixel inside the label culling boundary. Fractional
-// viewports and projection rounding can land a marker just outside it.
-export const EDIT_REVEAL_INSETS={peerInset:MARGIN+1,subjectInset:visualTokens.size.subjectRingPx+1};
-const OVERLAP_PADDING=3;
 const MIN_INTERVAL_MS=16;
 const MAX_INTERVAL_MS=33;
-const EDIT_TITLE_INSET=4;
-const EDIT_TOPIC_PX=13;
-// A narrow but readable column at fit leaves three full glyphs beside
-// the selection ring and the same margins used for label collisions.
-export const EDIT_TOPIC_GUTTER=3*EDIT_TOPIC_PX+2*TITLE_PADDING_X+
-  markerLabelGap(visualTokens.size.subjectRingPx)+EDIT_TITLE_INSET+OVERLAP_PADDING;
-
 const clamp=(value:number,min:number,max:number)=>value<min?min:value>max?max:value;
 const finite=(value:number,fallback:number)=>Number.isFinite(value)?value:fallback;
-
-const projectionScratch=new Vector3();
-function projectToCanvas(camera:PerspectiveCamera,position:Vec3,width:number,height:number):{x:number;y:number;ndcZ:number;visible:boolean}|null{
-  projectionScratch.set(position[0],position[1],position[2]).project(camera);
-  const ndcX=projectionScratch.x,ndcY=projectionScratch.y,ndcZ=projectionScratch.z;
-  if(!Number.isFinite(ndcZ)||!Number.isFinite(ndcX)||!Number.isFinite(ndcY))return null;
-  return {
-    x:(ndcX*.5+.5)*width,
-    y:(-ndcY*.5+.5)*height,
-    ndcZ,
-    visible:ndcZ>-1&&ndcZ<1&&Math.abs(ndcX)<=1.06&&Math.abs(ndcY)<=1.06,
-  };
-}
-
-function measureLabelWidth(element:LabelElement|undefined,text:string,fontSize:number,maxWidth:number,weight=400):number{
-  const key=fontSize*1000+weight;
-  const cached=element?.widths.get(key);
-  if(cached?.text===text)return Math.min(cached.width,maxWidth);
-  let width=text.length*fontSize*.62;
-  const context=textMeasurement();
-  if(context){
-    context.font=`${weight} ${fontSize}px ${visualTokens.typography.family}`;
-    width=context.measureText(text).width;
-  }
-  width=Math.max(12,Math.ceil(width)+2*TITLE_PADDING_X+1);
-  element?.widths.set(key,{text,width});
-  return Math.min(width,maxWidth);
-}
-
-const LABEL_MAX_WIDTH_PX=190;
-const READING_MAX_WIDTH_PX=300;
-
-function titleHeightFor(fontSize:number,fullWidth:number,titleWidth:number,wrapped:boolean){
-  const rows=wrapped?Math.min(3,Math.ceil(fullWidth/Math.max(1,titleWidth-2*TITLE_PADDING_X-fontSize*2))):1;
-  return Math.ceil(fontSize*1.3*rows)+2*TITLE_PADDING_Y;
-}
-
-/** The new display may not have a DOM label yet. Use the same selected-title
- * metrics as placement, without forcing a synchronous DOM measurement. */
-export function selectedTitleMargin(label:string,root:boolean,width:number){
-  const fontSize=root?17:15;
-  const fullWidth=measureLabelWidth(undefined,label,fontSize,Infinity,600);
-  const titleWidth=Math.min(fullWidth,READING_MAX_WIDTH_PX,Math.max(1,width-2*MARGIN));
-  const height=titleHeightFor(fontSize,fullWidth,titleWidth,fullWidth>titleWidth);
-  return {x:MARGIN+Math.ceil(titleWidth/2),y:MARGIN+markerLabelGap(10)+height};
-}
 
 /**
  * DOM label overlay for the spatial canvas.
@@ -266,6 +198,7 @@ export function LabelLayer(props:LabelLayerProps){
 
     const books=canvasButtonGroup(container,'button.spatial-content-badge');
     let lastUpdate=0;
+    const projectionScratch=new Vector3();
 
     const update=()=>{
       const current=propsRef.current;
@@ -290,39 +223,6 @@ export function LabelLayer(props:LabelLayerProps){
       const frames=runtime.frames;
       const perspective=camera?.camera??null;
       const detailActive=!!projection&&projection.level!=='overview';
-
-      interface Candidate {
-        key:string;
-        element:LabelElement;
-        node:SpatialNode;
-        record:LabelRecord;
-        priority:number;
-        weight:number;
-        anchorX:number;
-        anchorY:number;
-        ndcZ:number;
-        selected:boolean;
-        hovered:boolean;
-        emphasized:boolean;
-        relationEndpoint:boolean;
-        /** Direct reading subject/target on another layer; gets collision-priority label positions. */
-        readingTarget:boolean;
-        peer:boolean;
-        editingTopic:boolean;
-        previousTopic?:ScreenPositionEntry;
-        fontSize:number;
-        radius:number;
-        wrapped:boolean;
-        topicSizes?:TopicTitleSize[];
-        fullWidth:number;
-        outward?:'left'|'right';
-        relaxedVertical?:'above'|'below';
-        detail?:string;
-        titleWidth:number;
-        titleHeight:number;
-        width:number;
-        height:number;
-      }
 
       // Project every live body once, including nodes without labels. A suppressed
       // name must not make its marker available for another node's title.
@@ -594,7 +494,7 @@ export function LabelLayer(props:LabelLayerProps){
       let visibleCount=0;
       const held=current.draggedTitle?.current;
       const lastHover=hoveredRenderId?table.get(hoveredRenderId):undefined;
-      const focusingRoute=hoveredRenderId&&reading?.targetRenderIds.has(hoveredRenderId);
+      const paint=titlePainter(current,books,trail);
       const previousCount=table.size;
       table.clear();
       const placedKeys=new Set<string>();
@@ -750,7 +650,7 @@ export function LabelLayer(props:LabelLayerProps){
           visible:allowed&&(reading?.scope!=='overhead'||!!frames.get(candidate.key)?.visible),priority:candidate.priority,
           layerId:candidate.record.layerId,kind:candidate.record.kind,relationEndpoint:candidate.relationEndpoint,
         });
-        const {el,sub}=candidate.element;
+        const {el}=candidate.element;
         const collision=String(!available);
         if(el.dataset.collision!==collision)el.dataset.collision=collision;
         if(!allowed)continue;
@@ -762,120 +662,9 @@ export function LabelLayer(props:LabelLayerProps){
         if(current.readingContext&&candidate.key===current.selectedNodeRenderId)reserveAction(table.get(candidate.key));
         markers.add(anchor);
         placedKeys.add(candidate.key);
-        if(el.style.display!=='block')el.style.display='block';
-        if(el.dataset.visible!=='true')el.dataset.visible='true';
-        const transform=`translate3d(${rect.x}px, ${rect.y}px, 0)`;
-        if(el.style.transform!==transform)el.style.transform=transform;
-        const badge=candidate.element.badge;
-        const leftPadding=(TITLE_PADDING_X+candidate.element.leadingWidth)+'px';
-        if(el.style.paddingLeft!==leftPadding)el.style.paddingLeft=leftPadding;
-        const rightPadding=(TITLE_PADDING_X+(strip?.placement==='below'?0:strip?.width??0))+'px';
-        if(el.style.paddingRight!==rightPadding)el.style.paddingRight=rightPadding;
-        el.classList.toggle('has-relation-keys',!!strip);
-        if(badge&&candidate.node.entityId&&current.contentRecordIds?.has(candidate.node.entityId)&&current.onOpenNodeContent&&
-          (reading?.scope!=='overhead'||!!frames.get(candidate.key)?.visible)){
-          if(badge.style.display!=='block')badge.style.display='block';badge.style.transform=`translate3d(${rect.x}px,${rect.y}px,0)`;
-          books.visible(badge,candidate.selected||!!current.readingContext&&layer===reading?.layerId);
-          const label=`读取 ${candidate.record.label} 的正文、笔记或引文`;
-          if(badge.getAttribute('aria-label')!==label)badge.setAttribute('aria-label',label);
-          // Give the opening plane a distinct, directly actionable book icon.
-          const entry=!!current.readingContext&&!reading?.subjectRenderId&&layer===reading?.layerId;
-          badge.toggleAttribute('data-reading-entry',entry);
-          badge.toggleAttribute('data-reading-selected',!entry&&candidate.selected&&!!current.showNodeContentAction);
-          el.toggleAttribute('data-reading-entry',entry);
-        }else{
-          if(el.hasAttribute('data-reading-entry'))el.removeAttribute('data-reading-entry');
-          if(badge)badge.style.display='none';
-        }
-        const leader=candidate.element.leader;
-        const fromX=clamp(candidate.anchorX,rect.x,rect.x+rect.width),fromY=clamp(candidate.anchorY,rect.y,rect.y+rect.height);
-        const dx=candidate.anchorX-fromX,dy=candidate.anchorY-fromY,length=Math.hypot(dx,dy);
-        const freeLength=length-candidate.radius;
-        if(freeLength>8){
-          const role=!stacked?'':candidate.selected?'subject':candidate.hovered?'hover':
-            trail.has(candidate.key)?'trail':candidate.key===reading?.nextRenderId?'next':
-            reading?.relatedRenderIds?.has(candidate.key)?'related':candidate.readingTarget?'route':'peer';
-          if(leader.dataset.titleLeader!==role)leader.dataset.titleLeader=role;
-          leader.style.display='block';leader.style.width=`${freeLength.toFixed(1)}px`;
-          leader.style.transform=`translate3d(${fromX.toFixed(1)}px,${fromY.toFixed(1)}px,0) rotate(${Math.atan2(dy,dx)}rad)`;
-        }else leader.style.display='none';
-        const opacityScale=candidate.selected?1.15:candidate.hovered?1.08:candidate.readingTarget?1.23:candidate.emphasized?1.05:.95;
-        const onTrail=trail.has(candidate.key);
-        const fade=focusingRoute&&candidate.readingTarget&&!active&&!onTrail&&candidate.key!==reading?.previousRenderId ? .63 : 1;
-        const opacity=(clamp(candidate.weight*opacityScale*fade,0,1)*optical).toFixed(3);
-        leader.style.opacity=optical<1?String(optical):'';
-        if(el.style.opacity===''||Number(el.style.opacity)!==Number(opacity))el.style.opacity=opacity;
-        const foregroundBlur=authored||candidate.node.semanticLevel>0||candidate.relationEndpoint||current.focusContextRenderIds?.has(candidate.key)?0:Math.max(0,(.6-(layerWeights.get(candidate.node.layerId)??1))*3.2);
-        const filter=foregroundBlur>.05?`blur(${foregroundBlur.toFixed(2)}px)`:'';
-        if(el.style.filter!==filter)el.style.filter=filter;
-        const boxWidth=`${rect.width}px`,boxHeight=`${rect.height}px`;
-        if(el.style.width!==boxWidth)el.style.width=boxWidth;
-        if(el.style.height!==boxHeight)el.style.height=boxHeight;
-        const wrap=(topicPlacement?.wrapped??candidate.wrapped)?'normal':'nowrap';
-        if(el.style.whiteSpace!==wrap)el.style.whiteSpace=wrap;
-        const rows=topicPlacement?.rows;
-        // A many-row number block should not make the title appear to
-        // belong to the row above. Centre its text against the marker.
-        const spare=strip&&strip.placement!=='below'&&rows?Math.max(0,strip.height-Math.ceil(candidate.fontSize*1.3*rows)):0;
-        const topPadding=(TITLE_PADDING_Y+Math.floor(spare/2))+'px';
-        if(el.style.paddingTop!==topPadding)el.style.paddingTop=topPadding;
-        const clampLines=rows&&rows>1?String(rows):'';
-        if(candidate.element.text.style.webkitLineClamp!==clampLines){
-          candidate.element.text.style.webkitLineClamp=clampLines;
-          candidate.element.text.classList.toggle('wrapped',!!clampLines);
-        }
-        const hover=String(candidate.hovered&&!candidate.selected);
-        if(el.dataset.hovered!==hover)el.dataset.hovered=hover;
-        const path=String(onTrail);
-        if(el.dataset.readingTrail!==path)el.dataset.readingTrail=path;
-        const related=String(!!reading?.relatedRenderIds?.has(candidate.key));
-        if(el.dataset.readingRelated!==related)el.dataset.readingRelated=related;
-        const previous=String(candidate.key===reading?.previousRenderId);
-        if(el.dataset.readingPrevious!==previous)el.dataset.readingPrevious=previous;
-        const next=String(candidate.key===reading?.nextRenderId);
-        if(el.dataset.readingNext!==next)el.dataset.readingNext=next;
-        const target=String(candidate.readingTarget);
-        if(el.dataset.readingTarget!==target)el.dataset.readingTarget=target;
-        const selected=candidate.selected?'true':'false';
-        if(el.dataset.selected!==selected)el.dataset.selected=selected;
-        const state=candidate.selected?'selected':
-          current.adapter?.authoredLayers&&current.selectedNodeRenderId&&candidate.node.state==='selected'?'default':candidate.node.state;
-        if(el.dataset.state!==state)el.dataset.state=state;
-        const isEmphasized=candidate.emphasized?'true':'false';
-        if(el.dataset.emphasized!==isEmphasized)el.dataset.emphasized=isEmphasized;
-        const relationEndpoint=String(candidate.relationEndpoint);
-        if(el.dataset.relationEndpoint!==relationEndpoint)el.dataset.relationEndpoint=relationEndpoint;
-        const editTopic=String(candidate.editingTopic);
-        if(el.dataset.editTopic!==editTopic)el.dataset.editTopic=editTopic;
-        const topic=candidate.node.topic;
-        if(topic){
-          const role=topic.parentRenderId?(topic.childCount?'branch':'leaf'):'root';
-          if(el.dataset.topic!==role)el.dataset.topic=role;
-        }else if(el.dataset.topic)delete el.dataset.topic;
-        const fontSize=`${candidate.fontSize}px`;
-        if(el.style.fontSize!==fontSize)el.style.fontSize=fontSize;
-        const titleHeight=rows?Math.max(Math.ceil(candidate.fontSize*1.3*rows),strip?.height??0)+2*TITLE_PADDING_Y:candidate.titleHeight;
-        const showDetail=rect.height>titleHeight&&candidate.detail;
-        if(showDetail&&sub.textContent!==showDetail)sub.textContent=showDetail;
-        const subDisplay=showDetail?'block':'none';
-        if(sub.style.display!==subDisplay)sub.style.display=subDisplay;
-        const zIndex=String(10+Math.round(candidate.priority));
-        if(el.style.zIndex!==zIndex)el.style.zIndex=zIndex;
+        paint(candidate,rect,strip,topicPlacement,optical);
       }
-      // Hide labels that were filtered out this frame (faded layers, context suppression, overlap).
-      for(const [key,element] of elements){
-        if(placedKeys.has(key))continue;
-        if(element.badge)element.badge.style.display='none';
-        // A label can leave the viewport before its selection changes.
-        if(element.el.style.display!=='none'){
-          const data=element.el.dataset;
-          data.selected=data.hovered=data.readingTrail=data.readingPrevious=data.readingRelated=data.readingNext=data.readingTarget='false';
-          element.el.style.display='none';
-          element.leader.style.display='none';
-          element.el.dataset.visible='false';
-          element.el.style.opacity='0';
-        }
-      }
+      hideUnusedTitles(elements,placedKeys);
       books.commit();
       if(!current.readingContext&&current.selectedNodeRenderId)reserveAction(table.get(current.selectedNodeRenderId));
       if(action){
