@@ -1,10 +1,10 @@
 {
   "tag": "v1.0.0-beta.1",
-  "commit": "0e77aac5ed3950c1c92abc091d2d2fcfa4d1f629",
+  "commit": "a6c31c337a938b8e81593664b5412865354ee6c4",
   "sha256": {
-    "Mailuo-1.0.0-beta.1-Windows-x64.msi": "fc8aa2e94e5dd911e74e93209fa49b6370f9cbf5714af10b221724adf4bcdc6f",
-    "Mailuo-1.0.0-beta.1-Windows-x64-Portable.zip": "d20584e5da24f14b16e0c18cdbb9aed7a88fddb66f1117e0ce10e193cdf85a2f",
-    "Mailuo-1.0.0-beta.1-SHA256SUMS.txt": "2f1e8fca0b016cf39f03dbfb0d3fa536b0f7fa31a08a5fafc7f97e4aa59e6539",
+    "Mailuo-1.0.0-beta.1-Windows-x64.msi": "619549afdbcad92bbef76769ac442c9bb9fc53eade9dfb3853017e5605cdb20f",
+    "Mailuo-1.0.0-beta.1-Windows-x64-Portable.zip": "f87a18967da024abf814c75ddc63561bcd9077132910fed8fe7eca1619e3e4ee",
+    "Mailuo-1.0.0-beta.1-SHA256SUMS.txt": "052a606770d09240b98d2db3d8c74712fc743ee2008281028ee6a7e39ceb14a8",
     "Mailuo.exe": "914b5c83a4246507d4641761d5187f07017f9eaddd68d1674b8703247d6fa139"
   }
 }
