@@ -136,7 +136,7 @@ import {EditMenu} from './EditMenu';
 import {canvasEditShortcut,type CanvasEdits} from './canvas-edit-shortcuts';
 import {DisplayRemovalSummary,RecordTopicImpact,RecordRelationImpact} from './DisplayRemovalSummary';
 import {useLayoutConfirmation} from './useLayoutConfirmation';
-import {useCanvasDialogFocus} from './useCanvasDialogFocus';
+import {useCanvasDialogFocus,hasVisibleDialog} from './useCanvasDialogFocus';
 import {CanvasRenameDialog} from './CanvasRenameDialog';
 import type {TopicDraftSnapshot} from './topic-draft-queue';
 import {WorkbenchMenu,useMenuKeys} from './WorkbenchMenu';
@@ -5617,7 +5617,7 @@ function App(){
     if(!authoredConfig.nodeDisplays.some(node=>node.id===request.displayId&&node.entityId===request.recordId&&node.layerId===request.layerId)){
       guard.cancel();pendingResumeFocus.current=undefined;return;
     }
-    if(document.activeElement!==document.body||[...document.querySelectorAll('[role="dialog"],dialog[open]')].some(dialog=>dialog.getClientRects().length>0)){
+    if(document.activeElement!==document.body||hasVisibleDialog()){
       guard.cancel();pendingResumeFocus.current=undefined;return;
     }
     if(!canEditCanvasSelection||!spatialReady||spatialProjectionPending||!authoredCanvas.scene?.graph.nodes.some(node=>node.renderId===request.renderId))return;
@@ -5736,7 +5736,7 @@ function App(){
       if(event.defaultPrevented||event.nativeEvent.isComposing||event.keyCode===229||composingInput.current||event.repeat||event.altKey||event.shiftKey||
         target.isContentEditable||target.closest('button,a[href],summary,input,textarea,select,[role="button"],[contenteditable]:not([contenteditable="false"]),[role="dialog"]')||
         !target.closest('.spatial-canvas-host')||
-        [...document.querySelectorAll('[role="dialog"]')].some(dialog=>dialog.getClientRects().length>0)||
+        hasVisibleDialog()||
         projectReadOnly||projectPreparing||!topicMode||layerWorkspaceMode==='preview'||cutPanelOpen||
         layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||!!canvasCreateDraft||!!reveal)return;
       const key=canvasEditShortcut(event.nativeEvent);

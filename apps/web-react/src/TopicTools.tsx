@@ -1,3 +1,4 @@
+import {hasVisibleDialog} from './useCanvasDialogFocus';
 import {useWritingPrompt} from './useWritingPrompt';
 import {nodeDisplayRenderId} from './preview-reading';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -461,7 +462,7 @@ export function useTopicTools(props:Props){
       if(!event.defaultPrevented&&!event.isComposing&&!event.repeat&&!event.shiftKey&&!event.altKey&&
          (event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='v'&&
          (event.target===document.body||event.target instanceof Element&&event.target.closest('.empty-workspace'))&&
-         ![...document.querySelectorAll('[role="dialog"],dialog[open]')].some(el=>el.getClientRects().length)){
+         !hasVisibleDialog()){
         event.preventDefault();paste();
       }
     }

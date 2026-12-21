@@ -45,6 +45,9 @@ export async function run(ctx){
       await prompt.click();await review.waitFor();
       await review.getByText(body,{exact:true}).waitFor();
       await review.getByText(/采访对象 → 访谈提纲/).waitFor();
+      // Keyboard history belongs to the foreground dialog while it is open.
+      await page.keyboard.press('Control+z');await settle(page);
+      assert.ok(await review.isVisible(),'审阅期间撤销快捷键不应改动原稿');
       assert.deepEqual((await invoke('snapshot',actor)).workspace,before);
     });
     await step('拒绝后无写入，也无残留提案',async()=>{

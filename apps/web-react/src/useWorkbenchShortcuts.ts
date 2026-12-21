@@ -1,4 +1,5 @@
 import {useEffect,useRef} from 'react';
+import {hasVisibleDialog} from './useCanvasDialogFocus';
 
 function invoke(control:HTMLButtonElement|null){
   if(control&&!control.disabled&&!control.closest('[inert]'))control.click();
@@ -20,7 +21,7 @@ export function useWorkbenchShortcuts(active:boolean) {
       if(!action?.current)return;
       const target=event.target instanceof Element?event.target:null;
       if(action!==save&&target?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))return;
-      if([...document.querySelectorAll('[role="dialog"]')].some(item=>item.getClientRects().length))return;
+      if(hasVisibleDialog())return;
       event.preventDefault();
       invoke(action.current);
     };

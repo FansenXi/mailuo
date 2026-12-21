@@ -1,5 +1,11 @@
 import {useLayoutEffect,useRef} from 'react';
 
+// Native modals have an implicit role. A CSS attribute selector for the
+// explicit ARIA role alone would send shortcuts to the covered canvas.
+export function hasVisibleDialog(){
+  return [...document.querySelectorAll('dialog[open],[role="dialog"]')].some(el=>el.getClientRects().length>0);
+}
+
 /** A canvas confirmation temporarily owns its originating keyboard target.
  * Returning focus on unmount also covers cancellation and failed commits.
  * A sidebar field or another window the user has since chosen wins. */
