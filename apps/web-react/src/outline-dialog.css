@@ -11,3 +11,9 @@
   .outline-input textarea { min-height:150px; }
   .outline-result { max-height:22vh; }
 }
+.outline-policy { display:flex; gap:6px 14px; flex-wrap:wrap; padding:6px 10px; margin:0; border:1px solid var(--ml-line); }
+.outline-policy label { display:flex; gap:5px; align-items:center; font-size:13px; }
+.outline-policy input { width:auto; margin:0; }
+.outline-result li { flex-wrap:wrap; padding-block:2px; }
+.outline-result li select { margin-left:auto; max-width:58%; width:auto; padding:2px 5px; font-size:12px; }
+.outline-default { justify-self:start; }

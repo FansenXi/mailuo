@@ -46,3 +46,9 @@ node tests/browser/journeys/run.mjs displaycompat test-results/first 1440
 [Windows 构建和验收流程](../.github/workflows/mailuo-client.yml)在 Linux 上下载固定版本的 Electron，核对摘要后生成 MSI。两个独立的 Windows 环境检查安装、项目读写、修复、卸载和重装。安装测试会实际修改当前用户的程序和快捷方式，请在临时账户中运行。
 
 [安装验收脚本](../desktop/verify-windows.ps1)检查安装包与程序的发布者是否一致。设置 `MAILUO_WINDOWS_PUBLISHER` 后，两者都必须有 Windows 信任的有效签名、时间戳和匹配的证书主体。未配置发布者时允许两者都未签名。发行文件的 GitHub 签名用于独立核验下载内容，不能改变 Windows 的发布者提示。
+
+## 大纲中的同名记录
+
+预览按去除首尾空白后的完整名称匹配已有记录和本次大纲。默认分别新建。选择复用时，多个已有候选须逐项指定。若只有大纲内重名，后续项可引用首项。「此项目不再提示」把默认选择保存在本机，键为项目 ID。下次遇到重名可点「更改」重新设置，取消导入不会写入偏好。
+
+`topic.outline` 的每项始终创建独立的节点显示。仅当 `reuse: true` 时，`recordId` 引用已有或本批前面创建的记录，保留它的类型、字段和笔记。整份大纲一次提交、一次撤销。回归用例见 [outlinereuse](../tests/browser/journeys/outlinereuse.mjs)。

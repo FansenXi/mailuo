@@ -9,7 +9,7 @@ import {planQuickRecord} from './default-authoring.js';
 import {workspaceStartingViews} from './structural-view-plan.js';
 
 export type TopicOutline={type:'topic.outline';viewId:string;parentId:string|null;typeId:string;layerId:string;
-  items:Array<{name:string;recordId:string;nodeId:string;depth:number}>};
+  items:Array<{name:string;recordId:string;nodeId:string;depth:number;reuse?:true}>};
 
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const id=(value:unknown):value is string=>typeof value==='string'&&!!value.trim();
@@ -26,10 +26,10 @@ function checkOperation(op:TopicOutline):void{
   const recordIds=new Set<string>(),nodeIds=new Set<string>();
   let previous=-1;
   for(const item of op.items){
-    if(!object(item)||!exactKeys(item,['name','recordId','nodeId','depth'])||!id(item.name)||!id(item.recordId)||!id(item.nodeId)||
+    if(!object(item)||!exactKeys(item,['name','recordId','nodeId','depth',...(item.reuse===true?['reuse']:[])])||!id(item.name)||!id(item.recordId)||!id(item.nodeId)||
       !Number.isSafeInteger(item.depth)||item.depth<0||item.depth>previous+1)
       throw Error('大纲条目无效：请检查名称、标识和层级。');
-    if(recordIds.has(item.recordId)||nodeIds.has(item.nodeId))throw Error('大纲中的主题或显示标识重复。');
+    if((!item.reuse&&recordIds.has(item.recordId))||nodeIds.has(item.nodeId))throw Error('大纲中的主题或显示标识重复。');
     recordIds.add(item.recordId);nodeIds.add(item.nodeId);previous=item.depth;
   }
 }
@@ -77,21 +77,29 @@ function applyOutline(workspace:Record<string,unknown>,op:TopicOutline,allowExis
 
   // Both identity screening and the reference index are performed once for
   // the entire batch, including an optional newly allocated layer.
-  const newIds=new Set(op.items.flatMap(item=>[item.recordId,item.nodeId]));
+  const fresh=op.items.filter(item=>!item.reuse);
+  if(fresh.length!==op.items.length){
+    const available=new Set(raw.records.map(record=>record.id));
+    for(const item of op.items){
+      if(item.reuse&&!available.has(item.recordId))throw Error('要复用的记录不存在，请重新选择。');
+      if(!item.reuse)available.add(item.recordId);
+    }
+  }
+  const newIds=new Set([...op.items.map(item=>item.nodeId),...fresh.map(item=>item.recordId)]);
   if(initialLayer)newIds.add(op.layerId);
   if(mayContainIdentity(workspace,text=>newIds.has(text))){
     const occupied=indexWorkspaceIdentityOccurrences(workspace);
     if(initialLayer&&occupied.has(op.layerId,{domain:'layer',viewId:view.id}))throw Error('图层标识已被使用。');
-    for(const item of op.items)if(occupied.has(item.recordId,{domain:'record'})||occupied.has(item.nodeId,{domain:'node-display',viewId:view.id}))
+    for(const item of op.items)if((!item.reuse&&occupied.has(item.recordId,{domain:'record'}))||occupied.has(item.nodeId,{domain:'node-display',viewId:view.id}))
       throw Error('主题或显示标识已被使用。');
   }
 
-  const first=op.items[0]!;
-  const planned=planQuickRecord(raw.schema.recordTypes,first.recordId,first.name,()=>op.typeId);
-  const type=planned.definition??raw.schema.recordTypes.find(item=>item.id===planned.record.typeId)!;
-  const schema=planned.definition?{...raw.schema,recordTypes:[...raw.schema.recordTypes,planned.definition]}:raw.schema;
-  const records=op.items.map((item,index)=>({...(index===0?planned.record:
-    planQuickRecord([type],item.recordId,item.name,()=>op.typeId).record),revision:1}));
+  // Reusing a record adds only an occurrence. Even an all-reference batch
+  // must not allocate a default type or change a record revision.
+  const first=fresh[0];
+  const planned=first&&planQuickRecord(raw.schema.recordTypes,first.recordId,first.name,()=>op.typeId);
+  const schema=planned?.definition?{...raw.schema,recordTypes:[...raw.schema.recordTypes,planned.definition]}:raw.schema;
+  const records=planned?fresh.map(({recordId,name})=>({...planned.record,id:recordId,fields:{name:name.trim()},revision:1})):[];
 
   const ancestors:string[]=[],newNodes:AuthoredViewNodeDisplay[]=[];
   for(const item of op.items){

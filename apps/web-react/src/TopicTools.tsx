@@ -17,7 +17,7 @@ import type {EditActivity} from './edit-activity';
 import {OutlineDialog} from './OutlineDialog';
 import {TopicDraftInputs,useTopicDraftQueue} from './topic-draft-queue';
 import type {TopicDraftQueue,TopicDraftSnapshot} from './topic-draft-queue';
-import type {OutlineItem} from './outline-parser';
+import {prepareOutline,saveDefault,type Candidate,type MatchMode,type OutlineRow} from './outline-reuse';
 import './topic-tools.css';
 
 type Mode=BranchCopy['mode'];
@@ -34,6 +34,7 @@ interface Props {
   workspace?:Record<string,unknown>;
   scope?:string;
   session?:string;
+  projectId?:string;
   empty:boolean;
   layerId?:string;
   activeRevealId?:string;
@@ -250,9 +251,20 @@ export function useTopicTools(props:Props){
   const hasRawDisplay=!!rawView&&Object.hasOwn(rawView,'authoredDisplay');
   const canStartOutline=!!props.empty&&!!workspace&&Array.isArray(workspace.records)&&!workspace.records.length&&
     Array.isArray(workspace.relations)&&!workspace.relations.length&&(!hasRawDisplay||!!blankLayer);
-  const existingNames=useMemo(()=>new Set(dialog?.action==='outline'&&Array.isArray(workspace?.records)?workspace.records.flatMap(record=>
-    record&&typeof record==='object'&&typeof record.id==='string'?[(props.recordMatchName??props.recordName)(record.id).trim()]:[]):[]),
-    [dialog?.action,workspace,props.recordMatchName,props.recordName]);
+  const existingNames=useMemo(()=>{
+    const byName=new Map<string,Candidate[]>();
+    if(dialog?.action==='outline'&&Array.isArray(workspace?.records))for(const record of workspace.records){
+      const id=record?.id;if(typeof id!=='string')continue;
+      const name=(props.recordMatchName??props.recordName)(id).trim();
+      if(!name)continue;
+      const list=byName.get(name)??[];
+      const note=record.mailuoNote||record.fields?.description;
+      const detail=typeof note==='string'?note.replace(/\s+/g,' ').trim().slice(0,36):'';
+      list.push({id,label:props.recordName(id)+(detail?' · '+detail:'')});
+      byName.set(name,list);
+    }
+    return byName;
+  },[dialog?.action,workspace,props.recordMatchName,props.recordName]);
   function close(toCanvas=false){returnFocus.current=toCanvas;interrupted.current=undefined;setPrompt(undefined);setError('');}
   function committed(op:TopicCommand,selectId:string){
     if(dialog?.action==='parent'&&dialog.cutParentId)props.clearCut();
@@ -350,7 +362,7 @@ export function useTopicTools(props:Props){
       setError('');setPrompt({action:'copy',data,partial,revision,scope});
     }catch(e){props.onNotice(e instanceof Error?e.message:String(e));}
   }
-  async function commit(op:TopicCommand,selectId:string,queue?:TopicDraftQueue){
+  async function commit(op:TopicCommand,selectId:string,queue?:TopicDraftQueue,savePolicy?:()=>void){
     if(!enabled)return;
     const release=activity.acquire(op.type==='topic.outline'?dialog:
       op.type!=='topic.edit'?pasteControl:op.action==='collapse'?target:dialog);
@@ -359,6 +371,7 @@ export function useTopicTools(props:Props){
     const pasteOwner=op.type==='branch.copy'||op.type==='branch.transfer'?document.activeElement:null;
     try{
       const nextRevision=await props.onCommit(op);
+      if(op.type==='topic.outline'&&savePolicy)savePolicy();
       const selected=committed(op,selectId);
       // Paste changes the selection while its button can stay mounted. Let F2,
       // Enter and Tab act on the new selection, unless focus has moved since.
@@ -415,17 +428,15 @@ export function useTopicTools(props:Props){
     void commit({type:'topic.edit',viewId,displayId:dialog.target.id,action:dialog.action,name:name.trim(),
       recordId:'user:'+crypto.randomUUID(),nodeId,typeId:'record.default.'+crypto.randomUUID()},nodeId,queue);
   }
-  function submitOutline(items:OutlineItem[]){
+  function submitOutline(items:OutlineRow[],policy?:{mode?:MatchMode}){
     if(!dialog||dialog.action!=='outline'||!viewId||props.recovery)return;
     if(dialog.invalid||dialog.revision!==revision||!enabled){setError('当前视图已变化，请返回画布重新选择。');return;}
-    const seed=crypto.randomUUID(),width=String(items.length-1).length;
-    const rows=items.map((item,index)=>{
-      const order=String(index).padStart(width,'0');
-      return {...item,recordId:`user:${seed}:${order}`,nodeId:`node-display:${seed}:${order}`};
-    });
+    const rows=prepareOutline(items,crypto.randomUUID());
     if(!rows.length)return;
     void commit({type:'topic.outline',viewId,parentId:dialog.target?.id??null,layerId:dialog.layerId,
-      typeId:'record.default.'+crypto.randomUUID(),items:rows},rows[0].nodeId);
+      typeId:'record.default.'+crypto.randomUUID(),items:rows},rows[0].nodeId,undefined,policy&&props.projectId?()=>{
+        if(!saveDefault(props.projectId!,policy.mode))props.onNotice('大纲已保存，当前设备无法保存同名偏好。');
+      }:undefined);
   }
   function paste(){
     if(!viewId||!enabled||activity.pending())return;
@@ -538,7 +549,7 @@ export function useTopicTools(props:Props){
     copyCount:group?.ids.size??0,pasteLabel:foreign?'粘贴跨项目副本':clip?pasteLabel:'粘贴',
     // A peer can undo or remove the target. The author still owns the
     // text until they close the dialog, even with no selection left.
-    prompt:outline?<OutlineDialog control={outline} {...{activity,error,recover,existingNames}} blocked={!enabled} stale={outlineStale}
+    prompt:outline?<OutlineDialog control={outline} projectId={props.projectId} {...{activity,error,recover,existingNames}} blocked={!enabled} stale={outlineStale}
       recovery={props.recovery} targetName={outline.target&&props.recordName(outline.target.entityId)} cancel={()=>close()}
       returnFocus={returnFocus} focusCanvas={props.focusCanvas}
       clearError={()=>setError('')} submit={submitOutline}/>:

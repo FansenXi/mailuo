@@ -167,7 +167,7 @@ export async function run(ctx){
   await step('向折叠的引力粘贴含同名主题的多层大纲，检查预览',async()=>{
     await button('添加大纲',panel).click();await dialog.waitFor();
     await pasteOutline();
-    await dialog.getByText(/与已有记录或其他大纲条目同名，将分别新建。/).waitFor();
+    await dialog.getByRole('radio',{name:'分别新建'}).waitFor();
     const preview=dialog.getByRole('region',{name:'大纲预览'});
     await preview.getByText('共 '+expected.length+' 个主题',{exact:true}).waitFor();
     const items=preview.getByRole('listitem');assert.equal(await items.count(),expected.length);
@@ -224,7 +224,9 @@ export async function run(ctx){
   await step('查阅原引力主题的来源并沿原有路线前往印刷决定',async()=>{
     await selectRoot();
     const reading=page.getByRole('region',{name:'记录内容'});
-    await reading.getByText(/从《原理》命题 XI 的椭圆与平方反比力入手/).waitFor();
+    const originalText=original.records.find(record=>record.id===originalRoot.entityId).fields.description;
+    assert.ok(originalText.trim());
+    await reading.getByText(originalText,{exact:true}).waitFor();
     const reference=reading.getByRole('link',{name:/《原理》英译本：第一卷第三节命题 XI/});
     await reference.waitFor();
     assert.equal(await reference.getAttribute('href'),

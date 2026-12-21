@@ -197,3 +197,27 @@ test('the workspace registry describes the strict outline command',()=>{
   assert.equal(input.additionalProperties,false);
   assert.equal(input.properties.items.items.additionalProperties,false);
 });
+
+test('outline references share identity only when requested and preserve each occurrence hierarchy',async()=>{
+  const first=await prepareVersionedWorkspaceBatch(empty(),[command({items:[
+    {name:'船厂',recordId:'a',nodeId:'one',depth:0},
+    {name:'仓库',recordId:'b',nodeId:'two',depth:0},
+    {name:'船厂',recordId:'a',nodeId:'three',depth:1,reuse:true},
+  ]})]);
+  const w=first.workspace;
+  assert.equal(w.records.length,2);
+  assert.deepEqual(config(w).nodeDisplays.map(n=>n.entityId),['a','b','a']);
+  assert.deepEqual(parents(config(w).nodeDisplays),[null,null,'two']);
+  const before=clone(w);
+  const append=command({parentId:'one',items:[{name:'仓库',depth:0,recordId:'b',nodeId:'four',reuse:true}]});
+  const next=(await prepareVersionedWorkspaceBatch(w,[append])).workspace;
+  assert.deepEqual(next.records,before.records);
+  assert.deepEqual(next.schema,before.schema);
+  assert.equal(config(next).nodeDisplays.at(-1).mailuoParentDisplayId,'one');
+  assert.equal(config(next).nodeDisplays.at(-1).entityId,'b');
+  await decode(next);
+  for(const patch of [{recordId:'unknown'},{nodeId:'three'},{reuse:false},{extra:true}]){
+    await assert.rejects(prepareVersionedWorkspaceBatch(w,[{...append,items:[{...append.items[0],...patch}]}]));
+  }
+  assert.deepEqual(w,before);
+});

@@ -256,10 +256,10 @@ export const topicExtractCommand=operation('topic.extract','Create a topic and b
     }}},
   });
 export const topicCommands={
-  'topic.outline':operation('topic.outline','Create a nested outline as new records and displays in one transaction.',
+  'topic.outline':operation('topic.outline','Create a nested outline in one transaction. reuse:true points recordId to an existing or earlier record and adds only a display.',
     ['viewId','parentId','typeId','layerId','items'],{viewId:identifier,parentId,typeId:{type:'string',pattern:'^[a-zA-Z][\\w.:-]*$'},layerId:identifier,
       items:{type:'array',minItems:1,items:{type:'object',required:['name','recordId','nodeId','depth'],additionalProperties:false,
-        properties:{name:identifier,recordId:identifier,nodeId:identifier,depth:{type:'integer',minimum:0,maximum:Number.MAX_SAFE_INTEGER}}}}}),
+        properties:{name:identifier,recordId:identifier,nodeId:identifier,reuse:{const:true},depth:{type:'integer',minimum:0,maximum:Number.MAX_SAFE_INTEGER}}}}}),
   'topic.edit':{...topicCommand,input:{...topicCommand.input,oneOf:[
     operation('topic.edit','',['action','name','recordId','nodeId','typeId'],{...topicBase,action:{enum:['child','sibling']},
       name:identifier,recordId:identifier,nodeId:identifier,typeId:identifier,note:{type:'string'}}).input,

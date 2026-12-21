@@ -5582,13 +5582,18 @@ function App(){
     canFocusCanvas:()=>{const canvas=topicCanvas.current?.querySelector('canvas');return !!canvas&&!canvas.closest('[inert]')&&canvas.getClientRects().length>0;},
     canvasFocusReady:spatialReady&&!spatialProjectionPending&&!projectPreparing&&!relationChoiceBusy&&!participantReview&&!canvasTypeLocked,
     onLocate:node=>selectAuthoredDisplay(node,'explore'),
-    activity:branchActivity,session:projectSessionId,empty,layerId:authoringLayer?.id,activeRevealId:wholeEditingLayerId,
+    activity:branchActivity,session:projectSessionId,projectId:projectService.historyState()?.workspaceId,empty,layerId:authoringLayer?.id,activeRevealId:wholeEditingLayerId,
     scope:viewScopeId,viewId:ws?.view.id,workspace:readExchange(ws?.exchangeState) as unknown as Record<string,unknown>|undefined,
     config:authoredConfig,revision,selection:canvasSelection,
     enabled:!!ws&&(!!authoredConfig||empty)&&!layerToolsDisabled&&topicMode&&!canvasCreateMode&&!canvasMoveMode&&
       !historyDraftBlocked&&!historyPending&&!spatialProjectionPending&&!livePending&&!pendingDraftAction&&!hasBatchPositionDraft&&
       !externalRevision&&!selectedRelation&&!relationLineChoices.length&&!activeRoute&&!activeRelationRole,
-    recordMatchName:id=>getName(snapshot?.records.get(id),ws?.presentation)||'未命名记录',
+    recordMatchName:id=>{
+      const record=snapshot?.records.get(id);
+      if(!record||!ws)return '';
+      const name=resolveRecordLabel(record,ws.presentation);
+      return name===id?(typeof record.fields.title==='string'?record.fields.title:''):name;
+    },
     focusCanvas:focusTopicCanvas,
     recordName:id=>referenceRecordNames.get(id)??'未命名记录',relationName,roleName:canvasRoleName,onNotice:setNotice,
     cutSourceId:cutMark?.session===draftSession&&cutMark.revision===revision&&cutMark.viewId===ws?.view.id&&
