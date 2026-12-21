@@ -71,7 +71,7 @@ async function run(){
       },bytes.toString('base64')),'capture contains actual scene pixels');
       await inspect.getByRole('button',{name:'打开 GitHub 草稿'}).click();
       const url=new URL(await page.evaluate(()=>window.__inspectDraft));
-      assert.equal(url.pathname,'/FansenXi/graduation-research/issues/new');
+      assert.equal(url.pathname,'/FansenXi/mailuo/issues/new');
       assert.match(url.searchParams.get('body'),/打开通信图层，单击甲。/);
       if(evidence){
         fs.mkdirSync(evidence,{recursive:true});

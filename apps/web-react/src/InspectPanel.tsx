@@ -94,7 +94,7 @@ export function InspectPanel({selection,camera,canvas,onClose}:{
   }
   function openIssue(){
     if(!selection)return;
-    const url=new URL('https://github.com/FansenXi/graduation-research/issues/new');
+    const url=new URL('https://github.com/FansenXi/mailuo/issues/new');
     url.searchParams.set('title',`[脉络诊断] ${issueTypes[issueType]} · ${selection.name}`);
     url.searchParams.set('body',body());
     window.open(url.href,'_blank','noopener,noreferrer');
