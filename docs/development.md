@@ -46,7 +46,7 @@ npm run test:browser -- test-results/second recovery editing
 node tests/browser/journeys/run.mjs displaycompat test-results/single 1440
 ```
 
-[浏览器验收清单](../tests/browser/regression.mjs)与持续集成共用。省略组名时运行全部分组。单条流程失败后继续执行其余流程，最后返回失败状态。每条流程在独立的项目目录中启动，输出目录按流程名和窗口宽度保存截图、步骤与错误。
+[浏览器验收清单](../tests/browser/journeys/suite.mjs)与持续集成共用。省略组名时运行全部分组。单条流程失败后继续执行其余流程，最后返回失败状态。每条流程在独立的项目目录中启动，输出目录按流程名和窗口宽度保存截图、步骤与错误。`runs.json` 汇总每条流程的退出状态。
 
 | 分组 | 重点检查 |
 | --- | --- |

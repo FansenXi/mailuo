@@ -7,16 +7,19 @@ export async function run(context){
 
 export async function checkWheel(context,mode){
   const {page,step,button,openProject}=context;
-  const {main,heading,selected,count,center,click}=readingMap(context);
+  const {main,selected,count,center,click}=readingMap(context);
   const zoomedCount=n=>viewportCount(page,n);
   const edition='《原理》1687 初版',comets='《彗星概要》1705';
   const back=button(mode==='逐层展开'?'沿来路返回':'返回上一视点');
   const zoom=async()=>Number(await page.getByLabel('相机距离',{exact:true}).inputValue());
-  async function wheel(from,to,delta){
+  async function wheel(from,to,delta,ticks=3){
     await page.mouse.move(...await center(from));
-    for(let i=0;i<8&&!await heading(to).isVisible();i++){
+    // Three 110px ticks cross one layer at the default wheel speed. Do not
+    // send extra input while waiting for the new heading to paint: that
+    // would start traversing the *next* layer on a busy machine.
+    for(let i=0;i<ticks;i++){
+      if(i)await page.waitForTimeout(240);
       await page.mouse.wheel(0,delta);
-      await page.waitForTimeout(240);
     }
     await page.mouse.move(7,105);
     await selected(to,52,zoomedCount);
@@ -51,7 +54,7 @@ export async function checkWheel(context,mode){
     console.log('出发、暂停时的距离',previous,mid);
     assert.ok(mid<previous);
   });
-  await step('从哈雷滚入初版，书名仍完整',()=>wheel(halley,edition,-110));
+  await step('从哈雷滚入初版，书名仍完整',()=>wheel(halley,edition,-110,mode==='逐层展开'?1:3));
   await step('按返回，恢复哈雷和进入著作层前的镜头',async()=>{
     await back.click();await selected(halley,52,zoomedCount);
     await page.waitForFunction(()=>window.__spatialDebug?.snapshot()?.animating===false);
