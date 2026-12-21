@@ -105,9 +105,7 @@ export function prepareEditRecovery(current:Workspace,session:string,recovery:Re
   const invalid='请保留当前输入；此操作的草稿目标无法安全核对。';
   if(pending&&!tracked&&!detached||targets.some(item=>item.session!==session||!knownView(item.viewId))||
     style&&!ownsViewInput(style)||pin&&!ownsViewInput(pin)||
-    view&&!receipts.some(({target})=>target.kind==='layer'&&target.path[0]===view.viewId&&target.path[1]===view.layerId)||
-    singlePosition&&!receipts.some(({target})=>target.kind==='position'&&
-      JSON.stringify(target.path.slice(0,-1))===JSON.stringify([singlePosition.viewId,singlePosition.recordId,singlePosition.displayId]))){
+    view&&!receipts.some(({target})=>target.kind==='layer'&&target.path[0]===view.viewId&&target.path[1]===view.layerId)){
     throw Error(invalid);
   }
   const has=(kind:LiveInputReceipt['target']['kind'])=>receipts.some(item=>item.target.kind===kind);
@@ -126,7 +124,7 @@ export function prepareEditRecovery(current:Workspace,session:string,recovery:Re
       other.canvasCreateDraft&&!(tracked&&pending?.canvasDraft));
   }
   if(!canAdopt())throw Error(invalid);
-  const scope=recoveryScope(receipts,!!pending||owns);
+  const scope=recoveryScope(receipts,!!pending||owns,singlePosition);
   const relatedPositions=positionOwners(blocked,receipts,current,session,position);
   return {scope,relatedPositions,pending,tracked,draftRevision,canAdopt,
     original:pending?.input??batch?.input??singlePosition?.input??position?.input??context?.input??view?.input??style?.input??pin?.input};

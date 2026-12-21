@@ -5,10 +5,10 @@ import {fileURLToPath} from 'node:url';
 
 const {outputFiles}=await build({stdin:{contents:`
   export {prepareEditRecovery,batchPositionDraftKey} from './edit-recovery';
-  export {LiveInputCoordinator} from './live-input-coordinator';
+  export {LiveInputCoordinator,PositionInputChannel} from './live-input-coordinator';
 `,resolveDir:fileURLToPath(new URL('../../apps/web-react/src',import.meta.url)),loader:'ts'},
   bundle:true,platform:'node',format:'esm',write:false});
-const {prepareEditRecovery,batchPositionDraftKey,LiveInputCoordinator}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const {prepareEditRecovery,batchPositionDraftKey,LiveInputCoordinator,PositionInputChannel}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
 function fixture(){
   const view={id:'chapter'},workspace={view,viewEditors:[{view}]};
@@ -76,4 +76,18 @@ test('a batch displacement keeps occurrence identity independent of selection or
   assert.notEqual(key,batchPositionDraftKey(session,'chapter',nodes,'x'));
   inputs.accept({session,kind:'batch-position',path:JSON.parse(key).slice(1)},'offset','-');
   assert.throws(()=>prepare(),/位移草稿/);
+});
+
+test('a record-level coordinate round trips without ever identifying a placed occurrence',()=>{
+  const {prepare,inputs,focus}=fixture();
+  const {session}=focus;
+  const singlePosition={session,viewId:'chapter',recordId:'person'};
+  const key=JSON.stringify([session,'chapter','person',undefined]);
+  const positions=new PositionInputChannel(inputs);
+  const receipt=positions.accept(key,'x','offset',{x:'3',y:'-'});
+  assert.ok(prepare({singlePosition:{...singlePosition,input:receipt}}).canAdopt());
+  for(const override of [{displayId:'left'},{viewId:'elsewhere'},{recordId:'other'}]){
+    assert.throws(()=>prepare({singlePosition:{...singlePosition,...override}}),/保留/);
+  }
+  assert.equal(positions.receipt(key,'x').sequence,receipt.sequence);
 });
