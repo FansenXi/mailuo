@@ -54,5 +54,5 @@ for(const file of projects){
   const reopened=await decodeProject(await encodeProject(changed));
   assert.deepEqual(await diagnostics(reopened.workspace),before);
   assert.equal(countDisplays(reopened.workspace),countDisplays(original));
-  console.log('PASS',file.pathname,{relations:original.relations.length,displays:countDisplays(original),extra,priorIssues:before.length});
+  console.log('PASS',decodeURIComponent(file.pathname.split('/').at(-1)),{relations:original.relations.length,displays:countDisplays(original),extra,priorIssues:before.length});
 }

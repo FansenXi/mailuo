@@ -5,7 +5,7 @@ import type {GraphSnapshot,RecordEntity,RelationEntity,SourceEntity,DomainSchema
 import {SchemaRegistry} from '../../schema-engine/src/index.js';
 import {WorkspaceEditor,validateGraphFieldReferences,validateRowFieldReferences} from '../../command-engine/src/index.js';
 import {completeSemanticBindings} from '../../view-engine/src/semantic-display.js';
-import {AUTHORED_LAYER_DEPTH_KEY,inspectAuthoredDisplay,inspectAuthoredLayerDepths,validateDetachedView,isAuthoredDisplayMarker} from '../../view-engine/src/index.js';
+import {AUTHORED_LAYER_DEPTH_KEY,diagnoseAuthoredDisplay,inspectAuthoredDisplay,inspectAuthoredLayerDepths,validateDetachedView,isAuthoredDisplayMarker} from '../../view-engine/src/index.js';
 import {parseResearchContextDocuments,parseResearchContextVersion} from '../../context-engine/src/index.js';
 import {assertSemanticIds,fuseDuplicateRelations,hasAllSemantics,relationEndpointUniquenessKey} from '../../core-model/src/relation-semantics.js';
 import {sourceReferenceIssues,declaredSourceIds} from '../../core-model/src/source-references.js';
@@ -197,6 +197,11 @@ export async function rebuildPortablePackRelations<T extends RebuildablePortable
     const authored=result.authoredDisplay;
     if(!authored||typeof authored!=='object'||authored.format!=='mailuo-authored-display'||authored.version!==1||
       !Array.isArray(authored.relationDisplays))return result;
+    // A legacy appearance can point to another layer, the wrong record or
+    // a missing node. Retain its explicit bindings and diagnostics for repair,
+    // but never use that occurrence as a template for another assertion.
+    const invalidDisplays=new Set(diagnoseAuthoredDisplay(authored as AuthoredDisplayConfig)
+      .flatMap(issue=>issue.displayId===undefined?[]:[issue.displayId]));
     const grouped=new Map<string,any[]>();
     for(const raw of authored.relationDisplays){
       const display=structuredClone(raw);
@@ -280,7 +285,8 @@ export async function rebuildPortablePackRelations<T extends RebuildablePortable
       // A newly fused pair may have lived in separate layers. Keep the
       // full binding on each occurrence so the user can later unpin it.
       const relation=rebuiltRelations.get(canonical.relationId);
-      const complete=relation?completeSemanticBindings(canonical,relation):canonical;
+      const complete=relation&&!entries.some(entry=>invalidDisplays.has(entry.id))
+        ?completeSemanticBindings(canonical,relation):canonical;
       complete.branches.sort(byId);
       mergedDisplays.push(complete);
     }

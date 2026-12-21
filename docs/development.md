@@ -15,6 +15,7 @@
 | --- | --- |
 | `npm run build:project` | 编译内核、检查前端类型并构建站点 |
 | `npm test` | 重新编译内核，运行编辑器回归测试，跳过和待办项均会导致失败 |
+| `node tests/integration/semantic-newton.mjs` | 编译内核后，用六份新旧项目检查关系合并、引用、保存和重开，保留旧文件中已有的诊断 |
 | `npm run test:data` | 使用 Python 3 检查数据迁移和领域包工具 |
 | `npm run test:performance` | 单独运行性能测试 |
 
