@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: sudo apt-get update -qq && sudo apt-get install -y wixl librsvg2-bin imagemagick
+      - run: sudo apt-get update -qq && sudo apt-get install -y wixl librsvg2-bin
       - run: npm ci --no-audit --no-fund
       - name: Build the per-user installer from a pinned runtime
         run: |

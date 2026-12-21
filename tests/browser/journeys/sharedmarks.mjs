@@ -33,7 +33,7 @@ export async function run(ctx){
       await page.locator('[data-relation-endpoints]').waitFor({state:'hidden'});
     });
     if(source!==10)await step('回到首页选择另一个共用主题',async()=>{
-      await page.getByText('脉络首页',{exact:true}).click();
+      await button('返回工作区首页').click();
       if(await button('返回首页').isVisible())await button('返回首页').click();
       await button('打开项目').waitFor();
     });

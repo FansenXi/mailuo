@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <style>
+    .back { color: #ccb59c }
+    .middle { color: #b17a3e }
+    .front { color: #2c2926 }
+    @media (prefers-color-scheme: dark) {
+      .back { color: #95795c }
+      .middle { color: #deb071 }
+      .front { color: #fff6e8 }
+    }
+  </style>
+  <g fill="currentColor" stroke-linejoin="round">
+    <g class="back">
+      <path fill="none" stroke="currentColor" stroke-width="2.4"
+        d="M20 93 57 74M85 87 107 95 80 107 37 84.3 20 93 57 114M37 84.3V31.5M64 14V54M37 31.5 99 65V92M10 49V73M118 49V73"/>
+      <circle cx="20" cy="93" r="3.8"/>
+      <circle cx="37" cy="84.3" r="3.8"/>
+      <circle cx="80" cy="107" r="3.8"/>
+      <circle cx="107" cy="95" r="3.8"/>
+    </g>
+    <g class="middle">
+      <path fill="none" stroke="currentColor" stroke-width="3.1"
+        d="M10 73 50 49 85 61V87L57 114V74L85 87 118 73 99 65 71 80.5M10 73 37 84.3"/>
+      <circle cx="10" cy="73" r="4.9"/>
+      <circle cx="50" cy="49" r="5"/>
+      <circle cx="57" cy="114" r="5.8"/>
+      <circle cx="85" cy="87" r="5"/>
+      <circle cx="118" cy="73" r="4.9"/>
+      <circle cx="99" cy="65" r="3.9"/>
+      <circle cx="71" cy="80.5" r="3.9"/>
+    </g>
+    <g class="front">
+      <path fill="none" stroke="currentColor" stroke-width="3.8" d="M10 49 64 14 118 49 85 61 57 74ZM54.5 47 90 31"/>
+      <circle cx="10" cy="49" r="5.6"/>
+      <circle cx="37" cy="31.5" r="4.5"/>
+      <circle cx="64" cy="14" r="6.9"/>
+      <circle cx="90" cy="31" r="4.5"/>
+      <circle cx="118" cy="49" r="5.6"/>
+      <circle cx="85" cy="61" r="5.3"/>
+      <circle cx="57" cy="74" r="7.7"/>
+      <circle cx="37" cy="63.4" r="4.6"/>
+    </g>
+  </g>
+</svg>

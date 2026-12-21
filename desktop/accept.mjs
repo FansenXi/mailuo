@@ -37,7 +37,9 @@ try{
     console.log('OK',label);
   };
   const home=async()=>{
-    await button('返回工作区首页').click();
+    const homeIcon=button('返回工作区首页').locator('img');
+    await homeIcon.evaluate(image=>image.decode());
+    await homeIcon.click();
     const prompt=page.getByRole('dialog',{name:'未保存的修改'});
     await prompt.or(button('新建项目')).first().waitFor();
     if(await prompt.isVisible())await prompt.getByRole('button',{name:'返回首页',exact:true}).click();
@@ -47,6 +49,16 @@ try{
   assert.equal(await page.evaluate(()=>typeof window.require),'undefined');
   const port=new URL(page.url()).origin;
   assert.equal((await fetch(port+'/api/sessions')).status,401);
+  await page.locator('.workspace-start-header img').evaluate(image=>image.decode());
+  if(process.platform==='win32'){
+    // Ask Windows for the installed executable's small and normal shell icons.
+    const sizes=await app.evaluate(async({app})=>Promise.all(['small','normal'].map(async size=>{
+      const icon=await app.getFileIcon(process.execPath,{size});
+      return icon.getSize();
+    })));
+    for(const {width,height} of sizes)assert(width>0&&width===height);
+    console.log('OK Windows shell icons',sizes);
+  }
   await photo('首页');
   if(phase==='create'){
     const other=spawn(executablePath,args,{env,stdio:'ignore'});

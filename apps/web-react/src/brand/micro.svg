@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>
+    .middle { color: #ae7132 }
+    .front { color: #292723 }
+    @media (prefers-color-scheme: dark) {
+      .middle { color: #edb668 }
+      .front { color: #fff6e8 }
+    }
+  </style>
+  <g fill="currentColor" stroke-linejoin="round">
+    <g class="middle">
+      <path fill="none" stroke="currentColor" stroke-width="1.4" d="M2 6V10L7.5 13.5 14 10V6M7.5 9V13.5"/>
+      <circle cx="2" cy="10" r="1.2"/>
+      <circle cx="7.5" cy="13.5" r="1.65"/>
+      <circle cx="14" cy="10" r="1.2"/>
+    </g>
+    <g class="front">
+      <path fill="none" stroke="currentColor" stroke-width="1.6" d="M2 6 8 2.5 14 6 7.5 9Z"/>
+      <circle cx="2" cy="6" r="1.5"/>
+      <circle cx="8" cy="2.5" r="1.65"/>
+      <circle cx="14" cy="6" r="1.5"/>
+      <circle cx="7.5" cy="9" r="1.8"/>
+    </g>
+  </g>
+</svg>

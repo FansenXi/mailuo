@@ -1610,7 +1610,13 @@ button.primary:only-child,
   background:var(--ml-panel);
   border-bottom:1px solid var(--ml-line);
 }
-.workspace-start-header strong { font-size:12px; font-weight:600; }
+.workspace-start-header strong {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font:700 17px/1 "Songti SC","Noto Serif SC","Noto Serif CJK SC",SimSun,serif;
+  letter-spacing:.08em;
+}
 .workspace-start-header span { font-size:11px; color:var(--ml-text-muted); }
 .workspace-start-rail {
   min-height:0;

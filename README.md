@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="desktop/icon.svg" width="76" alt="脉络图标">
+<img src="apps/web-react/src/brand/mark.svg" width="108" alt="脉络图标">
 
 # 脉络 Mailuo
 

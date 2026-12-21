@@ -1,4 +1,5 @@
 import {startTransition,useEffect,useRef,useState,type ChangeEvent} from 'react';
+import brandMark from './brand/compact.svg';
 import {openFailure} from './ProjectFileControls';
 import type {ProjectPickerHandle} from './project-file-adapter';
 import {ProjectClient,type RemoteProjectListing} from './project-client';
@@ -116,7 +117,7 @@ export function WorkspaceStart({onOpenProject,onNewProject,onImportWorkspace}:{o
   }
 
   return <main className="workspace-start">
-    <header className="workspace-start-header"><strong>脉络</strong><span>本机项目</span></header>
+    <header className="workspace-start-header"><strong><img src={brandMark} width="30" height="30" alt=""/>脉络</strong><span>本机项目</span></header>
     <aside className="workspace-start-rail" aria-label="工作区"><strong>工作区</strong><span>项目</span></aside>
     <div className="workspace-start-content">
       <h1>打开项目</h1>

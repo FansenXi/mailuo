@@ -38,7 +38,7 @@ export async function run(ctx){
       assert.deepEqual(mapping(await inspectPairs(page,w)),before);
     });
     if(index<scenarios.length-1)await step('回到首页选择另一个共用节点',async()=>{
-      await page.getByText('脉络首页',{exact:true}).click();
+      await button('返回工作区首页').click();
       if(await button('返回首页').isVisible())await button('返回首页').click();
       await button('打开项目').waitFor();
     });

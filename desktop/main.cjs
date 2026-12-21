@@ -55,7 +55,7 @@ function openWindow(url){
   const win=new BrowserWindow({
     title:'脉络',width:1360,height:880,minWidth:860,minHeight:600,
     backgroundColor:'#f8f8f7',show:false,
-    icon:join(__dirname,'icon.png'),
+    icon:join(__dirname,process.platform==='win32'?'icon.ico':'icon.png'),
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}
   });
   const contents=win.webContents;

@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import {createReadStream,cpSync,mkdirSync,readFileSync,readdirSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {build} from 'esbuild';
 import * as PE from 'resedit';
+import {writeIcons} from './icons.mjs';
 
 process.chdir(join(import.meta.dirname,'..'));
 const readJSON=file=>JSON.parse(readFileSync(file,'utf8'));
@@ -45,15 +46,14 @@ for(const path of [...new Set([...deps,resolve('node_modules/elkjs'),resolve('no
   licenses.push(pkg.name+' '+pkg.version+' ('+pkg.license+')\n'+readFileSync(license,'utf8'));
 }
 writeFileSync(join(output,'THIRD-PARTY.txt'),licenses.join('\n\n'));
-const png=join(app,'icon.png');
-run('rsvg-convert',['desktop/icon.svg','-o',png]);
+const icons=writeIcons(app,target==='win32-x64');
 if(target==='win32-x64'){
   const original=join(output,'electron.exe');
   const exe=PE.NtExecutable.from(readFileSync(original),{ignoreCert:true});
   const res=PE.NtExecutableResource.from(exe);
-  const ico=run('convert',[png,'-define','icon:auto-resize=256,64,48,32,24,16','ico:-']);
-  const icons=PE.Data.IconFile.from(ico).icons.map(item=>item.data);
-  for(const group of PE.Resource.IconGroupEntry.fromEntries(res.entries)){
+  const groups=PE.Resource.IconGroupEntry.fromEntries(res.entries);
+  if(!groups.length)throw Error('Missing Windows application icon group');
+  for(const group of groups){
     PE.Resource.IconGroupEntry.replaceIconsForResource(res.entries,group.id,group.lang,icons);
   }
   for(const info of PE.Resource.VersionInfo.fromEntries(res.entries)){

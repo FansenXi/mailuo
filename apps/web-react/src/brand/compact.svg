@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .back { color: #c7a57d }
+    .middle { color: #ac7133 }
+    .front { color: #2c2926 }
+    @media (prefers-color-scheme: dark) {
+      .back { color: #a88864 }
+      .middle { color: #e4b576 }
+      .front { color: #fff6e8 }
+    }
+  </style>
+  <g fill="currentColor" stroke-linejoin="round">
+    <g class="back">
+      <path fill="none" stroke="currentColor" stroke-width="1.4" d="M3 12V19L14 27M29 12V19M9 16V23L22 28V15"/>
+      <circle cx="9" cy="23" r="1.5"/>
+      <circle cx="22" cy="28" r="1.5"/>
+    </g>
+    <g class="middle">
+      <path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 19 13 12 22 15M14 18V27L29 19"/>
+      <circle cx="3" cy="19" r="2"/>
+      <circle cx="13" cy="12" r="1.9"/>
+      <circle cx="14" cy="27" r="2.5"/>
+      <circle cx="22" cy="22.7" r="1.9"/>
+      <circle cx="29" cy="19" r="2"/>
+    </g>
+    <g class="front">
+      <path fill="none" stroke="currentColor" stroke-width="2" d="M3 12 16 4 29 12 14 18Z"/>
+      <circle cx="3" cy="12" r="2.25"/>
+      <circle cx="16" cy="4" r="2.6"/>
+      <circle cx="29" cy="12" r="2.25"/>
+      <circle cx="14" cy="18" r="2.8"/>
+      <circle cx="22" cy="14.8" r="2"/>
+    </g>
+  </g>
+</svg>

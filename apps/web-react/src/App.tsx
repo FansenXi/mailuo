@@ -27,6 +27,7 @@ import {viewTitle,type ViewCollectionOperation} from '../../../packages/workspac
 import {ReadingHistory,ReadingHistoryEntry} from './ReadingHistoryEntry';
 import {ReadingLocations} from './ReadingLocations';
 import {ReadingStep,ReadingAngles,ReadingReturn,ReadingRange} from './ReadingToolbar';
+import homeMark from './brand/micro.svg';
 import {WorkspaceStart} from './WorkspaceStart';
 import type {ProjectPickerHandle} from './project-file-adapter';
 import {legacyPresentation,resolveRecordLabel} from './presentation';
@@ -5752,8 +5753,11 @@ function App(){
       selection={canvasSelection.length>1?canvasSelection.length+' 个节点':selectedRelation?relationName(selectedRelation.id,pinned):selectedName}
       follow={editors.showSelection} reveal={item=>editors.reveal(item)}/>}
     {layoutDialog}
-    <header className="bar" inert={relationChoiceBusy||!!participantReview||canvasTypeLocked?true:undefined}><div className="brand">{<button type="button" className="workspace-home" aria-label="返回工作区首页"
-      disabled={projectPreparing||!!canvasCreateDraft||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen} onClick={()=>requestNavigation('home')}>脉络首页</button>} </div>
+    <header className="bar" inert={relationChoiceBusy||!!participantReview||canvasTypeLocked?true:undefined}>
+      <button type="button" className="workspace-home" aria-label="返回工作区首页"
+        disabled={projectPreparing||!!canvasCreateDraft||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen} onClick={()=>requestNavigation('home')}>
+        <img src={homeMark} width="20" height="20" alt=""/>首页
+      </button>
       {historyInBar&&canReturn&&(!previewReadingPlan||readingHistory)&&<div className="record-history reading-return">
         {!previewReadingPlan&&<ReadingReturn destination={returnDestination} onTravel={returnToPreviousLayerVisit}/>}
         {readingHistory}

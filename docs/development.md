@@ -47,6 +47,8 @@ node tests/browser/journeys/run.mjs displaycompat test-results/first 1440
 
 [Windows 构建和验收流程](../.github/workflows/mailuo-client.yml)在 Linux 上下载固定版本的 Electron，核对摘要后生成 MSI。两个独立的 Windows 环境检查安装、项目读写、修复、卸载和重装。安装测试会实际修改当前用户的程序和快捷方式，请在临时账户中运行。
 
+[图标源文件](../apps/web-react/src/brand/)按显示尺寸分为三档。16、20 像素使用两层轮廓，24 到 48 像素保留主要节点，64 像素以上使用完整图案。网页图标跟随背景切换明暗。[桌面构建](../desktop/icons.mjs)通过 `rsvg-convert` 直接渲染各档图标，Windows 窗口、可执行文件和安装程序共用同一组图像。
+
 [安装验收脚本](../desktop/verify-windows.ps1)检查安装包与程序的发布者是否一致。设置 `MAILUO_WINDOWS_PUBLISHER` 后，两者都必须有 Windows 信任的有效签名、时间戳和匹配的证书主体。未配置发布者时允许两者都未签名。发行文件的 GitHub 签名用于独立核验下载内容，不能改变 Windows 的发布者提示。
 
 ## 大纲中的同名记录

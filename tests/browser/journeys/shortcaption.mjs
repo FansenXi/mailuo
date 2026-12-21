@@ -68,7 +68,7 @@ export async function run({page,step,openProject,dir,button}){
       const path=join(dir,`${kind}-${reverse}.png`);await download.saveAs(path);await verifyPng(page,await readFile(path),keys);
     });
     if(index<cases.length-1)await step('回到首页',async()=>{
-      await page.getByText('脉络首页',{exact:true}).click();if(await button('返回首页').isVisible())await button('返回首页').click();
+      await button('返回工作区首页').click();if(await button('返回首页').isVisible())await button('返回首页').click();
       await button('打开项目').waitFor();
     });
   }

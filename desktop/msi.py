@@ -29,6 +29,8 @@ def package(source, output):
     add(product, 'Package', InstallerVersion='500', Compressed='yes', InstallScope='perUser')
     add(product, 'MajorUpgrade', DowngradeErrorMessage='A newer version of Mailuo is already installed.')
     add(product, 'Media', Id='1', Cabinet='Mailuo.cab', EmbedCab='yes')
+    add(product, 'Icon', Id='Mailuo.ico', SourceFile='resources/app/icon.ico')
+    add(product, 'Property', Id='ARPPRODUCTICON', Value='Mailuo.ico')
     root = add(product, 'Directory', Id='TARGETDIR', Name='SourceDir')
     local = add(root, 'Directory', Id='LocalAppDataFolder')
     programs = add(local, 'Directory', Id='Programs', Name='Programs')
