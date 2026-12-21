@@ -121,6 +121,10 @@ test('save target and status use the same file capability and preserve unresolve
   assert.equal(projectSaveAction({canSave:true}),'write');
   assert.equal(projectSaveAction({canSave:false}),'download');
   assert.equal(projectSaveAction(undefined),'download');
+  for(const canSave of [false,true]){
+    const requested=trackProjectCopy('沿海项目',{})({},false);
+    assert.equal(projectTransferLabel(requested,false,undefined,true,false,canSave),'已存本机 · 已请求当前副本');
+  }
   assert.equal(projectTransferLabel(undefined,true,undefined,false,false,false),'已存本机 · 与原文件内容相同 · 可下载副本');
   assert.equal(projectTransferLabel(undefined,true,undefined,true,true,false),'已存本机 · 仅图层显隐与原文件不同 · 可下载副本');
   assert.equal(projectTransferLabel(undefined,true,undefined,false,false,true),'已存本机 · 与原文件内容相同');

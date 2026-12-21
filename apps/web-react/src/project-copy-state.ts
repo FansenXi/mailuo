@@ -95,11 +95,14 @@ export function projectTransferLabel(copy:ProjectCopyState|undefined,hasSource:b
     const status=copy.visibilityOnly?'已存本机 · 仅图层显隐与副本不同':'已存本机 · 副本请求后有改动';
     return canSave?status:status+' · 可下载副本';
   }
+  if(!hasSource){
+    if(copy?.status==='current')return '已存本机 · 已请求当前副本';
+    return canSave?'已存本机 · 可从首页继续':'已存本机 · 可下载副本';
+  }
   if(!canSave){
-    const source=hasSource?(sourceDirty?(visibilityOnly?' · 仅图层显隐与原文件不同':' · 与原文件不同'):' · 与原文件内容相同'):'';
+    const source=sourceDirty?(visibilityOnly?' · 仅图层显隐与原文件不同':' · 与原文件不同'):' · 与原文件内容相同';
     return (copy?.status==='current'?'已请求副本':'已存本机')+source+' · 可下载副本';
   }
   const source=sourceDirty?(visibilityOnly?visibilityWriteback:'原文件未写回'):'与原文件内容相同';
-  if(copy?.status==='current')return hasSource?'已存本机 · 已请求副本 · '+source:'已存本机 · 已请求当前副本';
-  return hasSource?'已存本机 · '+source:'已存本机 · 可从首页继续';
+  return (copy?.status==='current'?'已存本机 · 已请求副本 · ':'已存本机 · ')+source;
 }
