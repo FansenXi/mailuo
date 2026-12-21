@@ -42,3 +42,16 @@ test('a shortcut identifies its own control and stale releases cannot undo a ret
   again();
   assert.equal(activity.current(),undefined);
 });
+
+test('cancelling a preview releases it immediately without unlocking the next request on late completion',()=>{
+  const activity=createEditActivity(),states=[];
+  activity.subscribe(()=>states.push(activity.pending()));
+  const previous=activity.acquire();
+  activity.cancel();
+  activity.cancel();
+  const next=activity.acquire();
+  previous();
+  assert.equal(activity.pending(),true);
+  next();
+  assert.deepEqual(states,[true,false,true,false]);
+});

@@ -11,6 +11,13 @@ export function createEditActivity(){
       listeners.add(listener);
       return ()=>{listeners.delete(listener);};
     },
+    // Invalidate a preview on tool/session change. An in-flight commit
+    // keeps its own activity until the service reports its outcome.
+    cancel(){
+      if(!owner)return;
+      owner=undefined;
+      notify();
+    },
     acquire(control?:object){
       if(owner)return undefined;
       const token=owner=Object.freeze({control});
