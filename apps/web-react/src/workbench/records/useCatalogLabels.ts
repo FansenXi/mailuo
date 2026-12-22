@@ -25,50 +25,117 @@ export function useCatalogLabels({
   relations: {relationType, editingRelation},
   authoredScene: {canvasSchema},
   views: {appearances, authoredConfig},
-}: Inputs){
-  const workspaceCitations=useMemo(()=>snapshot?readWorkspaceCitations(ws?.exchangeState,snapshot):undefined,[ws?.exchangeState,snapshot]);
-  const contentRecordIds=useMemo(()=>{
-    const ids=new Set<string>();
-    if(ws)for(const record of snapshot?.records.values()??[])if(recordHasReadableContent(record,panelData?.recordTypes.get(record.typeId),
-      ws.presentation.fieldRoles.label,ws.presentation.fieldRoles.date,undefined,
-      {field:ws.presentation.fieldRoles.evidenceStatus,label:evidenceStatusLabel(record.fields[ws.presentation.fieldRoles.evidenceStatus],ws.presentation)}))ids.add(record.id);
-    for(const citation of workspaceCitations?.evidence?.citations.values()??[])if(citation.target.kind==='record')ids.add(citation.target.id);
+}: Inputs) {
+  const workspaceCitations = useMemo(
+    () => (snapshot ? readWorkspaceCitations(ws?.exchangeState, snapshot) : undefined),
+    [ws?.exchangeState, snapshot],
+  );
+  const contentRecordIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (ws)
+      for (const record of snapshot?.records.values() ?? [])
+        if (
+          recordHasReadableContent(
+            record,
+            panelData?.recordTypes.get(record.typeId),
+            ws.presentation.fieldRoles.label,
+            ws.presentation.fieldRoles.date,
+            undefined,
+            {
+              field: ws.presentation.fieldRoles.evidenceStatus,
+              label: evidenceStatusLabel(record.fields[ws.presentation.fieldRoles.evidenceStatus], ws.presentation),
+            },
+          )
+        )
+          ids.add(record.id);
+    for (const citation of workspaceCitations?.evidence?.citations.values() ?? [])
+      if (citation.target.kind === 'record') ids.add(citation.target.id);
     return ids;
-  },[snapshot,workspaceCitations,panelData,ws?.presentation]);
-  const types=useMemo(()=>canvasSchema?.recordTypes??[],[canvasSchema]);
-  const relationTypes=useMemo(()=>canvasSchema?.relationTypes??[],[canvasSchema]);
-  const typeOptions=useMemo(()=>disambiguateOptions(types.map(type=>({id:type.id,label:type.label??'未命名类型',
-    context:type.fields.map(field=>field.label??field.id).slice(0,4).join('、'),
-  }))),[types]);
-  const relationTypeOptions=useMemo(()=>disambiguateOptions(relationTypes.map(type=>({id:type.id,label:type.label??'未命名关系类型',
-    context:Object.entries(type.roles).map(([role,definition])=>roleLabel(role,definition.label)).slice(0,4).join('、'),
-  }))),[relationTypes]);
-  const relationsList=useMemo(()=>snapshot?[...snapshot.relations.values()]:[],[snapshot]);
-  const relationTypeName=useMemo(()=>(typeId:string)=>relationTypes.find(type=>type.id===typeId)?.label??typeId,[relationTypes]);
-  const canvasRoleName=useMemo(()=>(relationId:string,role:string,semanticId?:string)=>{
-    const relation=snapshot?.relations.get(relationId);
-    const typeId=relation?.mailuoSemantics?.items.find(item=>item.id===semanticId)?.relationTypeId??relation?.typeId;
-    return roleLabel(role,relationTypes.find(type=>type.id===typeId)?.roles[role]?.label);
-  },[snapshot,relationTypes]);
-  const selectedRelation=snapshot?.relations.get(selectedRelationId);
-  const selectedAppearances=appearances.get(selected)??0;
-  const selectedRecord=snapshot?.records.get(selected),selectedName=getName(selectedRecord,ws?.presentation),chosenType=types.find(x=>x.id===typeId),chosenRelation=relationTypes.find(x=>x.id===relationType);
-  const defaultRelation:RelationTypeDefinition={id:'relation.default.pending',version:1,label:'待分类关系',
-    roles:{source:{min:1,max:1,label:'起点'},target:{min:1,max:1,label:'终点'}},fields:[]};
-  const relationDraftType=chosenRelation??(!relationType&&!editingRelation?defaultRelation:undefined);
-  const fieldReferences=useMemo(()=>buildFieldReferenceOptions(ws,panelData,authoredConfig),[panelData,ws?.presentation,authoredConfig]);
-  const referenceRecordNames=useMemo(()=>new Map(fieldReferences['record-reference'].map(option=>[option.id,option.label])),[fieldReferences]);
-  const referenceSourceNames=useMemo(()=>new Map(fieldReferences['source-reference'].map(option=>[option.id,option.label])),[fieldReferences]);
-  function referencesFor(field:FieldDefinition){
-    if(field.dataType==='source-reference-list')return fieldReferences['source-reference'];
-    if(field.dataType==='source-reference'||field.dataType==='record-reference')return fieldReferences[field.dataType];
+  }, [snapshot, workspaceCitations, panelData, ws?.presentation]);
+  const types = useMemo(() => canvasSchema?.recordTypes ?? [], [canvasSchema]);
+  const relationTypes = useMemo(() => canvasSchema?.relationTypes ?? [], [canvasSchema]);
+  const typeOptions = useMemo(
+    () =>
+      disambiguateOptions(
+        types.map((type) => ({
+          id: type.id,
+          label: type.label ?? '未命名类型',
+          context: type.fields
+            .map((field) => field.label ?? field.id)
+            .slice(0, 4)
+            .join('、'),
+        })),
+      ),
+    [types],
+  );
+  const relationTypeOptions = useMemo(
+    () =>
+      disambiguateOptions(
+        relationTypes.map((type) => ({
+          id: type.id,
+          label: type.label ?? '未命名关系类型',
+          context: Object.entries(type.roles)
+            .map(([role, definition]) => roleLabel(role, definition.label))
+            .slice(0, 4)
+            .join('、'),
+        })),
+      ),
+    [relationTypes],
+  );
+  const relationsList = useMemo(() => (snapshot ? [...snapshot.relations.values()] : []), [snapshot]);
+  const relationTypeName = useMemo(
+    () => (typeId: string) => relationTypes.find((type) => type.id === typeId)?.label ?? typeId,
+    [relationTypes],
+  );
+  const canvasRoleName = useMemo(
+    () => (relationId: string, role: string, semanticId?: string) => {
+      const relation = snapshot?.relations.get(relationId);
+      const typeId = relation?.mailuoSemantics?.items.find((item) => item.id === semanticId)?.relationTypeId ?? relation?.typeId;
+      return roleLabel(role, relationTypes.find((type) => type.id === typeId)?.roles[role]?.label);
+    },
+    [snapshot, relationTypes],
+  );
+  const selectedRelation = snapshot?.relations.get(selectedRelationId);
+  const selectedAppearances = appearances.get(selected) ?? 0;
+  const selectedRecord = snapshot?.records.get(selected),
+    selectedName = getName(selectedRecord, ws?.presentation),
+    chosenType = types.find((x) => x.id === typeId),
+    chosenRelation = relationTypes.find((x) => x.id === relationType);
+  const defaultRelation: RelationTypeDefinition = {
+    id: 'relation.default.pending',
+    version: 1,
+    label: '待分类关系',
+    roles: {source: {min: 1, max: 1, label: '起点'}, target: {min: 1, max: 1, label: '终点'}},
+    fields: [],
+  };
+  const relationDraftType = chosenRelation ?? (!relationType && !editingRelation ? defaultRelation : undefined);
+  const fieldReferences = useMemo(
+    () => buildFieldReferenceOptions(ws, panelData, authoredConfig),
+    [panelData, ws?.presentation, authoredConfig],
+  );
+  const referenceRecordNames = useMemo(
+    () => new Map(fieldReferences['record-reference'].map((option) => [option.id, option.label])),
+    [fieldReferences],
+  );
+  const referenceSourceNames = useMemo(
+    () => new Map(fieldReferences['source-reference'].map((option) => [option.id, option.label])),
+    [fieldReferences],
+  );
+  function referencesFor(field: FieldDefinition) {
+    if (field.dataType === 'source-reference-list') return fieldReferences['source-reference'];
+    if (field.dataType === 'source-reference' || field.dataType === 'record-reference') return fieldReferences[field.dataType];
   }
-  const empty=!!snapshot&&!snapshot.records.size;
-  const emptyTitle=snapshot?.sources.size?'空白画布':'空工作区';
-  const firstNodeForm=empty&&!types.length&&!recordDraftTarget;
-  const editedRecord=recordDraftTarget?snapshot?.records.get(recordDraftTarget.record.id):undefined;
-  const literature=useMemo(()=>!chosenType||editedRecord?.mailuoFieldSources===undefined?emptyFieldSources():
-    readFieldSources(editedRecord.mailuoFieldSources,chosenType.fields),[editedRecord,chosenType]);
+  const empty = !!snapshot && !snapshot.records.size;
+  const emptyTitle = snapshot?.sources.size ? '空白画布' : '空工作区';
+  const firstNodeForm = empty && !types.length && !recordDraftTarget;
+  const editedRecord = recordDraftTarget ? snapshot?.records.get(recordDraftTarget.record.id) : undefined;
+  const literature = useMemo(
+    () =>
+      !chosenType || editedRecord?.mailuoFieldSources === undefined
+        ? emptyFieldSources()
+        : readFieldSources(editedRecord.mailuoFieldSources, chosenType.fields),
+    [editedRecord, chosenType],
+  );
 
   return {
     workspaceCitations, contentRecordIds, types, relationTypes, typeOptions, relationTypeOptions,

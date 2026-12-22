@@ -16,9 +16,12 @@ export function useProjectMenu({
   files: {setProjectPanelOpen},
   feedback: {setNotice},
   history: {projectService},
-}: Inputs){
-  useEffect(()=>{if(mode!=='explore'||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||cutPanelOpen||!!fusionSelection)setProjectPanelOpen(false);},[mode,layerEditorOpen,stylePanelOpen,nodeStyleOpen,copyPanelOpen,cutPanelOpen,fusionSelection]);
-  const projectName=useProjectName(projectService,setNotice);
+}: Inputs) {
+  useEffect(() => {
+    if (mode !== 'explore' || layerEditorOpen || stylePanelOpen || nodeStyleOpen || copyPanelOpen || cutPanelOpen || !!fusionSelection)
+      setProjectPanelOpen(false);
+  }, [mode, layerEditorOpen, stylePanelOpen, nodeStyleOpen, copyPanelOpen, cutPanelOpen, fusionSelection]);
+  const projectName = useProjectName(projectService, setNotice);
 
   return {projectName};
 }

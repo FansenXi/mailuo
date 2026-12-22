@@ -51,72 +51,166 @@ export function createModeSwitch({
   draftActions: {setCanvasCreateDraft, clearEditorDraft},
   schemaEditor: {chooseSchemaTarget},
   sourceEditor: {loadSource},
-}: Inputs){
-  function changeMode(next:Mode,discardDraft=false,after?:ModeContinuation,afterLive=false){
-    const restoring=restoringContext.current;
-    if(restoring){
-      if(after){setNotice('正在完成专题恢复，请稍后再操作。');return;}
-      if(restoring.session===currentSession()&&contextRestoreTarget.current===restoring.target)
-        setQueuedRestoreChoice({session:restoring.session,target:restoring.target,kind:'mode',id:next,ready:false});
+}: Inputs) {
+  function changeMode(next: Mode, discardDraft = false, after?: ModeContinuation, afterLive = false) {
+    const restoring = restoringContext.current;
+    if (restoring) {
+      if (after) {
+        setNotice('正在完成专题恢复，请稍后再操作。');
+        return;
+      }
+      if (restoring.session === currentSession() && contextRestoreTarget.current === restoring.target)
+        setQueuedRestoreChoice({session: restoring.session, target: restoring.target, kind: 'mode', id: next, ready: false});
       else setNotice('项目或专题已变化，请重新选择工作模式。');
       return;
     }
-    if(queuedRestoreChoice)setQueuedRestoreChoice(undefined);
-    const intent=afterLive?transitionIntent.current:++transitionIntent.current;
-    if(!afterLive&&livePendingRef.current){const session=draftSession,viewId=ws?.view.id,selection=selectedRecordRef.current,canvas=structuredClone(canvasSelectionRef.current),sourceMode=modeRef.current;void liveQueue.current.then(async()=>{await new Promise(resolve=>setTimeout(resolve,0));if(intent===transitionIntent.current&&session===currentSession()&&latestWorkspace.current?.view.id===viewId&&selectedRecordRef.current===selection&&sameValue(canvas,canvasSelectionRef.current)&&modeRef.current===sourceMode)changeModeRef.current?.(next,discardDraft,after,true);});return;}
-    if(referenceActivity.pending())return;
+    if (queuedRestoreChoice) setQueuedRestoreChoice(undefined);
+    const intent = afterLive ? transitionIntent.current : ++transitionIntent.current;
+    if (!afterLive && livePendingRef.current) {
+      const session = draftSession,
+        viewId = ws?.view.id,
+        selection = selectedRecordRef.current,
+        canvas = structuredClone(canvasSelectionRef.current),
+        sourceMode = modeRef.current;
+      void liveQueue.current.then(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (
+          intent === transitionIntent.current &&
+          session === currentSession() &&
+          latestWorkspace.current?.view.id === viewId &&
+          selectedRecordRef.current === selection &&
+          sameValue(canvas, canvasSelectionRef.current) &&
+          modeRef.current === sourceMode
+        )
+          changeModeRef.current?.(next, discardDraft, after, true);
+      });
+      return;
+    }
+    if (referenceActivity.pending()) return;
     // A clean layer inspector can give way to the record form. Do not
     // discard a pending name or a reference that has not been placed.
-    const blockedLayer=layerEditorOpen&&(layerHistoryDraft||next!=='record'&&!(next==='explore'&&typeof after==='object'));
-    if(!ws||projectPreparing||projectReadOnly&&next!=='explore'||canvasCreateDraft||blockedLayer||stylePanelOpen||nodeStyleOpen||copyPanelOpen||savingRelationRef.current||
-      layerWorkspaceMode==='preview'&&next!=='explore')return;
+    const blockedLayer =
+      layerEditorOpen && (layerHistoryDraft || (next !== 'record' && !(next === 'explore' && typeof after === 'object')));
+    if (
+      !ws ||
+      projectPreparing ||
+      (projectReadOnly && next !== 'explore') ||
+      canvasCreateDraft ||
+      blockedLayer ||
+      stylePanelOpen ||
+      nodeStyleOpen ||
+      copyPanelOpen ||
+      savingRelationRef.current ||
+      (layerWorkspaceMode === 'preview' && next !== 'explore')
+    )
+      return;
     invalidateRelationChoice();
-    const onlyTrackedPin=modeRef.current==='context'&&!contextContentDirtyRef.current&&liveInputs.pending(draftSession).some(item=>item.target.kind==='context-pin'&&item.target.path[1]===(contextDraftTarget??contextId));
-    const switchingTarget=typeof after==='object';
-    if((next!==mode||switchingTarget)&&!discardDraft&&(editorDraftDirtyRef.current||positionHistoryDraft&&!hasActiveCoordinateInput()||!onlyTrackedPin&&(contextHistoryDraft||contextDraftDirtyRef.current))){
-      const owner:EditorDraftOwner=mode==='position'?positionOwner:mode==='context'?{kind:'context',session:draftSession,contextId:contextDraftTarget??contextId}:mode==='record'?{kind:'record',session:draftSession,recordId:recordDraftTarget?.record.id}:{kind:'other',session:draftSession};
-      const session=draftSession,viewId=ws.view.id,selection=selectedRecordRef.current,sourceMode=modeRef.current,draftRevision=draftClock.current;
-      requestDraftAction(owner,true,switchingTarget?'target':next==='explore'?'close':'mode',()=>{if(intent!==transitionIntent.current||session!==currentSession()||latestWorkspace.current?.view.id!==viewId||selectedRecordRef.current!==selection||modeRef.current!==sourceMode||draftClock.current!==draftRevision){setNotice('项目、视图或输入已变化，请重新操作。');return;}changeModeRef.current?.(next,true,after,true);});return;
+    const onlyTrackedPin =
+      modeRef.current === 'context' &&
+      !contextContentDirtyRef.current &&
+      liveInputs
+        .pending(draftSession)
+        .some((item) => item.target.kind === 'context-pin' && item.target.path[1] === (contextDraftTarget ?? contextId));
+    const switchingTarget = typeof after === 'object';
+    if (
+      (next !== mode || switchingTarget) &&
+      !discardDraft &&
+      (editorDraftDirtyRef.current ||
+        (positionHistoryDraft && !hasActiveCoordinateInput()) ||
+        (!onlyTrackedPin && (contextHistoryDraft || contextDraftDirtyRef.current)))
+    ) {
+      const owner: EditorDraftOwner =
+        mode === 'position'
+          ? positionOwner
+          : mode === 'context'
+            ? {kind: 'context', session: draftSession, contextId: contextDraftTarget ?? contextId}
+            : mode === 'record'
+              ? {kind: 'record', session: draftSession, recordId: recordDraftTarget?.record.id}
+              : {kind: 'other', session: draftSession};
+      const session = draftSession,
+        viewId = ws.view.id,
+        selection = selectedRecordRef.current,
+        sourceMode = modeRef.current,
+        draftRevision = draftClock.current;
+      requestDraftAction(owner, true, switchingTarget ? 'target' : next === 'explore' ? 'close' : 'mode', () => {
+        if (
+          intent !== transitionIntent.current ||
+          session !== currentSession() ||
+          latestWorkspace.current?.view.id !== viewId ||
+          selectedRecordRef.current !== selection ||
+          modeRef.current !== sourceMode ||
+          draftClock.current !== draftRevision
+        ) {
+          setNotice('项目、视图或输入已变化，请重新操作。');
+          return;
+        }
+        changeModeRef.current?.(next, true, after, true);
+      });
+      return;
     }
-    if(discardDraft){
-      if(modeRef.current==='context'&&!historyOutcome){
-        const target=contextDraftTarget??contextId;
-        for(const key of contextInputs.keys()){
-          const [session,id]=JSON.parse(key) as string[];
-          if(session===draftSession&&id===target)contextInputs.delete(key);
+    if (discardDraft) {
+      if (modeRef.current === 'context' && !historyOutcome) {
+        const target = contextDraftTarget ?? contextId;
+        for (const key of contextInputs.keys()) {
+          const [session, id] = JSON.parse(key) as string[];
+          if (session === draftSession && id === target) contextInputs.delete(key);
         }
-        for(const key of pinInputs.keys()){
-          const [session,,id]=JSON.parse(key) as string[];
-          if(session===draftSession&&id===target)pinInputs.delete(key);
+        for (const key of pinInputs.keys()) {
+          const [session, , id] = JSON.parse(key) as string[];
+          if (session === draftSession && id === target) pinInputs.delete(key);
         }
-        reportContextDraft(false);refreshLiveInputs();
+        reportContextDraft(false);
+        refreshLiveInputs();
       }
-      discardEditorDraft();setPositionHistoryDraft(false);
+      discardEditorDraft();
+      setPositionHistoryDraft(false);
     }
-    if(layerEditorOpen)setLayerEditor(undefined);
-    if(next!=='explore')setProjectPanelOpen(false);
+    if (layerEditorOpen) setLayerEditor(undefined);
+    if (next !== 'explore') setProjectPanelOpen(false);
     setRecordCreationLayer(undefined);
-    resetTools();setCanvasCreateDraft(undefined);
+    resetTools();
+    setCanvasCreateDraft(undefined);
     clearRelationSelection();
     setDeletePrompt(undefined);
-    if(next!=='relation')setActiveRelationRole(null);
-    if(next!=='relation')setCanvasLinkCompletion(undefined);
-    if(next!=='position'){setPlacingPosition(false);setPositionDisplayId(undefined);}
+    if (next !== 'relation') setActiveRelationRole(null);
+    if (next !== 'relation') setCanvasLinkCompletion(undefined);
+    if (next !== 'position') {
+      setPlacingPosition(false);
+      setPositionDisplayId(undefined);
+    }
     setMode(next);
-    if(switchingTarget)after.select();else after?.();
+    if (switchingTarget) after.select();
+    else after?.();
   }
-  changeModeRef.current=changeMode;
-  function editTypes(target:'record'|'relation'){
-    if(mode==='schema'&&typeTarget===target){editors.showSelection();return;}
+  changeModeRef.current = changeMode;
+  function editTypes(target: 'record' | 'relation') {
+    if (mode === 'schema' && typeTarget === target) {
+      editors.showSelection();
+      return;
+    }
     // A change of type family owns a new form, even inside schema mode.
-    changeMode('schema',false,{select:()=>{setTypeTarget(target);chooseSchemaTarget('');}});
+    changeMode('schema', false, {
+      select: () => {
+        setTypeTarget(target);
+        chooseSchemaTarget('');
+      },
+    });
   }
-  function discardEditorDraft(){
+  function discardEditorDraft() {
     focusDraftCache.current.clear();
-    if(!historyOutcome){recovery.current.context=undefined;resumedContext.current=undefined;}
-    setValues({});setRecordDraftTarget(undefined);setRelationValues({});setRelRoles({});setEditingRelation(undefined);loadSource('',false,true);
+    if (!historyOutcome) {
+      recovery.current.context = undefined;
+      resumedContext.current = undefined;
+    }
+    setValues({});
+    setRecordDraftTarget(undefined);
+    setRelationValues({});
+    setRelRoles({});
+    setEditingRelation(undefined);
+    loadSource('', false, true);
     chooseSchemaTarget('');
-    clearEditorDraft();clearLiteratureDrafts();
+    clearEditorDraft();
+    clearLiteratureDrafts();
   }
 
   return {changeMode, editTypes, discardEditorDraft};

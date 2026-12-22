@@ -18,15 +18,18 @@ export function useSessionSync({
   history: {projectService, historyOutcome, writingWorkspace},
   availability: {canRefreshSession},
   navigation: {refreshProjectFromService},
-}: Inputs){
-  const [reviewId,setReviewId]=useState<string>();
-  useLayoutEffect(()=>setReviewId(undefined),[projectSessionId,projectRevision]);
-  useSessionRevision(projectService,{
+}: Inputs) {
+  const [reviewId, setReviewId] = useState<string>();
+  useLayoutEffect(() => setReviewId(undefined), [projectSessionId, projectRevision]);
+  useSessionRevision(projectService, {
     // Only the original request can resolve a lost reply.
-    session:startPage||historyOutcome?undefined:projectSessionId,
-    busy:()=>layerActivity.pending()||writingWorkspace.current||!!livePendingRef.current,
-    canRefresh:canRefreshSession,refresh:refreshProjectFromService,
-    onChange:setExternalRevision,onUnavailable:setServiceUnavailable,onReview:setReviewId,
+    session: startPage || historyOutcome ? undefined : projectSessionId,
+    busy: () => layerActivity.pending() || writingWorkspace.current || !!livePendingRef.current,
+    canRefresh: canRefreshSession,
+    refresh: refreshProjectFromService,
+    onChange: setExternalRevision,
+    onUnavailable: setServiceUnavailable,
+    onReview: setReviewId,
   });
 
   return {reviewId, setReviewId};

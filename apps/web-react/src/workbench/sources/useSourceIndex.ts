@@ -13,28 +13,28 @@ export function useSourceIndex({
   transitions: {mode},
   catalog: {snapshot},
   catalogLabels: {workspaceCitations},
-}: Inputs){
+}: Inputs) {
   // Selecting a source owns both the metadata form and the catalog. Keep
   // the last import as a fallback only when no explicit selection exists.
-  const catalogTarget=editingSource??(recentSource?.session===draftSession?recentSource:undefined);
-  const sourceCatalog=useMemo(()=>{
-    if(mode!=='source'||!snapshot)return [];
-    const target=catalogTarget&&snapshot.sources.get(catalogTarget.id);
-    const entries=target?[target]:[];
-    for(const source of snapshot.sources.values())if(source!==target)entries.push(source);
+  const catalogTarget = editingSource ?? (recentSource?.session === draftSession ? recentSource : undefined);
+  const sourceCatalog = useMemo(() => {
+    if (mode !== 'source' || !snapshot) return [];
+    const target = catalogTarget && snapshot.sources.get(catalogTarget.id);
+    const entries = target ? [target] : [];
+    for (const source of snapshot.sources.values()) if (source !== target) entries.push(source);
     return entries;
-  },[mode,snapshot?.sources,catalogTarget]);
-  const catalogVersions=useMemo(()=>{
-    const groups=new Map<string,SourceVersionEntity[]>();
-    if(mode==='source'&&workspaceCitations?.evidence){
-      for(const v of workspaceCitations.evidence.sourceVersions.values()){
-        const versions=groups.get(v.sourceId);
-        if(versions)versions.push(v);
-        else groups.set(v.sourceId,[v]);
+  }, [mode, snapshot?.sources, catalogTarget]);
+  const catalogVersions = useMemo(() => {
+    const groups = new Map<string, SourceVersionEntity[]>();
+    if (mode === 'source' && workspaceCitations?.evidence) {
+      for (const v of workspaceCitations.evidence.sourceVersions.values()) {
+        const versions = groups.get(v.sourceId);
+        if (versions) versions.push(v);
+        else groups.set(v.sourceId, [v]);
       }
     }
     return groups;
-  },[mode,workspaceCitations?.evidence]);
+  }, [mode, workspaceCitations?.evidence]);
 
   return {catalogTarget, sourceCatalog, catalogVersions};
 }

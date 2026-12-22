@@ -25,18 +25,32 @@ export function useReadingSelection({
   views: {viewScopeId},
   selectedItems: {selectedNodeDisplay},
   travel: {routeOptions},
-}: Inputs){
-  const readingRecord=!!selectedRecord&&mode==='explore'&&!layerEditorOpen&&!copyPanelOpen&&!selectedRelation&&!relationLineChoices.length&&!reveal;
-  const singleReader=readingRecord&&(canvasSelection.length<=1||projectReadOnly||layerWorkspaceMode==='preview')&&!!ws&&!!snapshot;
-  const inspection=useReadingInspection(JSON.stringify([viewScopeId,layerWorkspaceMode,selectedNodeDisplay?.renderId]),singleReader);
-  const panel=inspection.panel;
-  const activeRoute=panel?.kind==='connection'?routeOptions.find(item=>item.renderId===panel.renderId):undefined;
-  const observation=panel&&panel.kind!=='connection'?panel.kind:undefined;
-  const partner=panel?.kind==='compare'?panel.partner:undefined;
-  const firstPicked=canvasSelection.length===2&&canvasSelection[0];
-  const selectedPeer=firstPicked&&firstPicked.renderId&&firstPicked.nodeDisplayId&&
-    firstPicked.recordId!==selected&&selectedNodeRenderId&&snapshot?.records.has(firstPicked.recordId)
-    ?{recordId:firstPicked.recordId,renderId:firstPicked.renderId}:undefined;
+}: Inputs) {
+  const readingRecord =
+    !!selectedRecord &&
+    mode === 'explore' &&
+    !layerEditorOpen &&
+    !copyPanelOpen &&
+    !selectedRelation &&
+    !relationLineChoices.length &&
+    !reveal;
+  const singleReader =
+    readingRecord && (canvasSelection.length <= 1 || projectReadOnly || layerWorkspaceMode === 'preview') && !!ws && !!snapshot;
+  const inspection = useReadingInspection(JSON.stringify([viewScopeId, layerWorkspaceMode, selectedNodeDisplay?.renderId]), singleReader);
+  const panel = inspection.panel;
+  const activeRoute = panel?.kind === 'connection' ? routeOptions.find((item) => item.renderId === panel.renderId) : undefined;
+  const observation = panel && panel.kind !== 'connection' ? panel.kind : undefined;
+  const partner = panel?.kind === 'compare' ? panel.partner : undefined;
+  const firstPicked = canvasSelection.length === 2 && canvasSelection[0];
+  const selectedPeer =
+    firstPicked &&
+    firstPicked.renderId &&
+    firstPicked.nodeDisplayId &&
+    firstPicked.recordId !== selected &&
+    selectedNodeRenderId &&
+    snapshot?.records.has(firstPicked.recordId)
+      ? {recordId: firstPicked.recordId, renderId: firstPicked.renderId}
+      : undefined;
 
   return {readingRecord, singleReader, inspection, panel, activeRoute, observation, partner, selectedPeer};
 }

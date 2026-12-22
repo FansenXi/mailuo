@@ -34,23 +34,49 @@ export function createAvailability({
   history: {historyOutcome},
   tools: {canvasLinkMode},
   draftStatus: {selectionDraftBlocked, historyDraftBlocked},
-}: Inputs){
-  const canReturn=showLayerReturn&&canTravelLayer(previewReading?'reading-selection':undefined);
-  const previewTools=singleReader&&!!authoredConfig&&!!readingSelectedDisplay&&layerWorkspaceMode==='preview'&&canTravelLayer();
-  const canExitTemporary=layerWorkspaceMode==='edit'&&!restoreWriting&&!savingRelation&&canTravelLayer('relation');
-  const writerToolsDisabled=restoreWriting||!!canvasCreateDraft||!ws||projectReadOnly||projectPreparing||
-    layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||cutPanelOpen||!!fusionSelection||!!reveal||!!historyOutcome||canvasLinkMode;
-  const layerToolsDisabled=writerToolsDisabled||layerWorkspaceMode==='preview';
-  const recordLayerId=recordCreationLayer?.scope===viewScopeId?recordCreationLayer?.id:undefined;
-  const explicitRecordLayer=recordLayerId?authoredConfig?.layers.find(layer=>layer.id===recordLayerId):undefined;
-  const canRefreshSession=!editors.windows.length&&!selectionDraftBlocked&&
-    !canvasCreateDraft&&!stylePanelOpen&&!nodeStyleOpen&&!copyPanelOpen&&!projectPreparing;
-  contextRestoreDraftGuard.current=historyDraftBlocked||
-    hasBatchPositionDraft||!!canvasCreateDraft||projectPreparing;
-  const hasContextRestoreDraft=(session:string)=>{
-    if(layerActivity.pending()||contextRestoreDraftGuard.current||livePendingRef.current>0)return true;
-    return [invalidRecordValues,invalidRelationValues,invalidSourceValues,invalidPositionValues,invalidLayerNames].some(map=>
-      [...map.keys()].some(key=>{try{return JSON.parse(key)[0]===session;}catch{return true;}}));
+}: Inputs) {
+  const canReturn = showLayerReturn && canTravelLayer(previewReading ? 'reading-selection' : undefined);
+  const previewTools =
+    singleReader && !!authoredConfig && !!readingSelectedDisplay && layerWorkspaceMode === 'preview' && canTravelLayer();
+  const canExitTemporary = layerWorkspaceMode === 'edit' && !restoreWriting && !savingRelation && canTravelLayer('relation');
+  const writerToolsDisabled =
+    restoreWriting ||
+    !!canvasCreateDraft ||
+    !ws ||
+    projectReadOnly ||
+    projectPreparing ||
+    layerEditorOpen ||
+    stylePanelOpen ||
+    nodeStyleOpen ||
+    copyPanelOpen ||
+    cutPanelOpen ||
+    !!fusionSelection ||
+    !!reveal ||
+    !!historyOutcome ||
+    canvasLinkMode;
+  const layerToolsDisabled = writerToolsDisabled || layerWorkspaceMode === 'preview';
+  const recordLayerId = recordCreationLayer?.scope === viewScopeId ? recordCreationLayer?.id : undefined;
+  const explicitRecordLayer = recordLayerId ? authoredConfig?.layers.find((layer) => layer.id === recordLayerId) : undefined;
+  const canRefreshSession =
+    !editors.windows.length &&
+    !selectionDraftBlocked &&
+    !canvasCreateDraft &&
+    !stylePanelOpen &&
+    !nodeStyleOpen &&
+    !copyPanelOpen &&
+    !projectPreparing;
+  contextRestoreDraftGuard.current = historyDraftBlocked || hasBatchPositionDraft || !!canvasCreateDraft || projectPreparing;
+  const hasContextRestoreDraft = (session: string) => {
+    if (layerActivity.pending() || contextRestoreDraftGuard.current || livePendingRef.current > 0) return true;
+    return [invalidRecordValues, invalidRelationValues, invalidSourceValues, invalidPositionValues, invalidLayerNames].some((map) =>
+      [...map.keys()].some((key) => {
+        try {
+          return JSON.parse(key)[0] === session;
+        } catch {
+          return true;
+        }
+      }),
+    );
   };
 
   return {

@@ -13,16 +13,51 @@ export function useTools({
   searchForm: {setSearchPicked},
   feedback: {setNotice},
   history: {writingWorkspace},
-}: Inputs){
-  const {canvasLinkMode,canvasMoveMode,canvasCreateMode,selectTool,leaveTool,resetTools,dragQueue,
-    canvasLinkStart,canvasLinkStartRef,setCanvasLinkStart,canvasLinkRetry,setCanvasLinkRetry,canvasLinkReveal,setCanvasLinkReveal,
-    canvasTypeChoice,setCanvasTypeChoice,canvasTypeBusy,canvasTypeLocked,canvasCommitPending,setCanvasCommitPending,
-    canvasTargetChecking,canvasLinkCompletion,setCanvasLinkCompletion,relationChoice,setRelationChoice,relationChoiceGeneration,
-    relationChoiceBusy,referenceActivity,typeActivity,targetActivity,invalidateRelationChoice,
-    resetCanvasLink,exitCanvasCreation}=useCanvasTools({
-      writing:writingWorkspace,creating:!!canvasCreateDraft,editingSemantic:!!semanticDraft,
-      clearSelection:()=>{replaceSelection([]);setSearchPicked([]);},notice:(text,kind)=>setNotice(text,kind)
-    });
+}: Inputs) {
+  const {
+    canvasLinkMode,
+    canvasMoveMode,
+    canvasCreateMode,
+    selectTool,
+    leaveTool,
+    resetTools,
+    dragQueue,
+    canvasLinkStart,
+    canvasLinkStartRef,
+    setCanvasLinkStart,
+    canvasLinkRetry,
+    setCanvasLinkRetry,
+    canvasLinkReveal,
+    setCanvasLinkReveal,
+    canvasTypeChoice,
+    setCanvasTypeChoice,
+    canvasTypeBusy,
+    canvasTypeLocked,
+    canvasCommitPending,
+    setCanvasCommitPending,
+    canvasTargetChecking,
+    canvasLinkCompletion,
+    setCanvasLinkCompletion,
+    relationChoice,
+    setRelationChoice,
+    relationChoiceGeneration,
+    relationChoiceBusy,
+    referenceActivity,
+    typeActivity,
+    targetActivity,
+    invalidateRelationChoice,
+    resetCanvasLink,
+    exitCanvasCreation,
+  } = useCanvasTools({
+    writing: writingWorkspace,
+    creating: !!canvasCreateDraft,
+    editingSemantic: !!semanticDraft,
+    clearSelection: () => {
+      replaceSelection([]);
+      setSearchPicked([]);
+    },
+    notice: (text, kind) => setNotice(text, kind),
+  });
 
   return {
     canvasLinkMode, canvasMoveMode, canvasCreateMode, selectTool, leaveTool, resetTools, dragQueue,

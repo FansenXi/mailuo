@@ -15,15 +15,29 @@ export function createDraftStatus({
   fusion: {fusionDraftDirty},
   dock: {editors},
   creation: {canvasCreateDraft},
-}: Inputs){
+}: Inputs) {
   // History protects editable properties. A change of selection must also
   // keep pending inputs and the basis of a comparison in place.
-  const historyDraftBlocked=editorDraftDirty||positionHistoryDraft||layerHistoryDraft||edgeHistoryDraft||nodeHistoryDraft||contextHistoryDraft;
-  const selectionDraftBlocked=historyDraftBlocked||recoveredLiveDraft||hasBatchPositionDraft||fusionDraftDirty;
+  const historyDraftBlocked =
+    editorDraftDirty || positionHistoryDraft || layerHistoryDraft || edgeHistoryDraft || nodeHistoryDraft || contextHistoryDraft;
+  const selectionDraftBlocked = historyDraftBlocked || recoveredLiveDraft || hasBatchPositionDraft || fusionDraftDirty;
   // File operations also account for tool-local drafts. Modal tools own
   // their close decision before navigation reaches the exit dialog.
-  const pendingProjectDraft=editors.dirty||selectionDraftBlocked||layerOtherHistoryDraft||layerPositionOtherDraft||layerUntrackedDraft||!!canvasCreateDraft;
-  const exitDraft=editors.dirty||editorDraftDirty||recoveredLiveDraft||positionHistoryDraft||contextHistoryDraft||hasBatchPositionDraft||fusionDraftDirty;
+  const pendingProjectDraft =
+    editors.dirty ||
+    selectionDraftBlocked ||
+    layerOtherHistoryDraft ||
+    layerPositionOtherDraft ||
+    layerUntrackedDraft ||
+    !!canvasCreateDraft;
+  const exitDraft =
+    editors.dirty ||
+    editorDraftDirty ||
+    recoveredLiveDraft ||
+    positionHistoryDraft ||
+    contextHistoryDraft ||
+    hasBatchPositionDraft ||
+    fusionDraftDirty;
 
   return {historyDraftBlocked, selectionDraftBlocked, pendingProjectDraft, exitDraft};
 }

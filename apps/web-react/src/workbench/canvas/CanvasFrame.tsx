@@ -23,12 +23,23 @@ export function CanvasFrame({
   positionEditor: {placement},
   selectNode: {pickingRelationRole},
   children,
-}: Inputs){
-  return <>
-    <main ref={topicCanvas} className="canvas-frame" inert={projectPreparing||relationChoiceBusy||!!participantReview||canvasTypeLocked||spatialProjectionPending?true:undefined} data-projection-pending={spatialProjectionPending?'true':undefined} data-editor-open={mode!=='explore'||layerEditorOpen||stylePanelOpen||nodeStyleOpen} data-picking-relation-role={pickingRelationRole?activeRelationRole:undefined}
-      data-creating-node={canvasCreateMode?'true':undefined} data-placing-node={placement?'true':undefined}>
-    {children}
-
-    </main>
-  </>;
+}: Inputs) {
+  return (
+    <>
+      <main
+        ref={topicCanvas}
+        className="canvas-frame"
+        inert={
+          projectPreparing || relationChoiceBusy || !!participantReview || canvasTypeLocked || spatialProjectionPending ? true : undefined
+        }
+        data-projection-pending={spatialProjectionPending ? 'true' : undefined}
+        data-editor-open={mode !== 'explore' || layerEditorOpen || stylePanelOpen || nodeStyleOpen}
+        data-picking-relation-role={pickingRelationRole ? activeRelationRole : undefined}
+        data-creating-node={canvasCreateMode ? 'true' : undefined}
+        data-placing-node={placement ? 'true' : undefined}
+      >
+        {children}
+      </main>
+    </>
+  );
 }

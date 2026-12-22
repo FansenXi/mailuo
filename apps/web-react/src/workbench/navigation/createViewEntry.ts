@@ -19,15 +19,23 @@ export function createViewEntry({
   viewport: {setZoom},
   session: {setViewWorkspace},
   tools: {invalidateRelationChoice},
-}: Inputs){
-  function enterEditorView(next:Workspace){
+}: Inputs) {
+  function enterEditorView(next: Workspace) {
     invalidateRelationChoice();
     replaceSelection([]);
-    setSearchPicked([]);setActiveBatch(undefined);setBatchFieldKeys([]);searchBatchGroup.current=undefined;
+    setSearchPicked([]);
+    setActiveBatch(undefined);
+    setBatchFieldKeys([]);
+    searchBatchGroup.current = undefined;
     setDeletePrompt(undefined);
-    if(mode==='position')setMode('explore');
-    setContextId('');setContextView(undefined);setUnitScope(undefined);setUnitTrail([]);
-    setEntryAnchor('');clearRelationSelection();setZoom(.62);
+    if (mode === 'position') setMode('explore');
+    setContextId('');
+    setContextView(undefined);
+    setUnitScope(undefined);
+    setUnitTrail([]);
+    setEntryAnchor('');
+    clearRelationSelection();
+    setZoom(0.62);
     setViewWorkspace(next);
   }
 

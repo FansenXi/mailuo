@@ -2,9 +2,15 @@ import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/s
 
 // Selecting another project resource can replace an unapplied draft even
 // when both resources use the same editor. Keep that intent through retries.
-export type PreviewRelationTarget={relationId:string;renderId:string;layerId:string};
-export type PreviewEditTarget={node:AuthoredViewNodeDisplay}|PreviewRelationTarget;
-export type ModeContinuation=(()=>void)|{select:()=>void};
-export type Mode='explore'|'record'|'relation'|'schema'|'source'|'context'|'position';
-export type SelectOptions={discardPosition?:boolean;afterLive?:boolean;discardLiterature?:boolean;fromSearch?:boolean;pick?:'select'|'center'};
-export type LayerEditorIntent={focusName?:boolean;recordId?:string;focusReference?:'record'|'relation'};
+export type PreviewRelationTarget = {relationId: string; renderId: string; layerId: string};
+export type PreviewEditTarget = {node: AuthoredViewNodeDisplay} | PreviewRelationTarget;
+export type ModeContinuation = (() => void) | {select: () => void};
+export type Mode = 'explore' | 'record' | 'relation' | 'schema' | 'source' | 'context' | 'position';
+export type SelectOptions = {
+  discardPosition?: boolean;
+  afterLive?: boolean;
+  discardLiterature?: boolean;
+  fromSearch?: boolean;
+  pick?: 'select' | 'center';
+};
+export type LayerEditorIntent = {focusName?: boolean; recordId?: string; focusReference?: 'record' | 'relation'};

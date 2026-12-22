@@ -20,13 +20,28 @@ export function WritingShelf({
   writerWindows: {renderWriter},
   panels: {shelfOpen, visibleDock, editorTitle},
   connectionStyle: {pinned},
-}: Inputs){
-  return <>
-    {topicTools.prompt}
-    {editors.windows.map(renderWriter)}
-    {shelfOpen&&<EditorShelf windows={editors.shelf} visible={visibleDock} title={editorTitle}
-      selection={canvasSelection.length>1?canvasSelection.length+' 个节点':selectedRelation?relationName(selectedRelation.id,pinned):selectedName}
-      follow={editors.showSelection} reveal={item=>editors.reveal(item)}/>}
-    {layoutDialog}
-  </>;
+}: Inputs) {
+  return (
+    <>
+      {topicTools.prompt}
+      {editors.windows.map(renderWriter)}
+      {shelfOpen && (
+        <EditorShelf
+          windows={editors.shelf}
+          visible={visibleDock}
+          title={editorTitle}
+          selection={
+            canvasSelection.length > 1
+              ? canvasSelection.length + ' 个节点'
+              : selectedRelation
+                ? relationName(selectedRelation.id, pinned)
+                : selectedName
+          }
+          follow={editors.showSelection}
+          reveal={(item) => editors.reveal(item)}
+        />
+      )}
+      {layoutDialog}
+    </>
+  );
 }

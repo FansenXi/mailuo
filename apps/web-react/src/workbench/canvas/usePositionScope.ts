@@ -20,21 +20,36 @@ export function usePositionScope({
   layers: {layerEditorOpen},
   clipboard: {copyPanelOpen},
   views: {authoredConfig},
-}: Inputs){
-  const positionOwner:EditorDraftOwner={kind:'position',session:draftSession,viewId:ws?.view.id??'',displayId:positionDisplayId,recordId:selected};
-  const batchPositionScope=JSON.stringify([draftSession,ws?.view.id,canvasSelection.map(item=>[item.recordId,item.nodeDisplayId,item.renderId])]);
-  useEffect(()=>{
-    batchPositionGroup.current=undefined;
-    const offset=(axis:'x'|'y')=>ws?batchPositionDrafts.get(batchPositionDraftKey(draftSession,ws.view.id,canvasSelection,axis))??'':'';
-    const x=offset('x'),y=offset('y');
-    if(x!==batchOffsetX)setBatchOffsetX(x);
-    if(y!==batchOffsetY)setBatchOffsetY(y);
-  },[batchPositionScope]);
+}: Inputs) {
+  const positionOwner: EditorDraftOwner = {
+    kind: 'position',
+    session: draftSession,
+    viewId: ws?.view.id ?? '',
+    displayId: positionDisplayId,
+    recordId: selected,
+  };
+  const batchPositionScope = JSON.stringify([
+    draftSession,
+    ws?.view.id,
+    canvasSelection.map((item) => [item.recordId, item.nodeDisplayId, item.renderId]),
+  ]);
+  useEffect(() => {
+    batchPositionGroup.current = undefined;
+    const offset = (axis: 'x' | 'y') =>
+      ws ? (batchPositionDrafts.get(batchPositionDraftKey(draftSession, ws.view.id, canvasSelection, axis)) ?? '') : '';
+    const x = offset('x'),
+      y = offset('y');
+    if (x !== batchOffsetX) setBatchOffsetX(x);
+    if (y !== batchOffsetY) setBatchOffsetY(y);
+  }, [batchPositionScope]);
   // The disclosure belongs to a live multi-selection, not to the workspace.
   // In-progress coordinates live in the selection-keyed draft store.
-  const canPositionBatch=canvasSelection.length>1&&!!authoredConfig&&mode==='explore'&&!projectReadOnly&&!layerEditorOpen&&!copyPanelOpen;
-  const batchPositionOpen=canPositionBatch&&batchPositionExpanded;
-  useEffect(()=>{if(!canPositionBatch)setBatchPositionOpen(false);},[canPositionBatch]);
+  const canPositionBatch =
+    canvasSelection.length > 1 && !!authoredConfig && mode === 'explore' && !projectReadOnly && !layerEditorOpen && !copyPanelOpen;
+  const batchPositionOpen = canPositionBatch && batchPositionExpanded;
+  useEffect(() => {
+    if (!canPositionBatch) setBatchPositionOpen(false);
+  }, [canPositionBatch]);
 
   return {positionOwner, canPositionBatch, batchPositionOpen};
 }

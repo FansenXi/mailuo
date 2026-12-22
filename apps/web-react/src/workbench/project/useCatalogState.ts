@@ -3,12 +3,14 @@ import {useState} from 'react';
 import type {Workspace} from '../../workspace';
 import type {Session} from './useSessionState';
 
-export function useCatalogState({session}: {session: Session}){
+export function useCatalogState({session}: {session: Session}) {
   const {ws} = session;
-  const [readPanel]=useState(createPanelReader);
-  const panelData=ws?readPanel(ws.editor):undefined;
-  const snapshot=panelData?.snapshot;
-  function editorData(current:Workspace){return readPanel(current.editor);}
+  const [readPanel] = useState(createPanelReader);
+  const panelData = ws ? readPanel(ws.editor) : undefined;
+  const snapshot = panelData?.snapshot;
+  function editorData(current: Workspace) {
+    return readPanel(current.editor);
+  }
 
   return {panelData, snapshot, editorData};
 }

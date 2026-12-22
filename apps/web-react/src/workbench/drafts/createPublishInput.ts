@@ -13,15 +13,20 @@ export function createPublishInput({
   session: {latestWorkspace, currentSession},
   live: {liveInputs},
   history: {submitEdit, projectService},
-}: Inputs){
-  function publishingInput(current:Workspace,input?:LiveInputReceipt){
-    if(!input)return undefined;
-    return ()=>latestWorkspace.current===current&&liveInputs.isPublishing(input)&&
-      input.target.session===currentSession();
+}: Inputs) {
+  function publishingInput(current: Workspace, input?: LiveInputReceipt) {
+    if (!input) return undefined;
+    return () => latestWorkspace.current === current && liveInputs.isPublishing(input) && input.target.session === currentSession();
   }
-  function publishFieldInput(current:Workspace,input:LiveInputReceipt|undefined,intent:FieldIntent,batch?:SearchBatchGroup){
-    const owner=publishingInput(current,input);
-    return submitEdit(current,{commit:()=>projectService.publishFieldInput(intent,owner),groupId:intent.groupId,canCommit:owner,batch,input});
+  function publishFieldInput(current: Workspace, input: LiveInputReceipt | undefined, intent: FieldIntent, batch?: SearchBatchGroup) {
+    const owner = publishingInput(current, input);
+    return submitEdit(current, {
+      commit: () => projectService.publishFieldInput(intent, owner),
+      groupId: intent.groupId,
+      canCommit: owner,
+      batch,
+      input,
+    });
   }
 
   return {publishingInput, publishFieldInput};

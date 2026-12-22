@@ -23,33 +23,44 @@ export function useSelectedItems({
   history: {projectService},
   views: {viewScopeId, authoredConfig},
   authoredScene: {authoredCanvas},
-}: Inputs){
-  useEffect(()=>{
-    if(cutPanelOpen&&cutMark&&ws?.view.id!==cutPreviewView.current){
-      try{projectService.cancelCutPreview();}catch{/* A pending preview will be rejected by its session checks. */}
-      cutPreviewSelection.current=undefined;setCutPanelOpen(false);setNotice('视图已变化，请重新选择粘贴位置并预览。');
+}: Inputs) {
+  useEffect(() => {
+    if (cutPanelOpen && cutMark && ws?.view.id !== cutPreviewView.current) {
+      try {
+        projectService.cancelCutPreview();
+      } catch {
+        /* A pending preview will be rejected by its session checks. */
+      }
+      cutPreviewSelection.current = undefined;
+      setCutPanelOpen(false);
+      setNotice('视图已变化，请重新选择粘贴位置并预览。');
     }
-  },[cutPanelOpen,cutMark,ws?.view.id,projectService]);
-  useEffect(()=>{
-    if(canvasSelectionScope.current!==viewScopeId){
-      canvasSelectionScope.current=viewScopeId;
-      setSearchPicked([]);replaceSelection([]);return;
+  }, [cutPanelOpen, cutMark, ws?.view.id, projectService]);
+  useEffect(() => {
+    if (canvasSelectionScope.current !== viewScopeId) {
+      canvasSelectionScope.current = viewScopeId;
+      setSearchPicked([]);
+      replaceSelection([]);
+      return;
     }
-    const current=canvasSelectionRef.current;
-    if(!current.length)return;
-    const retained=liveDisplaySelection(authoredConfig,current);
-    if(retained.length===current.length)return;
+    const current = canvasSelectionRef.current;
+    if (!current.length) return;
+    const retained = liveDisplaySelection(authoredConfig, current);
+    if (retained.length === current.length) return;
     replaceSelection(retained);
-    setSearchPicked(previous=>previous.filter(id=>retained.some(item=>item.renderId===id)));
-    latestNodeDisplay.current=retained.at(-1)?.nodeDisplayId;
-  },[viewScopeId,authoredConfig,canvasSelection,replaceSelection]);
-  const pickedOrigin=linkPick&&linkPick.selection===canvasSelection&&linkPick.scope===viewScopeId&&linkPick.revision===revision
-    ?canvasSelection[0]:undefined;
-  const semanticConfig=authoredConfig?undefined:ws?.view.semanticProjection as SemanticConfig|undefined;
-  const authoredSelection=authoredCanvas.scene?.graph.nodes.flatMap(node=>
-    'nodeDisplayId' in node&&node.entityId===selected?[node]:[])??[];
-  const selectedNodeDisplay=authoredSelection.find(node=>node.renderId===selectedNodeRenderId)??
-    (authoredSelection.length===1?authoredSelection[0]:undefined);
+    setSearchPicked((previous) => previous.filter((id) => retained.some((item) => item.renderId === id)));
+    latestNodeDisplay.current = retained.at(-1)?.nodeDisplayId;
+  }, [viewScopeId, authoredConfig, canvasSelection, replaceSelection]);
+  const pickedOrigin =
+    linkPick && linkPick.selection === canvasSelection && linkPick.scope === viewScopeId && linkPick.revision === revision
+      ? canvasSelection[0]
+      : undefined;
+  const semanticConfig = authoredConfig ? undefined : (ws?.view.semanticProjection as SemanticConfig | undefined);
+  const authoredSelection =
+    authoredCanvas.scene?.graph.nodes.flatMap((node) => ('nodeDisplayId' in node && node.entityId === selected ? [node] : [])) ?? [];
+  const selectedNodeDisplay =
+    authoredSelection.find((node) => node.renderId === selectedNodeRenderId) ??
+    (authoredSelection.length === 1 ? authoredSelection[0] : undefined);
 
   return {pickedOrigin, semanticConfig, authoredSelection, selectedNodeDisplay};
 }
