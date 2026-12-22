@@ -11,9 +11,10 @@ import {installInteractionTiming,interactionReport} from '../authoring/interacti
 const [name,output,size='1440']=process.argv.slice(2);
 const width=Number(size),height=width===1024?768:900;
 if(!output||!/^\w+$/.test(name)||![1024,1440].includes(width))throw Error('Specify journey, evidence root and 1440 or 1024');
-const {run}=await import('./'+name+'.mjs');
+const {run,product=false}=await import('./'+name+'.mjs');
 const file=path=>fileURLToPath(new URL(path,import.meta.url));
-const site=process.env.MAILUO_SERVICE_SITE||file('../../../apps/web-react/dist/');
+const site=product?file('../../../apps/web-react/dist/'):
+  process.env.MAILUO_SERVICE_SITE||file('../../../apps/web-react/dist-acceptance/');
 const dir=resolve(output,name+'-'+width);
 await mkdir(resolve(output),{recursive:true});
 await mkdir(dir);
@@ -78,7 +79,7 @@ try{
     }
   }
   await step('首页',async()=>{
-    await page.goto('http://127.0.0.1:'+server.address().port);
+    await page.goto('http://127.0.0.1:'+server.address().port+(product?'/?debug=1&guides=0':''));
     await button('新建项目').waitFor();
   });
   await run({page,step,button,openProject,dir,width,height,

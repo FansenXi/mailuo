@@ -24,7 +24,7 @@ export function useSpatialDiagnostics({
   canvasSnapshot: {buildSnapshot},
   cameraCommands: {handleFitMacro, handleEnterDetail, handleZoomTo, handleReturnToEntry, handleFocus},
   debugControls: {handleSetViewOffset, handleSimulateContextLoss},
-  canvasSession: {runtimeRef, adapterRef, containerRef, propsRef, errorsRef, debugApiRef},
+  canvasSession: {runtimeRef, adapterRef, containerRef, propsRef, errorsRef, readyRef},
   cameraState: {rigRef},
   overlayTargets: {screenPositionsRef, probeRef},
   rendererFallback: {reportFallback},
@@ -32,7 +32,7 @@ export function useSpatialDiagnostics({
   useEffect(() => {
     const api: SpatialDebugApi = {
       version: 1,
-      ready: false,
+      get ready() { return readyRef.current; },
       mode: '3d',
       snapshot: () => buildSnapshot(),
       actions: {
@@ -129,10 +129,8 @@ export function useSpatialDiagnostics({
       hitAt: (x, y) => probeRef.current?.(x, y) ?? null,
       errors: errorsRef.current,
     };
-    debugApiRef.current = api;
     (window as unknown as {__spatialDebug?: SpatialDebugApi}).__spatialDebug = api;
     return () => {
-      debugApiRef.current = null;
       const globalWindow = window as unknown as {__spatialDebug?: SpatialDebugApi};
       if (globalWindow.__spatialDebug === api) delete globalWindow.__spatialDebug;
     };

@@ -11,17 +11,10 @@ type Inputs = {
 };
 
 export function useDebugControls({
-  cameraState: {setReducedOverride, osReducedMotion, setDebugViewOffset},
-  canvasSession: {propsRef, glRef, errorsRef, setDebugOpen},
+  cameraState: {setDebugViewOffset},
+  canvasSession: {glRef, errorsRef, setDebugOpen},
   rendererFallback: {reportFallback},
 }: Inputs) {
-  const handleToggleReducedMotion = useCallback(
-    (value?: boolean) => {
-      setReducedOverride((previous) => value ?? !(previous ?? (propsRef.current.reducedMotion || osReducedMotion)));
-    },
-    [osReducedMotion],
-  );
-
   const handleSetViewOffset = useCallback((offset: {x: number; y: number} | null) => {
     setDebugViewOffset(offset);
   }, []);
@@ -43,14 +36,13 @@ export function useDebugControls({
   }, [reportFallback]);
 
   const handleCloseDebug = useCallback(() => setDebugOpen(false), []);
-  const handleToggleDebug = useCallback(() => setDebugOpen((previous) => !previous), []);
   const handleResetMotion = useCallback(() => {
     motionStore.reset();
   }, []);
 
   return {
-    handleToggleReducedMotion, handleSetViewOffset, handleSimulateContextLoss, handleCloseDebug,
-    handleToggleDebug, handleResetMotion,
+    handleSetViewOffset, handleSimulateContextLoss, handleCloseDebug,
+    handleResetMotion,
   };
 }
 

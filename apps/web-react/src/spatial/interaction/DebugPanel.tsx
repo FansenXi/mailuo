@@ -76,13 +76,6 @@ const SLIDER_GROUPS:{title:string;items:SliderSpec[]}[]=[
       {key:'remapMinIntervalMs',label:'回映最小间隔',min:0,max:1000,step:10},
     ],
   },
-  {
-    title:'景深',
-    items:[
-      {key:'dofFocusRange',label:'景深焦距范围',min:2,max:60,step:1},
-      {key:'dofBokehScale',label:'散景强度',min:0,max:8,step:.1},
-    ],
-  },
 ];
 
 const formatNumber=(value:number,digits=2)=>Number.isFinite(value)?value.toFixed(digits):'—';

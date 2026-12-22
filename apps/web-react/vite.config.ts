@@ -49,10 +49,25 @@ function productRoutes(){
   return {name:'product-routes',configureServer(server:import('vite').ViteDevServer){server.middlewares.use(guard);},
     configurePreviewServer(server:import('vite').PreviewServer){server.middlewares.use(guard);}};
 }
-export default defineConfig({
+// Never let a URL or a runtime setting opt a distributed app into test instrumentation.
+function productBoundary():Plugin {
+  return {
+    name:'mailuo-product-boundary',
+    apply:'build',
+    generateBundle(_,bundle){
+      for(const file of Object.values(bundle)){
+        if(file.type==='chunk' && /__spatialDebug|simulateContextLoss|canvas-debug-toggle/.test(file.code)){
+          this.error('Acceptance instrumentation in product bundle: '+file.fileName);
+        }
+      }
+    },
+  };
+}
+
+export default defineConfig(({mode})=>({
   publicDir:false,
   worker:{format:'es'},
-  plugins:[productRoutes(),bundledExamples()],
+  plugins:[productRoutes(),bundledExamples(),mode!=='acceptance'&&productBoundary()],
   server:{
     fs:{allow:[path.resolve(dir,'../..')]},
     port:5173,
@@ -72,8 +87,9 @@ export default defineConfig({
   },
   build:{
     target:'es2022',
+    outDir:mode==='acceptance'?'dist-acceptance':'dist',
     rollupOptions:{
       input:path.resolve(dir,'index.html'),
     },
   },
-});
+}));

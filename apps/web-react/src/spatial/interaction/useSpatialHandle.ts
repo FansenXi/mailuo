@@ -14,7 +14,6 @@ import type {CameraState} from './useCameraState.js';
 import type {CameraCommands} from './useCameraCommands.js';
 import type {ViewportLayout} from './useViewportLayout.js';
 import type {CanvasSnapshot} from './useCanvasSnapshot.js';
-import type {DebugControls} from './useDebugControls.js';
 
 type Inputs = {
   canvasAdapter: CanvasAdapter;
@@ -24,21 +23,19 @@ type Inputs = {
   cameraCommands: CameraCommands;
   viewportLayout: ViewportLayout;
   canvasSnapshot: CanvasSnapshot;
-  debugControls: DebugControls;
 };
 
 export function useSpatialHandle({
   canvasAdapter: {adapter},
   canvasSession: {containerRef, glRef, renderSceneRef, propsRef, readyRef, adapterRef, runtimeRef},
   overlayTargets: {screenPositionsRef, authoredEdgeRef},
-  cameraState: {rigRef},
+  cameraState: {rigRef, handleToggleReducedMotion},
   cameraCommands: {
     handleFocus, handleLocate, handleRestoreCamera, handleFitMacro, handleEnterDetail, handleZoomTo,
     handleReturnToEntry, handleScreenAnchorForDisplay,
   },
   viewportLayout: {applyViewOffset},
   canvasSnapshot: {handleSnapshot},
-  debugControls: {handleToggleReducedMotion},
 }: Inputs) {
   const {capture, request: requestIllustration} = useIllustration();
   // Attention drives both the WebGL ring and contrast of the HTML overlays.

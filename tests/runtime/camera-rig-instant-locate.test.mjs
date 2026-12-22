@@ -13,7 +13,7 @@ const {CameraRig}=await import('data:text/javascript;base64,'+Buffer.from(bundle
 const MOTION={hoverMs:200,focusMs:460,detailEnterMs:640,detailExitMs:720,layerFadeMs:300,panelMs:200,dampingMs:90,
   wheelZoomSpeed:1,ctrlZoomSpeed:2.6,pinchZoomSpeed:1,panSpeed:1,pitchInitial:0.14,pitchMax:0.5,yawLimit:0.55,
   semanticOverviewScale:0.52,labelThrottleMs:100,hudThrottleMs:100,remapSwitchMargin:1.25,remapMidpointRatio:0.5,
-  remapMinIntervalMs:150,dofFocusRange:40,dofBokehScale:1};
+  remapMinIntervalMs:150};
 
 // 550x800 matches the first reported reproduction (968x856 window, ~550px canvas).
 function makeRig(){return new CameraRig({dom:{},width:550,height:800,fov:40,near:.1,far:600,motion:MOTION,reducedMotion:false});}

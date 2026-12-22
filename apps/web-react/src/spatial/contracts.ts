@@ -13,7 +13,6 @@ export interface QualitySettings {
   tier:QualityTier;
   pixelRatio:number;
   curveSegments:number;
-  depthOfField:boolean;
   antialias:boolean;
   shadow:boolean;
   edgeBudget:number;
@@ -49,9 +48,6 @@ export interface MotionConfig {
   remapSwitchMargin:number;
   remapMidpointRatio:number;
   remapMinIntervalMs:number;
-  /** Depth-of-field focus range in world units. */
-  dofFocusRange:number;
-  dofBokehScale:number;
 }
 
 export interface CameraStateSnapshot {

@@ -55,10 +55,10 @@ npm start
 | `npm run test:data` | 使用 Python 3 检查数据迁移和领域包工具 |
 | `npm run test:performance` | 单独运行性能测试 |
 
-浏览器测试使用构建后的站点和临时项目目录。安装 Edge，或将 `MAILUO_EDGE` 设为 Chromium 可执行文件的绝对路径。下面的命令把操作记录和截图写到新的输出目录。重复运行时请更换目录名。
+浏览器测试使用临时项目目录。`build:acceptance` 先构建交付站点 `dist`，再构建带三维诊断探针的 `dist-acceptance`。桌面打包只读取前者。`productdiagnostics` 用交付站点检查带调试参数的正常阅读，其余需要画布内部坐标的流程使用验收站点。安装 Edge，或将 `MAILUO_EDGE` 设为 Chromium 可执行文件的绝对路径。下面的命令把操作记录和截图写到新的输出目录。重复运行时请更换目录名。
 
 ```sh
-npm run build:project
+npm run build:acceptance
 npm run test:browser -- test-results/first
 npm run test:browser -- test-results/second recovery editing
 node tests/browser/journeys/run.mjs displaycompat test-results/single 1440

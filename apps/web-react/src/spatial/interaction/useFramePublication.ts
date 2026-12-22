@@ -20,7 +20,7 @@ type Inputs = {
 };
 
 export function useFramePublication(props: SpatialCanvasProps, {
-  canvasSession: {readyRef, adapterRef, debugApiRef, propsRef, runtimeRef, containerRef, meterRef},
+  canvasSession: {readyRef, adapterRef, propsRef, runtimeRef, containerRef, meterRef},
   cameraState: {rigRef, fittedRigRef, levelRef, detailLevelRef, detailArmedRef, overviewLevelRef},
   canvasAdapter: {adapter},
   sceneTransition: {presentedScopeRef, setPresentedScope},
@@ -33,8 +33,6 @@ export function useFramePublication(props: SpatialCanvasProps, {
   const markReady = useCallback(() => {
     if (readyRef.current || !rigRef.current || fittedRigRef.current !== rigRef.current || !adapterRef.current) return;
     readyRef.current = true;
-    const api = debugApiRef.current;
-    if (api) api.ready = true;
     propsRef.current.onReady?.();
   }, []);
 

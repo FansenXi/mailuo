@@ -1,4 +1,4 @@
-import {useMemo, useRef, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {PerspectiveCamera} from 'three';
 import type {MotionConfig, SpatialCanvasProps} from '../contracts.js';
 import {useMotionConfig, useReducedMotion} from '../motion-config.js';
@@ -47,15 +47,22 @@ export function useCameraState(props: SpatialCanvasProps) {
   const [debugViewOffset, setDebugViewOffset] = useState<{x: number; y: number} | null>(null);
   const [sceneViewOffset, setSceneViewOffset] = useState<{x: number; y: number} | null>(null);
   const [reducedOverride, setReducedOverride] = useState<boolean | null>(null);
+  const handleToggleReducedMotion = useCallback(
+    (value?: boolean) => {
+      setReducedOverride((previous) => value ?? !(previous ?? (props.reducedMotion || osReducedMotion)));
+    },
+    [props.reducedMotion, osReducedMotion],
+  );
+
   const reducedMotion = reducedOverride ?? (props.reducedMotion || osReducedMotion);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
 
   return {
-    cameraInstance, storeMotion, osReducedMotion, motionRef, rig, setRig, rigRef, lastSemanticPublishRef,
+    cameraInstance, storeMotion, handleToggleReducedMotion, motionRef, rig, setRig, rigRef, lastSemanticPublishRef,
     detailLevelRef, overviewLevelRef, detailArmedRef, manualCameraAtRef, levelRef, requestedLevelRef,
     fittedRigRef, userInteractedRef, pendingDetailFocusRef, suppressRemapUntilRef, requestedRatio,
-    debugViewOffset, setDebugViewOffset, sceneViewOffset, setSceneViewOffset, setReducedOverride,
+    debugViewOffset, setDebugViewOffset, sceneViewOffset, setSceneViewOffset,
     reducedMotion, reducedMotionRef,
   };
 }

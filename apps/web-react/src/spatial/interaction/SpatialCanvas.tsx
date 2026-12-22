@@ -2,13 +2,12 @@ import './drag-target.css';
 import {useEffect, useMemo} from 'react';
 import {Canvas} from '@react-three/fiber';
 import type {SpatialCanvasProps} from '../contracts.js';
-import {motionStore} from '../motion-config.js';
 import {visualTokens} from '../visual-tokens.js';
 import {LabelLayer} from './LabelLayer.js';
 import {AuthoredEdgeLabels} from './AuthoredEdgeLabels.js';
 import {relationPairs} from './relation-pairs.js';
 import {SpatialHud} from './SpatialHud.js';
-import {DebugPanel} from './DebugPanel.js';
+import {AcceptanceDiagnostics} from './AcceptanceDiagnostics.js';
 import {CanvasErrorBoundary, CommittedScene} from './CommittedScene.js';
 import {useCanvasSession} from './useCanvasSession.js';
 import {useCameraState} from './useCameraState.js';
@@ -26,9 +25,9 @@ import {useFramePublication} from './useFramePublication.js';
 import {useWebGLContext} from './useWebGLContext.js';
 import {useCanvasSnapshot} from './useCanvasSnapshot.js';
 import {useCameraCommands} from './useCameraCommands.js';
-import {useDebugControls} from './useDebugControls.js';
 import {useSpatialHandle} from './useSpatialHandle.js';
-import {useSpatialDiagnostics} from './useSpatialDiagnostics.js';
+
+if (import.meta.env.MODE === 'acceptance') void import('./acceptance.css');
 
 export function SpatialCanvas(props:SpatialCanvasProps){
   const canvasSession = useCanvasSession(props);
@@ -47,17 +46,12 @@ export function SpatialCanvas(props:SpatialCanvasProps){
   const webGLContext = useWebGLContext({canvasSession, rendererFallback});
   const canvasSnapshot = useCanvasSnapshot({cameraState, canvasSession, overlayTargets, sceneNavigator});
   const cameraCommands = useCameraCommands({cameraState, canvasSession, sceneNavigator, readingCamera, framePublication});
-  const debugControls = useDebugControls({cameraState, canvasSession, rendererFallback});
   const spatialHandle = useSpatialHandle({
     canvasAdapter, canvasSession, overlayTargets, cameraState, cameraCommands, viewportLayout,
-    canvasSnapshot, debugControls,
-  });
-  useSpatialDiagnostics({
-    canvasSnapshot, cameraCommands, debugControls, canvasSession, cameraState, overlayTargets,
-    rendererFallback,
+    canvasSnapshot,
   });
 
-  const {runtime, fallback, debugOpen, containerRef, errorsRef} = canvasSession;
+  const {runtime, fallback, debugOpen, containerRef, setDebugOpen} = canvasSession;
   const {adapter, quality, hoveredRenderId} = canvasAdapter;
   const {readingScope, spaceSubject} = readingCamera;
   const {presentedScope} = sceneTransition;
@@ -68,10 +62,6 @@ export function SpatialCanvas(props:SpatialCanvasProps){
   const {authoredEdgeRef, screenPositionsRef, draggedTitle, visibleLabelsRef, labelsRef} = overlayTargets;
   const {onFrame, handleFrameStats, handleMetrics} = framePublication;
   const {navigator} = sceneNavigator;
-  const {
-    handleToggleDebug, handleResetMotion, handleCloseDebug, handleSetViewOffset,
-    handleSimulateContextLoss,
-  } = debugControls;
   const {handleFitMacro, handleEnterDetail, handleReturnToEntry} = cameraCommands;
 
   // Release the scene after the gesture, context and diagnostics subscriptions.
@@ -189,34 +179,20 @@ export function SpatialCanvas(props:SpatialCanvasProps){
       throttleMs={storeMotion.hudThrottleMs}
       getNavigation={()=>navigator.snapshot()}
       getLabels={()=>labelsRef.current}
-      onToggleDebug={handleToggleDebug}
+      onToggleDebug={() => setDebugOpen(open => !open)}
       onFitMacro={handleFitMacro}
       onEnterDetail={()=>handleEnterDetail()}
       onReturnToEntry={handleReturnToEntry}
       onSetDistance={distance=>{requestedRatio.current=1;rig?.animateTo({distance});}}
     />}
 
-    {debugOpen&&showCanvas&&<DebugPanel
-      motion={storeMotion}
-      qualityTier={props.qualityTier}
-      runtime={runtime}
-      camera={rig}
-      throttleMs={Math.max(120,storeMotion.hudThrottleMs)}
-      layers={adapter.spatialConfig.layers.map(layer=>({id:layer.id,label:layer.label??layer.id,depth:layer.depth,semanticLevel:layer.semanticLevel}))}
-      getNavigation={()=>navigator.snapshot()}
-      getErrors={()=>errorsRef.current}
-      getLabels={()=>labelsRef.current}
-      onMotionChange={partial=>{motionStore.update(partial);}}
-      onResetMotion={handleResetMotion}
-      onClose={handleCloseDebug}
-      onFitMacro={handleFitMacro}
-      onEnterDetail={()=>handleEnterDetail()}
-      onReturnToEntry={handleReturnToEntry}
-      onSetViewOffset={handleSetViewOffset}
-      onSimulateContextLoss={handleSimulateContextLoss}
-    />}
-
     </>}
+    {import.meta.env.MODE === 'acceptance' && <AcceptanceDiagnostics
+      {...{canvasSnapshot, cameraCommands, canvasSession, cameraState, overlayTargets, rendererFallback,
+        canvasAdapter, sceneNavigator}}
+      qualityTier={props.qualityTier}
+      visible={showCanvas && !props.dormant}
+    />}
     {fallback&&<div className="spatial-fallback" role="alert" data-spatial-fallback="1">
       <p>三维画布暂不可用</p>
     </div>}

@@ -245,8 +245,8 @@ export function SpatialHud(props:SpatialHudProps){
             {layer.label} {layer.weight.toFixed(2)}
           </span>)}</div>
         </details>
-        <button className="canvas-debug-toggle" type="button" aria-pressed={props.debugOpen}
-          onClick={()=>{closePanel();props.onToggleDebug();}}>{props.debugOpen?'关闭调试':'调试'}</button>
+        {import.meta.env.MODE === 'acceptance' && <button className="canvas-debug-toggle" type="button" aria-pressed={props.debugOpen}
+          onClick={()=>{closePanel();props.onToggleDebug();}}>{props.debugOpen?'关闭调试':'调试'}</button>}
       </section>
     </div>
   </footer>;

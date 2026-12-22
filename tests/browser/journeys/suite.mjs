@@ -1,4 +1,4 @@
-// Run after build:project, with a new evidence directory and optional group name.
+// Run after build:acceptance, with a new evidence directory and optional group name.
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -13,7 +13,7 @@ const linked=['pyramid','pyramidwheel','pyramidedit','pyramidviews','pyramidcurv
 // Each run starts a fresh service and browser and leaves its own evidence.
 const suites = new Map([
   ['projects', [
-    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming',
+    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'productdiagnostics',
     'projectexit', 'chapterscope', 'displaycompat', 'outlineappend',
   ]],
   ['recovery', [

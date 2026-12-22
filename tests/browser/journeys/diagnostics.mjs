@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function run({page,step,button,openProject}){
+export async function checkDiagnostics({page,step,button,openProject},checkPanel){
   await openProject('newton');
   const trigger=page.getByRole('button',{name:/^诊断/});
   const panel=page.getByRole('region',{name:'画布诊断',exact:true});
@@ -34,9 +34,18 @@ export async function run({page,step,button,openProject}){
     await button('适配视图').click();
     for(const title of ['画布建点','移动','连线'])assert.equal(await button(title).isVisible(),false);
   });
+  await checkPanel({step,trigger,page,panel,button});
+}
+
+async function checkTestPanel({step,trigger,page,panel,button}){
   await step('从诊断进入调试并关闭',async()=>{
     await trigger.click();await button('调试',panel).click();
     const debug=page.getByRole('complementary',{name:'三维调试面板'});
-    await debug.waitFor();await button('关闭',debug).click();await debug.waitFor({state:'hidden'});
+    await debug.waitFor();
+    assert.equal(await debug.getByRole('slider',{name:/景深焦距范围|散景强度/}).count(),0);
+    assert.equal(await page.evaluate(()=>typeof window.__spatialDebug?.diagnose),'function');
+    await button('关闭',debug).click();await debug.waitFor({state:'hidden'});
   });
 }
+
+export const run=ctx=>checkDiagnostics(ctx,checkTestPanel);

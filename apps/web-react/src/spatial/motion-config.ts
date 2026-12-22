@@ -23,8 +23,6 @@ export const DEFAULT_MOTION:MotionConfig={
   remapSwitchMargin:1.25,
   remapMidpointRatio:0.8,
   remapMinIntervalMs:150,
-  dofFocusRange:16,
-  dofBokehScale:3,
 };
 
 const STORAGE_KEY='mailuo.motion.v1';

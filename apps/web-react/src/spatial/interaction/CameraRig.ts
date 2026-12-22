@@ -679,7 +679,7 @@ export class CameraRig implements CameraRigLike {
   }
 
   /** Snap the orbit target (no animation). Used when the wheel crosses a semantic layer: the target must
-   *  move onto the plane being read, otherwise DOF focuses the old plane and the new layer looks blurred. */
+   *  move onto the plane being read. */
   setTarget(target:Vec3):void{
     if(!target.every(Number.isFinite))return;
     this.interrupt();

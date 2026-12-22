@@ -91,15 +91,6 @@ export const visualTokens={
     hudPx:11,
     panelPx:12,
   },
-  depth:{
-    dofFocusRange:5.5,
-    dofBokehScale:1.3,
-    near:0.1,
-    far:600,
-    fogNear:40,
-    fogFar:150,
-  },
-  motion:{},
 } as const;
 
 export type VisualTokens=typeof visualTokens;

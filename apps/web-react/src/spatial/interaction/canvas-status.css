@@ -76,4 +76,3 @@
 .canvas-diagnostics-panel .canvas-key { padding-top:10px; border-top:1px solid var(--ml-line-strong); }
 .canvas-diagnostics-panel summary { cursor:pointer; }
 .canvas-diagnostics-panel details .spatial-layer-legend { margin-top:6px; }
-.canvas-diagnostics-panel .canvas-debug-toggle { border-color:var(--ml-line-strong); }

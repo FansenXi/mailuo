@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
-      - run: npm run build:project
+      - run: npm run build:acceptance
       - name: Run editor journeys in Chrome
         env:
           MAILUO_ACTION_TIMEOUT_MS: '20000'

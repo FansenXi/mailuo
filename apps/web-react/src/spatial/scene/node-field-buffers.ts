@@ -98,7 +98,6 @@ export const makeField = (geometry: THREE.BufferGeometry, capacity: number, exis
     fragmentShader: FRAGMENT_SHADER,
     transparent: true,
     uniforms: {uFocusDepth:{value:45},uDiveFade:{value:1}},
-    // The depth-of-field pass needs geometry depth; transparent nodes still write it.
     depthWrite: true,
     depthTest: true,
   });
