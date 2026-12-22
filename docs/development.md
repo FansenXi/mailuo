@@ -64,6 +64,8 @@ npm run test:browser -- test-results/second recovery editing
 node tests/browser/journeys/run.mjs displaycompat test-results/single 1440
 ```
 
+文件与历史组 `continuity` 检查损坏文件重试、跨窗口修改、下载与写回、快照分支及专题恢复。创作组 `authoring` 检查键盘操作、搜索定位、样式、数据导入、部分关系复制、融合与删除。资料组 `sources` 核对引文归属、同文异处、翻页、专题位置和语义往返。各组均从首页操作，使用临时项目服务和下载文件核对结果。新增交互断言应验证用户可见的结果，避免读取浏览器私有缓存。
+
 [浏览器验收清单](../tests/browser/journeys/suite.mjs)与持续集成共用。省略组名时运行全部分组。单条流程失败后继续执行其余流程，最后返回失败状态。每条流程在独立的项目目录中启动，输出目录按流程名和窗口宽度保存截图、步骤与错误。`runs.json` 汇总每条流程的退出状态。
 
 | 分组 | 重点检查 |

@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [projects, recovery, editing, space]
+        suite: [projects, recovery, editing, space, continuity, authoring, sources]
     steps:
       - uses: actions/checkout@v4
         with:

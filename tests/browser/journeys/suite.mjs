@@ -12,8 +12,19 @@ const linked=['pyramid','pyramidwheel','pyramidedit','pyramidviews','pyramidcurv
 // Keep one list of user journeys for the local command and the CI matrix.
 // Each run starts a fresh service and browser and leaves its own evidence.
 const suites = new Map([
+  ['continuity', [
+    'archiveopen', 'sessionupdates', 'writeback', 'writefailures', 'writeconflict',
+    'historydepth', 'snapshots', 'contextrestore',
+  ]],
+  ['authoring', [
+    'canvaskeys', 'searchtitles', 'searchscope', 'styleroundtrip', 'importdata',
+    'branchpartial', 'fusionchoices', 'roleallocation', 'removal',
+  ]],
+  ['sources', [
+    'recordcitation', 'quoteplaces', 'sourcepriority', 'sourcepages', 'pinrestore', 'semanticroundtrip',
+  ]],
   ['projects', [
-    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'productdiagnostics',
+    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'productdiagnostics', 'diagnostics',
     'projectexit', 'chapterscope', 'displaycompat', 'outlineappend',
   ]],
   ['recovery', [

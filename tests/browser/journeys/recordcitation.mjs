@@ -45,10 +45,19 @@ export async function run({page,button,dir,openProject,step}){
     assert.equal(await data.locator('mark').innerText(),'甲乙');
     assert.equal(await data.getByRole('button',{name:'确认当前定位'}).count(),0);
   });
-  await step('点乙，确认不会出现甲的引文',async()=>{
+  await step('点乙，含乙的引文仅列在其他主题的提及中，归属仍为甲',async()=>{
     await letters.getByRole('button',{name:/^乙/}).first().click();
     await data.getByRole('heading',{name:'乙',exact:true}).waitFor();
-    assert.equal(await citation.count(),0);
-    assert.doesNotMatch(await data.innerText(),/通信来源/);
+    // The quoted text contains 乙. A mention is visible but must never become 乙's own citation.
+    const mentions=data.getByRole('region',{name:'其他主题中的提及'});
+    await mentions.getByText('引文归属：甲 · 通信来源',{exact:true}).waitFor();
+    assert.equal(await citation.count(),1);
+    assert.equal(await mentions.locator('summary').filter({hasText:'记录引文'}).count(),1);
+    assert.equal(await data.locator('mark').count(),0);
+    assert.equal(await version.isVisible(),false);
+    await citation.click();
+    await version.waitFor();
+    assert.equal(await mentions.getByLabel('核对目标版本').count(),1);
+    assert.equal(await data.getByRole('button',{name:/确认当前定位|确认新位置/}).count(),0);
   });
 }

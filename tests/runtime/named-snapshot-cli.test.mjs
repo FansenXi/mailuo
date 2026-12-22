@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {decodeWorkspaceV2,encodePackArchiveV2,decodePackArchiveV2} from '../../dist/package-io/src/index.js';
 
 // This fixture was made and successfully imported by the actual browser
-// exporter/importer; regenerate with generate-named-snapshot-fixture.mjs.
+// exporter/importer. Preserve its original bytes as a compatibility fixture.
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const edit=join(root,'tools/workspace-edit.mjs'),pack=join(root,'tools/workspace-pack.mjs');
 const original=await readFile(join(root,'tests/runtime/fixtures/named-snapshot-gui.json'));

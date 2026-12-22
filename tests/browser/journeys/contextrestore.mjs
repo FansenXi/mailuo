@@ -5,11 +5,11 @@ import {join} from 'node:path';
 import {decodeProject} from '../../../dist/project-files/src/index.js';
 import {download} from '../authoring/files.mjs';
 
-// AUTHOR_INPUT must be the project exported by the studycontext journey.
+import {createStudyProject} from './studycontext.mjs';
+
 export async function run(ctx){
   const {page,button,step,openProject,dir}=ctx;
-  const source=process.env.AUTHOR_INPUT;
-  assert.ok(source,'请用 AUTHOR_INPUT 指定 studycontext 导出的研究专题副本');
+  const source=process.env.AUTHOR_INPUT || (await createStudyProject(ctx)).copy;
   const bytes=await readFile(source),input=join(dir,'专题版本与布局练习.mlproj');
   await writeFile(input,bytes,{flag:'wx'});
   const {workspace:base,manifest}=await decodeProject(bytes);

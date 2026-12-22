@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {decodeProject} from '../../../dist/project-files/src/index.js';
 
 // This material is a synthetic cataloguing exercise, separate from the supplied historical sources.
-export async function run({page,button,step,dir,openProject}){
+export async function createStudyProject({page,button,step,dir,openProject}){
   page.setDefaultTimeout(60000);
   const file=new URL('../../../tests/fixtures/newton/牛顿时代的三项科学发现_分类阅读.mlproj',import.meta.url);
   const bytes=await readFile(file),{workspace:base}=await decodeProject(bytes);
@@ -66,6 +66,14 @@ export async function run({page,button,step,dir,openProject}){
     await button('返回首页',page.getByRole('dialog',{name:'未保存的修改'})).click();
     await button('新建项目').waitFor();
   });
+  return {copy,updated,title,names};
+}
+
+export async function run(ctx){
+  const {copy,updated,title,names}=await createStudyProject(ctx);
+  const {page,button,step,openProject}=ctx;
+  const subject=page.getByRole('combobox',{name:'专题',exact:true});
+  const label=name=>page.getByLabel(name,{exact:true});
   await openProject(copy);
   await step('再次进入专题，复查来源、成员和路径',async()=>{
     await chooseCommand(button,'资料','研究语境');
