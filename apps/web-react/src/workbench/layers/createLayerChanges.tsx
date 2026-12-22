@@ -1,6 +1,6 @@
 import type {AuthoredDisplayConfig} from '../../../../../packages/core-model/src/index.js';
 import {workspaceHas, type Workspace} from '../../workspace';
-import type {LayerEditorAction} from '../../AuthoredLayerEditor';
+import type {LayerEditorAction} from '../../project-edit-contracts';
 import {reviewAutomaticLayer} from '../../automatic-layer-review';
 import {automaticLayerConfirmation, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {LayerEditorIntent} from '../navigation/selection-types';

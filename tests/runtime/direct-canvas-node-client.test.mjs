@@ -58,6 +58,11 @@ test('ownership, snapshot and local plan changes invalidate direct submission',a
   let owns=true;const plan=await service.previewCanvasNode('default',input,0,()=>owns);
   owns=false;await assert.rejects(()=>service.commitCanvasNode(plan),/画布已变化/);assert.equal(calls.length,0);
   owns=true;const copied=structuredClone(plan);await assert.rejects(()=>service.commitCanvasNode(copied),/画布已变化/);
+  const rerouted=await service.previewCanvasNode('default',input,0,()=>true);
+  rerouted.direct=false;
+  rerouted.previewId='borrowed-preview';
+  await assert.rejects(()=>service.commitCanvasNode(rerouted),/画布已变化/);
+  assert.equal(calls.length,0,'mutating the direct flag must not turn a private plan into a reviewed request');
   plan.record.fields.name='篡改';await assert.rejects(()=>service.commitCanvasNode(plan),/画布已变化/);
   const fresh=await service.previewCanvasNode('default',input,0,()=>true);host.draftRevision++;
   await assert.rejects(()=>service.commitCanvasNode(fresh),/画布已变化/);assert.equal(calls.length,0);

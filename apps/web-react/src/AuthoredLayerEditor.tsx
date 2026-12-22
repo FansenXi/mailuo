@@ -2,7 +2,7 @@ import {EditButton} from './EditButton';
 import {useViewInputFocus} from './useViewInputFocus';
 import {ProjectEditOutcomeError,projectEditFailureMessage,type ProjectLayerRemovalSummary} from './project-service';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import type {AuthoredDisplayConfig,AuthoredLayerTransition,AuthoredRelationBranch,AuthoredViewNodeDisplay,GraphProjection,GraphSnapshot,RelationTypeDefinition,ViewDefinition} from '../../../packages/core-model/src/index.js';
+import type {AuthoredDisplayConfig,AuthoredRelationBranch,AuthoredViewNodeDisplay,GraphProjection,GraphSnapshot,RelationTypeDefinition,ViewDefinition} from '../../../packages/core-model/src/index.js';
 import {authoredLayerLayoutMode,formatNodeDisplayMoveLayers,inspectAuthoredDisplay,moveAuthoredLayer,
   type NodeDisplayMoveOp,type NodeDisplayMovePreview} from '../../../packages/view-engine/src/index.js';
 import {ReferenceSelect,type ReferenceOption} from './ReferenceSelect';
@@ -13,19 +13,8 @@ import {DisplaySemantics} from './DisplaySemantics';
 import type {MoveRelationEvidence} from './move-evidence-preview';
 import {isSubmitEnter} from './keyboard-submit';
 import type {EntityInputChannel,LiveInputReceipt,PositionInputChannel} from './live-input-coordinator';
-
-export type LayerEditorAction=
-  |{type:'add-layer';id:string;name:string;autoLayout:boolean}
-  |{type:'set-layout';id:string;mode:'auto'|'manual'}
-  |{type:'visibility';id:string;visible:boolean}
-  |{type:'rename-layer';id:string;name:string}
-  |{type:'remove-layer';id:string;expected:AuthoredDisplayConfig;revisionToken:string}
-  |{type:'add-node';display:AuthoredViewNodeDisplay}
-  |{type:'remove-node';id:string;entityId:string}
-  |{type:'add-relation';display:AuthoredDisplayConfig['relationDisplays'][number]}
-  |{type:'remove-relation';id:string;relationId:string}
-  |{type:'remove-branch';displayId:string;branchId:string}
-  |{type:'transitions';before:readonly AuthoredLayerTransition[];after:readonly AuthoredLayerTransition[]};
+import type {LayerEditorAction} from './project-edit-contracts';
+export type {LayerEditorAction} from './project-edit-contracts';
 
 type Props={
   view:ViewDefinition;
