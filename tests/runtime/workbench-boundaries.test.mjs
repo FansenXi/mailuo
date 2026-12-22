@@ -47,7 +47,7 @@ test('the composition root mounts features without local editor state or project
       if (ts.isNewExpression(node) && node.expression.getText(source) === 'ProjectService') owners.push(file);
       if (ts.isCallExpression(node)) {
         const name = node.expression.getText(source).split('.').at(-1);
-        if (file === 'App.tsx') {
+        if (file === 'App.tsx' || file === join('workbench','Workbench.tsx')) {
           assert.ok(!['useState','useRef','useReducer','useEffect','useLayoutEffect'].includes(name),
             'Move '+name+' to the feature owning its lifetime');
         }

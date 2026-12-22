@@ -25,6 +25,27 @@ function bundledExamples():Plugin {
   };
 }
 
+// Emit a second entry in the SAME Rollup graph. Both environments then
+// import one copy of the solver. Neither entry depends on the other.
+function layoutWorker():Plugin{
+  const urlModule=path.join(dir,'src/layout-worker-url.ts');
+  return {
+    name:'mailuo-layout-worker',apply:'build',enforce:'pre',
+    load(id){
+      if(path.resolve(id)!==urlModule)return;
+      const ref=this.emitFile({type:'chunk',id:path.join(dir,'src/canvas-layout.worker.ts'),
+        name:'canvas-layout.worker',preserveSignature:'strict'});
+      return 'export function layoutWorkerUrl(){return import.meta.ROLLUP_FILE_URL_'+ref+';}';
+    },
+    generateBundle(_,bundle){
+      const chunks=Object.values(bundle).filter(file=>file.type==='chunk');
+      const solver=chunks.filter(chunk=>Object.keys(chunk.modules).some(id=>id.includes('/elkjs/lib/elk.bundled.js')));
+      if(solver.length!==1||!chunks.some(c=>c.isEntry&&c.name==='canvas-layout.worker'))
+        this.error('Expected a single shared ELK module and a standalone layout worker');
+    }
+  };
+}
+
 function productRoutes(){
   const guard=(req:import('node:http').IncomingMessage,res:import('node:http').ServerResponse,next:()=>void)=>{
     let pathname:string;
@@ -66,8 +87,7 @@ function productBoundary():Plugin {
 
 export default defineConfig(({mode})=>({
   publicDir:false,
-  worker:{format:'es'},
-  plugins:[productRoutes(),bundledExamples(),mode!=='acceptance'&&productBoundary()],
+  plugins:[layoutWorker(),productRoutes(),bundledExamples(),mode!=='acceptance'&&productBoundary()],
   server:{
     fs:{allow:[path.resolve(dir,'../..')]},
     port:5173,
@@ -87,6 +107,10 @@ export default defineConfig(({mode})=>({
   },
   build:{
     target:'es2022',
+    // Dynamic imports on the shared solver path run in a worker too.
+    // The browser preload helper needs a DOM. Native module resolution
+    // already loads the solver's only dependency (the CJS interop shim).
+    modulePreload:{resolveDependencies:(file,deps)=>file.includes('local-layout-')?[]:deps},
     outDir:mode==='acceptance'?'dist-acceptance':'dist',
     rollupOptions:{
       input:path.resolve(dir,'index.html'),

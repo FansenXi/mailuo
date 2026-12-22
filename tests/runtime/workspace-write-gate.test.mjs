@@ -20,7 +20,7 @@ for(const file of files){
   const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
   function visit(node){
     if(ts.isJsxSelfClosingElement(node)&&node.tagName.getText(source)==='ProjectDialogs'){
-      assert.equal(file,path.join(ui,'App.tsx'),'Only the workbench mounts project dialogs');
+      assert.equal(file,path.join(ui,'workbench','Workbench.tsx'),'Only the workbench mounts project dialogs');
       projectDialogs++;
     }
     if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.tagName.getText(source)==='ProjectFileControls'){

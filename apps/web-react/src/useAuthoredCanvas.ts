@@ -9,6 +9,7 @@ import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {measureAuthoredLayoutLabels} from './authored-layout-measurement';
 import type {PresentationConfig} from './presentation';
 import {readExchange,type Workspace} from './workspace.js';
+import {layoutWorkerUrl} from './layout-worker-url';
 import {CanvasLayoutChannel,canvasIdentity,canvasLayoutTask,type PreparedLayout} from './canvas-layout-channel.js';
 import {retainArrangement,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
 import {planCanvas,type CanvasPlan} from './visibility-plan.js';
@@ -134,7 +135,7 @@ export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Work
   const channel=useRef<CanvasLayoutChannel|undefined>(undefined);
   useEffect(()=>{
     if(!scope||typeof Worker==='undefined')return;
-    const owner=new CanvasLayoutChannel(()=>new Worker(new URL('./canvas-layout.worker.ts',import.meta.url),{type:'module'}));
+    const owner=new CanvasLayoutChannel(()=>new Worker(layoutWorkerUrl(),{type:'module'}));
     channel.current=owner;
     return ()=>{channel.current=undefined;owner.close();};
   },[scope]);
