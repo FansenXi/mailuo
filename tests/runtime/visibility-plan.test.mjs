@@ -209,3 +209,30 @@ test('live canvas versions, local labels and complete scenes match detached rebu
     }
   }
 });
+
+test('the last refined size still measures labels, larger graphs keep their layout through renames',async()=>{
+  const {surveyProject}=await import('../browser/scale/project.mjs');
+  for(const size of [200,201]){
+    const {workspace:raw}=await surveyProject(size,12);
+    // Remove edges to isolate the record count from the separate edge budget.
+    raw.relations.length=raw.views[0].authoredDisplay.relationDisplays.length=0;
+    const ws=await parseProjectWorkspace(JSON.stringify(raw));
+    let measurements=0;
+    const track=labels=>{measurements+=labels.nodes.size;return labels;};
+    const initial=planCanvas('size',ws,readPanelData(ws.editor),track,undefined,canvasIdentity());
+    const firstLayout=await initial.plan.layout();
+    raw.records[0].fields.name='新的名称会明显改变文字的宽度';
+    const edited=await parseProjectWorkspace(JSON.stringify(raw),ws);
+    const data=readPanelData(edited.editor);
+    const next=planCanvas('size',edited,data,track,initial,canvasIdentity(initial));
+    const fresh=planAuthoredSpatial({view:edited.view,snapshot:data.snapshot,schema:data.definitions,presentation:edited.presentation});
+    assert.equal(measurements,size===200?400:0);
+    assert.equal(next.plan.base.layoutKey===initial.plan.base.layoutKey,size===201);
+    const live=await next.plan.layout({...initial.plan.base,layout:firstLayout});
+    const layout=await fresh.layout();
+    assert.deepEqual(live,layout);
+    assert.deepEqual(composeAuthoredCanvasFrame({...next.plan.base,layout:live}),
+      composeAuthoredCanvasFrame({...fresh.base,layout}));
+    assert.equal(layout.labelPlacements!==undefined,size===200);
+  }
+});

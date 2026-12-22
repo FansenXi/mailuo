@@ -1,4 +1,5 @@
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
+import {usesLabelRefinement} from '../../../packages/spatial-engine/src/authored-layout-refinement.js';
 import {prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
 import {captureSpatialGraph,planAuthoredSpatial,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
 import {bindAuthoredLayout,type LayoutIdentity} from '../../../packages/spatial-engine/src/authored-layout-task.js';
@@ -32,6 +33,7 @@ function nodeContent({position,fixed,mailuoParentDisplayId,mailuoCollapsed,...co
 // Measurement callbacks own and can change every scalar in their copy.
 // Start from reference widths even if a newly loaded font is narrower.
 function measureReference({nodes,edges}:LayoutLabels,measure:Measure){
+  if(!nodes.size&&!edges.size)return {nodes,edges};
   const copy=(source:Map<string,LayoutLabel>)=>{
     const result=new Map<string,LayoutLabel>();
     for(const [id,label] of source)result.set(id,{...label});
@@ -51,17 +53,18 @@ function contentPlan(previous:CanvasPlan,workspace:Workspace,data:EditorPanelDat
       before.records.size!==after.records.size||before.relations.size!==after.relations.size)return;
   const prior=before.relations.values();
   for(const row of after.relations.values())if(!sameOrderedJson(row,prior.next().value))return;
+  const refine=usesLabelRefinement(base.config,old.projection);
   const changedRecords=new Set<string>();
   for(const [id,row] of after.records){
     const existing=before.records.get(id);
     if(!existing)return;
-    if(row!==existing)changedRecords.add(id);
+    if(refine&&row!==existing)changedRecords.add(id);
   }
   const snapshot=captureSpatialGraph(after);
   const {config,view,presentation,unitScale}=base;
   const styles=old.styles.status==='absent'?old.styles:prepareAuthoredStyles(view,snapshot,{schema:data.definitions});
-  const referenceLabels=resolveAuthoredLayoutLabels(config.layers,old.projection,snapshot,presentation,styles,
-    data.definitions,{previous:old.referenceLabels,changedRecords});
+  const referenceLabels=refine?resolveAuthoredLayoutLabels(config.layers,old.projection,snapshot,presentation,styles,
+    data.definitions,{previous:old.referenceLabels,changedRecords}):old.referenceLabels;
   const registry={projection:old.projection,styles,referenceLabels};
   const labels=measureReference(referenceLabels,measure);
   const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale,labels},identify);
@@ -88,7 +91,7 @@ function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure,id
   const view={...base.view,[AUTHORED_DISPLAY_KEY]:config};
 
   // Font loading can change the footprint without changing a single record.
-  const registry=relabel?{...old,referenceLabels:resolveAuthoredLayoutLabels(
+  const registry=relabel&&usesLabelRefinement(config,old.projection)?{...old,referenceLabels:resolveAuthoredLayoutLabels(
     config.layers,old.projection,base.snapshot,base.presentation,old.styles,data.definitions)}:old;
   const labels=measureReference(registry.referenceLabels,measure);
   const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale:base.unitScale,labels},identify);
@@ -106,7 +109,7 @@ export function planCanvas(scope:string,workspace:Workspace,data:EditorPanelData
   }
   let labels:LayoutLabels|undefined,referenceLabels:LayoutLabels|undefined;
   const plan=planAuthoredSpatial({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
-    measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify);
+    labelsForPlacementOnly:true,measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify);
   if(plan.status==='authored'&&labels&&referenceLabels)
     return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
 }

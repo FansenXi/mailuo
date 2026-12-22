@@ -10,13 +10,19 @@ type DiagnosticScore=ReturnType<typeof describeScore>;
 
 /** A diagnostic switch permits a controlled comparison with identical candidate geometry. */
 export interface RefinementDiagnostics {attempts:number;acceptedLayers:string[];decisions?:{layerId:string;changes:[string,Position][];baseline:DiagnosticScore[];candidate:DiagnosticScore[];eligible:boolean}[];}
+// This single budget governs both the solver and preparation. Outside it
+// no label measurements influence positions, including in worker previews.
+export function usesLabelRefinement(config:LayoutSettings,graph:LayoutProjection){
+  return config.nodeDisplays.length<=200&&graph.edges.length<=400;
+}
+
 /** Try a small, deterministic set of swaps; the incoming ELK arrangement is always a candidate. */
 export function refineAuthoredLayout(config:LayoutSettings,graph:LayoutProjection,
   original:AuthoredDisplayLayout,unitScale:number,labels:LayoutMetrics,
   diagnostic?:{geometryOnly?:boolean;report?:RefinementDiagnostics}):AuthoredDisplayLayout {
   const inspection=inspectAuthoredLayerDepths(config);
   // Very large graphs retain the existing ELK result rather than delaying input.
-  if(inspection.issues.length||config.nodeDisplays.length>200||graph.edges.length>400)return original;
+  if(inspection.issues.length||!usesLabelRefinement(config,graph))return original;
   const records=graph.nodes.filter(node=>node.kind==='record');
   const nodes=new Map(original.nodePositions),render=new Map(original.positionsByRenderId);
   const depth=(layerId:string)=>inspection.depths.get(layerId)??0;

@@ -9,6 +9,7 @@ import {deriveAuthoredLayerPlan,type AuthoredLayerSpace} from './authored-scale.
 import {parseSpatialConfig,parseVisuals} from './config.js';
 import {readArrangement} from './authored-arrangement.js';
 import {type LayoutIdentity,allDisplaysPositioned,bindAuthoredLayout} from './authored-layout-task.js';
+import {usesLabelRefinement} from './authored-layout-refinement.js';
 import {resolveAuthoredLayoutLabels,type LayoutLabels} from './authored-layout-labels.js';
 import type {AuthoredSpatialEdge,AuthoredSpatialHub,AuthoredSpatialProjection,AuthoredSpatialRecord,SpatialConfig,SpatialVisuals,Vec3} from './types.js';
 
@@ -25,6 +26,9 @@ export interface PrepareAuthoredSpatialInput {
    * key includes the footprints, so swapping estimates for measurements invalidates cached layout.
    */
   labelMetrics?:LayoutLabels;
+  /** Live rendering resolves visible titles separately. Skip measurements
+   * that placement will never consult. Other callers can still request all. */
+  labelsForPlacementOnly?:boolean;
   /**
    * Renderer hook: receives the content-resolved footprints and returns measured ones. Browser
    * callers measure actual fonts; the callback must remain independent of camera, selection and
@@ -126,7 +130,9 @@ export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:
   const visuals=structuredClone(input.visuals??parseVisuals(view));
   const presentation=structuredClone(input.presentation??resolvePresentation(input.schema,view));
   const styles=prepareAuthoredStyles(view,snapshot,{schema:input.schema});
-  const resolvedLabels=resolveAuthoredLayoutLabels(full.config.layers,full.projection,snapshot,presentation,styles,input.schema);
+  const resolvedLabels=input.labelsForPlacementOnly&&!usesLabelRefinement(full.config,full.projection)
+    ?{nodes:new Map(),edges:new Map()}
+    :resolveAuthoredLayoutLabels(full.config.layers,full.projection,snapshot,presentation,styles,input.schema);
   const labelMetrics=input.labelMetrics??(input.measureLabels?input.measureLabels(resolvedLabels):resolvedLabels);
   const task={viewId:view.id,config:full.config,graph:full.projection,unitScale:spatial.unitScale,labels:labelMetrics};
   const {layoutKey,layoutNow,layout}=bindAuthoredLayout(task,identify);
