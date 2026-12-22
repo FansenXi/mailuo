@@ -14,7 +14,7 @@ const linked=['pyramid','pyramidwheel','pyramidedit','pyramidviews','pyramidcurv
 const suites = new Map([
   ['continuity', [
     'archiveopen', 'sessionupdates', 'writeback', 'writefailures', 'writeconflict',
-    'historydepth', 'snapshots', 'contextrestore', 'viewcycle', 'layoutreview',
+    'historydepth', 'snapshots', 'contextrestore', 'viewcycle', 'layoutreview', 'solvertransfer',
   ]],
   ['authoring', [
     'canvaskeys', 'searchtitles', 'searchscope', 'styleroundtrip', 'importdata',

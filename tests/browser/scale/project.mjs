@@ -3,7 +3,7 @@ import {encodeProject} from '../../../dist/project-files/src/index.js';
 
 // Keep the editable layer size independent of the number of background
 // records. Every hidden layer has both manual geometry and relationships.
-export async function surveyProject(size,visible){
+export async function surveyProject(size,visible,{automatic=false}={}){
   if(!Number.isSafeInteger(size)||!Number.isSafeInteger(visible)||visible<6||size<visible)throw Error('Expected records >= visible >= 6');
   const layers=[],nodeDisplays=[],relationDisplays=[],records=[],relations=[];
   const type='record.default.survey',link='relation.default.survey';
@@ -11,7 +11,7 @@ export async function surveyProject(size,visible){
   while(start<size){
     const index=layers.length,layerId='plane-'+index,n=Math.min(size-start,index?500:visible);
     layers.push({id:layerId,name:index?'调查区 '+index:'工作区',visible:!index,mailuoLayoutMode:'manual',
-      mailuoLayerDepth:{format:'mailuo-authored-layer-depth',version:1,depth:-5.5*index},
+      mailuoLayerDepth:{format:'mailuo-authored-layer-depth',version:1,depth:index?-5.5*index:0},
       mailuoLayerSpace:{format:'mailuo-authored-layer-space',version:1,scale:.01,originX:0,originY:0}});
     const cols=Math.ceil(Math.sqrt(n*1.5)),rows=Math.ceil(n/cols);
     for(let j=0;j<n;j++){
@@ -25,6 +25,10 @@ export async function surveyProject(size,visible){
       relationDisplays.push({id:'line-'+k,layerId,relationId,branches});
     }
     start+=n;
+  }
+  if(automatic){
+    layers[0].mailuoLayoutMode='auto';
+    for(const node of nodeDisplays.slice(0,visible)){delete node.position;delete node.fixed;}
   }
   const workspace={id:'survey-'+size+'-'+visible,format:'mailuo-workspace',formatVersion:'0.5.3',
     schema:{recordTypes:[{id:type,version:1,label:'站点',fields:[{id:'name',label:'名称',dataType:'string'}]}],

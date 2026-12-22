@@ -19,7 +19,7 @@ npm start
 
 ## 工作区分工
 
-[App](../apps/web-react/src/App.tsx) 选择首页或工作区，组合工具栏、画布和面板。每次渲染按下表顺序组装数据和操作。功能模块声明自己读取的输入，组装函数负责连接它们。
+[App](../apps/web-react/src/App.tsx) 显示首页时就启动[工作台](../apps/web-react/src/workbench/Workbench.tsx)加载。工作台组合工具栏、画布和面板。每次渲染按下表顺序组装数据和操作。功能模块声明自己读取的输入，组装函数负责连接它们。
 
 | 入口 | 职责 | 典型改动 |
 | --- | --- | --- |
@@ -30,7 +30,13 @@ npm start
 
 [空间画布](../apps/web-react/src/spatial/interaction/SpatialCanvas.tsx)组装渲染层。[手势](../apps/web-react/src/spatial/interaction/useCanvasGestures.ts)负责绑定和释放输入事件，[阅读相机](../apps/web-react/src/spatial/interaction/useReadingCamera.ts)选择要看的节点和图层。[取景计算](../apps/web-react/src/spatial/interaction/camera-framing.ts)根据锚点、画幅和遮挡求出距离与平移量，[相机控制器](../apps/web-react/src/spatial/interaction/CameraRig.ts)执行移动。[帧发布](../apps/web-react/src/spatial/interaction/useFramePublication.ts)在新视图实际绘出后更新可交互状态。拾取、关系编号和导出共用[标签坐标](../apps/web-react/src/spatial/interaction/label-contracts.ts)。
 
+[画布更新](../apps/web-react/src/visibility-plan.ts)只复用同一会话中已校验的投影。记录字段变更时保留端点绑定，更新受影响的标签。自定义样式可能引用其他记录或来源，会重新解析。增删节点、修改关系或更改类型定义时重建投影。坐标复用还要逐项比对图层、节点位置、主题方向、连线端点、聚合节点成员和参与排布的标签尺寸。[一致性测试](../tests/runtime/visibility-plan.test.mjs)逐步与完整重建核对。
+
+[生产构建](../apps/web-react/vite.config.ts)把布局线程和主线程放在同一个模块图中，两者共用一份 ELK 文件。线程不可用时由主线程计算。[浏览器回归](../tests/browser/journeys/solvertransfer.mjs)分别走两条路径，比对资源地址、节点位置和导出的项目。
+
 ## 一次编辑经过的模块
+
+[画布连线](../apps/web-react/src/workbench/relations/createLinkDrawing.ts)查询候选时，比对同一次服务端读取的版本与工作区摘要。直接提交后按请求生成的关系 ID 查找结果。新连线与默认类型偏好在同一次历史操作中提交，视图只追加新线和分支。
 
 1. [项目会话](../apps/web-react/src/workbench/project/useSessionState.ts)区分当前显示的视图和已提交的工作区版本。仅切换视图时保留编辑版本。安装提交结果时同步更新版本和工作区引用，后续操作在 React 重绘前也能读到新内容。
 2. [字段表单](../apps/web-react/src/useFieldEdits.ts)处理输入法、校验、焦点和取消。[输入队列](../apps/web-react/src/useLiveEdits.ts)按会话、目标和序号跟踪待写入的值。同一条记录在不同图中的位置分别归各自的显示对象。
@@ -70,12 +76,28 @@ npm run test:browser -- test-results/second recovery editing
 node tests/browser/journeys/run.mjs displaycompat test-results/single 1440
 ```
 
+### 冷启动和大型项目对照
+
+先分别在两个版本中执行 `npm run build:project`，再从同一份[测试程序](../tests/browser/scale/run.mjs)运行下列命令。将最后一个参数换成要测试的仓库目录。每次指定新输出目录。使用系统 Chromium 时将 `MAILUO_EDGE` 设为浏览器可执行文件的绝对路径。
+
+```sh
+node tests/browser/scale/run.mjs test-results/cold blank 0 .
+node tests/browser/scale/run.mjs test-results/sparse 3000 12 .
+node tests/browser/scale/run.mjs test-results/dense 3000 48 .
+```
+
+每次运行使用独立的浏览器和临时项目服务。空项目从首页直接创建第一个节点。后两组固定记录总数，改变当前图层的节点数，依次改名、撤销、重做、建点、连线并核对下载结果。比较时核对输入摘要和浏览器版本，交替运行，避开并行构建与测试。每项用时从浏览器输入事件计到目标状态出现的首个动画帧回调。编辑检查新内容和写入状态，连线检查命名窗口可操作且画布已更新。截图和下载校验在计时之外。`results.json` 还保留请求起止时间和响应体积。
+
+### 诊断报告
+
 开发者报告包含相机、当前显示和画布截图。该面板只在开发模式下启用。以下命令使用单独的目录验证诊断 JSON、PNG 像素及问题草稿，浏览器会拦截草稿链接。
 
 ```sh
 NODE_ENV=development npx vite build apps/web-react --mode acceptance --outDir dist-inspect
 MAILUO_SERVICE_SITE=apps/web-react/dist-inspect node tests/browser/journeys/run.mjs inspectreport test-results/inspect 1440
 ```
+
+### 浏览器回归分组
 
 文件与历史组 `continuity` 检查损坏文件重试、跨窗口修改、下载与写回、快照分支及专题恢复。创作组 `authoring` 检查键盘操作、搜索定位、样式、数据导入、部分关系复制、融合与删除。资料组 `sources` 核对引文归属、同文异处、翻页、专题位置和语义往返。各组均从首页操作，使用临时项目服务和下载文件核对结果。新增交互断言应验证用户可见的结果，避免读取浏览器私有缓存。
 

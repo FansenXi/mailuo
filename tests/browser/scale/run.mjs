@@ -81,6 +81,9 @@ try{
   async function record(name){
     await page.waitForFunction(()=>window.scaleTiming?.ms>0);
     const value=await page.evaluate(()=>window.scaleTiming);
+    if(/^(rename|undo|redo|node|link|firstNode)/.test(name)){
+      assert.ok(value.requests.some(r=>r.op.startsWith('commit')&&r.end>0&&r.end<=value.ms),name+' did not observe a completed write');
+    }
     report.samples.push({name,...value});console.log(name,Math.round(value.ms));await save();
   }
   async function measure(name,kind,action,title,event='pointerdown'){
@@ -144,6 +147,13 @@ try{
     const byName=name=>result.records.find(r=>r.fields.name===name).id;
     assert.deepEqual(result.relations.at(-1).roles,{source:[byName('追加甲')],target:[byName('追加乙')]});
     assert.deepEqual(result.relations.slice(0,-1),workspace.relations);
+    const unchanged=r=>r.id!=='observation-'+Math.floor(visible/2);
+    assert.deepEqual(result.records.slice(0,size).filter(unchanged),workspace.records.filter(unchanged));
+    const original=workspace.views[0].authoredDisplay,saved=result.views[0].authoredDisplay;
+    assert.deepEqual(saved.layers,original.layers);
+    assert.deepEqual(saved.nodeDisplays.slice(0,size),original.nodeDisplays);
+    assert.deepEqual(saved.relationDisplays.slice(0,-1),original.relationDisplays);
+    assert.equal(saved.relationDisplays.at(-1).relationId,result.relations.at(-1).id);
   }
   assert.deepEqual(report.errors,[]);
   report.assets=await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('/assets/')).map(e=>({name:e.name.split('/').at(-1),start:e.startTime,end:e.responseEnd,bytes:e.decodedBodySize})));
