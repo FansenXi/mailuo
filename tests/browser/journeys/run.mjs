@@ -1,3 +1,4 @@
+import acceptanceSite from '../acceptance-site.cjs';
 // node tests/browser/journeys/run.mjs reading /absolute/evidence/directory 1440
 import {mkdtemp,rm,mkdir,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -14,7 +15,7 @@ if(!output||!/^\w+$/.test(name)||![1024,1440].includes(width))throw Error('Speci
 const {run,product=false}=await import('./'+name+'.mjs');
 const file=path=>fileURLToPath(new URL(path,import.meta.url));
 const site=product?file('../../../apps/web-react/dist/'):
-  process.env.MAILUO_SERVICE_SITE||file('../../../apps/web-react/dist-acceptance/');
+  acceptanceSite;
 const dir=resolve(output,name+'-'+width);
 await mkdir(resolve(output),{recursive:true});
 await mkdir(dir);

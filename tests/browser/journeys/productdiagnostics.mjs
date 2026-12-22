@@ -7,6 +7,7 @@ export const run=ctx=>checkDiagnostics(ctx,async({step,trigger,page,panel,button
     await trigger.click();
     await panel.waitFor();
     assert.equal(await button('调试',panel).count(),0);
+    assert.equal(await button('诊断模式').count(),0);
     assert.equal(await page.getByLabel('三维调试面板').count(),0);
     assert.equal(await button('模拟 WebGL 上下文丢失').count(),0);
     assert.equal(await page.evaluate(()=>'__spatialDebug' in window),false);

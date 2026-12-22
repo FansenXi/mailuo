@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),{createHash}=require('node:crypto');
 const {chromium}=require('playwright-core');
@@ -11,7 +13,7 @@ const button=(p,n)=>p.getByRole('button',{name:n,exact:true});
  const raw=fs.readFileSync('tests/fixtures/authored-view-two-layers.json');
  const bytes=Buffer.from(await codec.convertWorkspaceToCurrentProject(raw,{name:'续写恢复验证',sourceName:'原稿.json'}));
  const hash=b=>createHash('sha256').update(b).digest('hex'),sourceHash=hash(bytes),file=path.join(root,'原稿.mlproj');fs.writeFileSync(file,bytes);
- const server=spawn(process.execPath,['tools/run-project-server.mjs'],{env:{...process.env,MAILUO_SERVICE_ROOT:path.join(root,'sessions'),MAILUO_SERVICE_PORT:'0'},stdio:['ignore','pipe','pipe']});let browser;
+ const server=spawn(process.execPath,['tools/run-project-server.mjs'],{env:{...process.env,MAILUO_SERVICE_SITE:acceptanceSite, MAILUO_SERVICE_ROOT:path.join(root,'sessions'),MAILUO_SERVICE_PORT:'0'},stdio:['ignore','pipe','pipe']});let browser;
  try{
  const address=await new Promise((resolve,reject)=>{let text='';server.stdout.on('data',c=>{text+=c;if(text.includes('\n'))resolve(JSON.parse(text.split('\n')[0]).address)});server.stderr.on('data',c=>process.stderr.write(c));server.on('exit',c=>reject(Error(`server exit ${c}`)));});
  browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});await context.addInitScript(()=>Object.defineProperty(window,'showOpenFilePicker',{configurable:true,value:undefined}));const p=await context.newPage();p.setDefaultTimeout(20000);

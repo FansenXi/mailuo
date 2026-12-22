@@ -14,11 +14,11 @@ const linked=['pyramid','pyramidwheel','pyramidedit','pyramidviews','pyramidcurv
 const suites = new Map([
   ['continuity', [
     'archiveopen', 'sessionupdates', 'writeback', 'writefailures', 'writeconflict',
-    'historydepth', 'snapshots', 'contextrestore',
+    'historydepth', 'snapshots', 'contextrestore', 'viewcycle', 'layoutreview',
   ]],
   ['authoring', [
     'canvaskeys', 'searchtitles', 'searchscope', 'styleroundtrip', 'importdata',
-    'branchpartial', 'fusionchoices', 'roleallocation', 'removal',
+    'branchpartial', 'fusionchoices', 'roleallocation', 'removal', 'quickdirection', 'layerreuse',
   ]],
   ['sources', [
     'recordcitation', 'quoteplaces', 'sourcepriority', 'sourcepages', 'pinrestore', 'semanticroundtrip',

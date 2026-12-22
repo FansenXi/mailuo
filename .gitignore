@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-acceptance/
+dist-inspect/
 build/
 coverage/
 test-results/

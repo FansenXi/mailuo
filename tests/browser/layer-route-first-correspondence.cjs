@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -177,7 +179,7 @@ async function main() {
     sessions.push({ session, store, before: (await store.inspect()).record.serialized });
   }
   const server = await createProjectServer({
-    root: sessionRoot, site: process.env.MAILUO_TEST_SITE || path.join(root, 'apps/web-react/dist'),
+    root: sessionRoot, site: process.env.MAILUO_TEST_SITE || acceptanceSite,
     token: randomBytes(32).toString('hex'),
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

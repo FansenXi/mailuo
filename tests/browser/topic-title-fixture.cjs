@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os'),
@@ -62,7 +64,7 @@ async function withTopicMap({names, parents, id, title, viewport, evidence}, run
     }),
   );
   const server = spawn(process.execPath, ['tools/run-project-server.mjs'], {
-    env: {...process.env, MAILUO_SERVICE_ROOT: path.join(temp, 'sessions'), MAILUO_SERVICE_PORT: '0'},
+    env: {...process.env, MAILUO_SERVICE_SITE:acceptanceSite, MAILUO_SERVICE_ROOT: path.join(temp, 'sessions'), MAILUO_SERVICE_PORT: '0'},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let browser;

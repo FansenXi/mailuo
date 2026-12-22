@@ -16,38 +16,7 @@ export interface InspectSelection{
   context?:{id:string;name:string;version:number;units:string[];anchors:{id:string;name:string}[]};
   relatedContexts?:string[];
   relations:{id:string;title:string;status?:string;statusLabel?:string;sourceIds:string[]}[];
-  renderer:'2d'|'3d';zoom:number;
-}
-
-const png=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>canvas.toBlob(
-  image=>image?resolve(image):reject(Error('浏览器未返回画布图像。')),'image/png'));
-
-async function captureCanvas(canvas:HTMLCanvasElement):Promise<Blob>{
-  if(canvas.dataset.atlasCanvas)return png(canvas);
-  const stream=canvas.captureStream(12);
-  const video=document.createElement('video');
-  video.muted=true;video.playsInline=true;video.srcObject=stream;
-  let timeout:number|undefined;
-  try{
-    await Promise.race([
-      video.play().then(()=>new Promise<void>(resolve=>{
-        if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(()=>resolve());
-        else window.requestAnimationFrame(()=>resolve());
-      })),
-      new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(Error('浏览器没有返回三维画布帧。')),4000);}),
-    ]);
-    const frame=document.createElement('canvas');
-    frame.width=video.videoWidth;frame.height=video.videoHeight;
-    const context=frame.getContext('2d');
-    if(!context||!frame.width||!frame.height)throw Error('无法读取当前画布尺寸。');
-    context.drawImage(video,0,0);
-    return await png(frame);
-  }finally{
-    window.clearTimeout(timeout);
-    video.pause();
-    stream.getTracks().forEach(track=>track.stop());
-    video.srcObject=null;
-  }
+  renderer:'3d';zoom:number;
 }
 
 function download(file:Blob,filename:string){
@@ -56,8 +25,8 @@ function download(file:Blob,filename:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
-export function InspectPanel({selection,camera,canvas,onClose}:{
-  selection?:InspectSelection;camera:()=>unknown;canvas:()=>HTMLCanvasElement|undefined;onClose:()=>void;
+export function InspectPanel({selection,camera,capture,onClose}:{
+  selection?:InspectSelection;camera:()=>unknown;capture:()=>Promise<Blob>|undefined;onClose:()=>void;
 }){
   const [issueType,setIssueType]=useState<IssueType>('layout');
   const [steps,setSteps]=useState('');
@@ -83,9 +52,9 @@ export function InspectPanel({selection,camera,canvas,onClose}:{
     if(!selection||busy)return;
     setBusy(true);setNotice('');
     try{
-      const rendered=canvas();
+      const rendered=capture();
       if(!rendered)throw Error('当前画布还未就绪。');
-      const image=await captureCanvas(rendered);
+      const image=await rendered;
       download(image,'mailuo-inspect.png');
       setNotice('已保存画布截图。');
     }catch(error){

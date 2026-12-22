@@ -69,7 +69,7 @@ export function StyleDialogs({
           selection={inspectSelection()}
           onClose={() => setInspectOpen(false)}
           camera={() => spatialControls.current?.cameraState()}
-          canvas={() => document.querySelector<HTMLCanvasElement>('.spatial-canvas-host canvas') ?? undefined}
+          capture={() => spatialControls.current?.capturePng('viewport')}
         />
       )}
       {nodeStyleOpen && ws && snapshot && (

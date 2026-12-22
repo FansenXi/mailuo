@@ -1,4 +1,5 @@
-// From sw, after build: node tests/browser/reader-journey.mjs /tmp/newton-reader [wide|narrow]
+import acceptanceSite from './acceptance-site.cjs';
+// After npm run build:acceptance: node tests/browser/reader-journey.mjs /tmp/newton-reader [wide|narrow]
 // Run both sizes by default. A new directory per viewport protects earlier evidence.
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
@@ -13,7 +14,7 @@ import {createProjectServer} from '../../tools/local-project-server.mjs';
 
 const sizes={wide:{width:1440,height:900},narrow:{width:1024,height:768},original:{width:1280,height:800}};
 const sw=fileURLToPath(new URL('../../',import.meta.url));
-const site=process.env.MAILUO_SERVICE_SITE||join(sw,'apps/web-react/dist');
+const site=acceptanceSite;
 const source=process.env.MAILUO_READER_PROJECT?resolve(process.env.MAILUO_READER_PROJECT):resolve(sw,'tests/fixtures/newton/牛顿时代的三项科学发现_分类阅读.mlproj');
 const hash=async path=>createHash('sha256').update(await readFile(path)).digest('hex');
 const gravity='用引力解释天体运动',printing='1686 年呈交与印刷决定',halley='埃德蒙·哈雷';

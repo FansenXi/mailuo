@@ -102,10 +102,13 @@ export async function run(ctx){
     await search.fill(phases[0]);
     await page.getByRole('region',{name:'搜索结果'}).waitFor();
     assert.equal(await rows.count(),1);
-    await button('查找可见关系').click();
+    await search.press('Tab');
+    assert.ok(await button('查找可见关系').evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Enter');
     const filter=page.getByRole('searchbox',{name:'按名称查找可见关系'});
+    assert.ok(await filter.evaluate(el=>el===document.activeElement));
     assert.equal(await filter.inputValue(),phases[0]);
-    await filter.press('Enter');await info.waitFor();
+    await page.keyboard.press('Enter');await info.waitFor();
     assert.equal(await info.getByRole('region',{name:'当前关系线'}).count(),0,'a pair is selected as a whole');
     assert.equal(await button('移除此分支',info).count(),0);
     assert.equal(await info.locator('h2').first().innerText(),phases[0]+' → '+phases[1]);

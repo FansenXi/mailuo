@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {pathToFileURL}=require('node:url'),{chromium}=require(process.env.MAILUO_PLAYWRIGHT_MODULE||'playwright-core');
 const root=process.cwd(),evidence=process.env.MAILUO_BROWSER_EVIDENCE;
@@ -51,7 +53,7 @@ async function openLayer(page,name){
 async function boot(browser,tag){
   const {dir:directory,sessionId}=await prepareSession(tag);
   const {createProjectServer}=await import(pathToFileURL(root+'/tools/local-project-server.mjs').href);
-  const server=await createProjectServer({root:directory,site:path.join(root,'apps/web-react/dist'),token:crypto.randomBytes(32).toString('hex')});
+  const server=await createProjectServer({root:directory,site:acceptanceSite,token:crypto.randomBytes(32).toString('hex')});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const address=`http://127.0.0.1:${server.address().port}/`;
   const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'});

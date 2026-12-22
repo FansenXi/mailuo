@@ -1,3 +1,4 @@
+import acceptanceSite from './acceptance-site.cjs';
 // Run after building the project. MAILUO_EDGE may name a Chromium executable.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -10,7 +11,7 @@ import {createProjectServer} from '../../tools/local-project-server.mjs';
 
 const sw=fileURLToPath(new URL('../..',import.meta.url));
 const root=await mkdtemp(join(tmpdir(),'mailuo-canvas-png-'));
-const server=await createProjectServer({root,site:join(sw,'apps/web-react/dist'),token:randomUUID()});
+const server=await createProjectServer({root,site:acceptanceSite,token:randomUUID()});
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 let browser;
 try{

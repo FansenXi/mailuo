@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -58,7 +60,7 @@ async function run() {
   const session = await new LocalProjectAuthority(root).open(bytes);
   const store = createNodeWorkspaceHistoryStore(path.join(root,session.sessionId,'history'));
   const read = async () => (await store.inspect()).record.serialized, before = await read();
-  const server = await createProjectServer({ root, site: process.env.MAILUO_TEST_SITE || path.join(sw,'apps/web-react/dist'), token: randomBytes(32).toString('hex') });
+  const server = await createProjectServer({ root, site: process.env.MAILUO_TEST_SITE || acceptanceSite, token: randomBytes(32).toString('hex') });
   await new Promise(r => server.listen(0,'127.0.0.1',r));
   let browser;
   try {

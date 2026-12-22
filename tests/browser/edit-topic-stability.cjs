@@ -1,4 +1,6 @@
 'use strict';
+const acceptanceSite=require('./acceptance-site.cjs');
+
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process');
 const {chromium}=require('playwright-core');
@@ -74,7 +76,7 @@ async function run(address,browser,file,viewport,tag,evidence){
  const evidence=process.env.MAILUO_BROWSER_EVIDENCE;if(evidence)fs.mkdirSync(evidence,{recursive:true});
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'mailuo-title-stability-'));const codec=await import('../../dist/project-files/src/index.js');
  const file=path.join(temp,'tree.mlproj'),raw=Buffer.from(JSON.stringify(workspace()));fs.writeFileSync(file,await codec.convertWorkspaceToCurrentProject(raw,{name:'标题布局验证',sourceName:'tree.json'}));
- const server=spawn(process.execPath,['tools/run-project-server.mjs'],{env:{...process.env,MAILUO_SERVICE_ROOT:path.join(temp,'sessions'),MAILUO_SERVICE_PORT:'0'},stdio:['ignore','pipe','pipe']});let browser;
+ const server=spawn(process.execPath,['tools/run-project-server.mjs'],{env:{...process.env,MAILUO_SERVICE_SITE:acceptanceSite, MAILUO_SERVICE_ROOT:path.join(temp,'sessions'),MAILUO_SERVICE_PORT:'0'},stdio:['ignore','pipe','pipe']});let browser;
  try{
   const localAddress=await new Promise((resolve,reject)=>{let text='';server.stdout.on('data',c=>{text+=c;if(text.includes('\n'))resolve(JSON.parse(text.split('\n')[0]).address)});server.stderr.on('data',c=>process.stderr.write(c));server.on('exit',c=>reject(Error(`server exit ${c}`)));});
   const address=process.env.MAILUO_TITLE_BASE_URL||localAddress;

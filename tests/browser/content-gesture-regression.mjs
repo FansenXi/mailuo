@@ -1,4 +1,5 @@
-// Run after npm run build:web with MAILUO_NEWTON_PROJECT set to the Newton project.
+import acceptanceSite from './acceptance-site.cjs';
+// Run after npm run build:acceptance with MAILUO_NEWTON_PROJECT set to the Newton project.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {createProjectServer} from '../../tools/local-project-server.mjs';
@@ -9,7 +10,7 @@ import {randomUUID} from 'node:crypto';
 const source=process.env.MAILUO_NEWTON_PROJECT;
 if(!source)throw Error('Set MAILUO_NEWTON_PROJECT to the Newton project');
 const root=await mkdtemp(join(tmpdir(),'mailuo-content-gesture-'));
-const server=await createProjectServer({root,site:resolve('apps/web-react/dist'),token:randomUUID()});
+const server=await createProjectServer({root,site:acceptanceSite,token:randomUUID()});
 await new Promise((ok,fail)=>server.on('error',fail).listen(0,'127.0.0.1',ok));
 const browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_CHROMIUM??'/usr/bin/chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
 try{
