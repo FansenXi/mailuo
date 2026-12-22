@@ -152,7 +152,7 @@ export async function run(ctx){
       feedback:either(text('正在核对端点','[aria-label="连线工具"]'),text('正在处理连线','[aria-label="连线工具"]'),text('已建立关系','[role="status"]')),
       complete:both(text('已建立关系','[role="status"]'),geom(3,manual))},()=>page.mouse.click(...xy));
     if(process.env.MAILUO_REQUIRE_DIRECT_LINK==='1'){
-      assert.deepEqual(linking.requests.map(r=>r.operation),['snapshot','commit-canvas-link']);
+      assert.deepEqual(linking.requests.map(r=>r.operation),['relation-candidates','commit-canvas-link']);
     }else if(process.env.MAILUO_REQUIRE_SHARED_CANVAS_READ==='1'){
       assert.deepEqual(linking.requests.map(r=>r.operation),['snapshot','preview-canvas-link','commit-canvas-link']);
     }

@@ -47,7 +47,12 @@ const digests=new WeakMap<WorkspaceData,string>();
 // carried into a subsequent direct edit. Never trust a receipt field alone.
 export function snapshotSha256(snapshot:RemoteProjectSnapshot):Promise<string>{
   const known=digests.get(snapshot.workspace);
-  return known?Promise.resolve(known):workspaceSha256(JSON.stringify(snapshot.workspace));
+  if(known)return Promise.resolve(known);
+  const {workspace}=snapshot;
+  return workspaceSha256(JSON.stringify(workspace)).then(digest=>{
+    if(hasFrozenJsonProof(workspace))digests.set(workspace,digest);
+    return digest;
+  });
 }
 
 // Called only with a private JSON.parse result or a detached delta applied

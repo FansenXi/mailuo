@@ -1,6 +1,7 @@
 import type {RelationEntity} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {readExchange, type Workspace} from '../../workspace';
+import {canvasLinkRequestIds} from '../../../../../packages/workspace-commands/src/canvas-link.js';
+import {addedWorkspaceRelation, readExchange, type Workspace} from '../../workspace';
 import type {CanvasLinkPending} from '../../useCanvasTools';
 import {isBlankCanvasLink} from '../../relation-semantic-form';
 import {ProjectEditOutcomeError} from '../../project-service';
@@ -170,8 +171,8 @@ export function createLinkDrawing({
         canCommit: () => pending.generation === relationChoiceGeneration.current,
       });
       if (selection.kind === 'new' || selection.id.startsWith('relation.default.')) {
-        const added = [...linked.editor.snapshot.relations.values()].filter((r) => !current.editor.snapshot.relations.has(r.id));
-        naming = added.length === 1 && nameNewLink(linked, added[0]);
+        const id = preview.direct ? canvasLinkRequestIds(preview.requestId).relationId : undefined;
+        naming = nameNewLink(linked, addedWorkspaceRelation(current, linked, id));
       }
     } finally {
       setCanvasCommitPending(false);

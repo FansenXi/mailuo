@@ -413,15 +413,27 @@ export class ProjectService {
     if(this.#remote!==remote||!this.choiceCurrent(choice)||ownsInput&&!ownsInput())throw Error('工作区已变化，请重新操作。');
     return {...preview,requestId};
   }
-  // The canvas needs a verified baseline even if no relation matches.
-  // Derive its candidates from that exact read, so a second request cannot
-  // serve a different set of relations from the one the user will confirm.
+  // A version alone cannot detect a replacement with the same revision.
+  // Couple the candidate list to the digest of the exact server read.
   async verifiedCanvasTarget(source:string,target:string){
-    const choice=this.choice();
-    const baseline=await this.verifiedSnapshot();
-    if(!this.choiceCurrent(choice)||!Array.isArray(baseline.relations))throw Error('工作区已变化，请重新选择。');
-    const candidates=relationCandidatesFor(baseline.relations,[source,target],true);
-    return {baseline,candidates};
+    const remote=this.#remote,choice=this.choice(),host=this.#host(),current=host.workspace;
+    const participants=[source,target];
+    if(!remote?.snapshot.capabilities?.verifiedRelationCandidates||!globalThis.crypto?.subtle){
+      const baseline=await this.verifiedSnapshot();
+      if(!this.choiceCurrent(choice)||!Array.isArray(baseline.relations))throw Error('工作区已变化，请重新选择。');
+      return {baseline,candidates:relationCandidatesFor(baseline.relations,participants,true)};
+    }
+    if(remote.pending)throw new ProjectEditOutcomeError('unknown');
+    const {snapshot}=remote;
+    if(!current||host.readOnly||!matchesSnapshot(current,snapshot))throw Error('工作区已变化，请重新选择。');
+    const [digest,result]=await Promise.all([snapshotSha256(snapshot),
+      remote.client.post<{workspaceSha256:string;candidates:RelationEntity[]}>('relation-candidates',{
+        expectedRevision:snapshot.revision,participants,canvas:true,verifyWorkspace:true,
+      })]);
+    if(this.#remote!==remote||remote.snapshot!==snapshot||remote.pending||this.#host().workspace!==current||
+        this.#host().readOnly||!this.choiceCurrent(choice)||!matchesSnapshot(current,snapshot)||
+        result.workspaceSha256!==digest||!Array.isArray(result.candidates))throw Error('工作区已变化，请重新选择。');
+    return {baseline:snapshot.workspace,candidates:result.candidates};
   }
   async relationCandidates(participants:string[],canvas:boolean):Promise<RelationEntity[]>{
     const remote=this.#remote,choice=this.choice();if(!remote)throw Error('项目服务尚未连接');

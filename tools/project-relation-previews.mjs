@@ -1,3 +1,4 @@
+import {workspaceDigest} from './commit-workspace.mjs';
 import {randomUUID} from 'node:crypto';
 import {requireJsonValue} from '../dist/workspace-commands/src/versioned-batch.js';
 import {inspectAuthoredDisplay} from '../dist/view-engine/src/index.js';
@@ -122,8 +123,10 @@ export async function previewRelationCreation({session, api, clientId, current},
 
 export async function relationCandidates({current}, input) {
   if (!Array.isArray(input.participants) || input.participants.some((id) => typeof id !== 'string')) throw Error('参与者无效');
-  const decoded = projectSession(current);
-  return relationCandidatesFor([...decoded.snapshot.relations.values()], input.participants, input.canvas);
+  // current is the checked, immutable history revision. Matching needs
+  // only its ordered relation rows, not a graph index or an editable copy.
+  const candidates = relationCandidatesFor(current.workspace.relations, input.participants, input.canvas);
+  return input.verifyWorkspace === true ? {workspaceSha256: workspaceDigest(current.workspace), candidates} : candidates;
 }
 
 export async function previewCanvasLink({session, api, clientId, current}, input) {

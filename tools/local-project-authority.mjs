@@ -40,7 +40,7 @@ const workspaceBoundModes=new Set(['direct-canvas-node','direct-canvas-link','di
 const encoder = new TextEncoder();
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => structuredClone(value);
-const serviceCapabilities=()=>({directFieldIntent:true,directCanvasNode:true,directRecordCreation:true,directSourceCreation:true,directLayerEdit:true,directCanvasLink:true,directPositionOffset:true,directPositionOffsetFreeze:true});
+const serviceCapabilities=()=>({directFieldIntent:true,directCanvasNode:true,directRecordCreation:true,directSourceCreation:true,directLayerEdit:true,directCanvasLink:true,verifiedRelationCandidates:true,directPositionOffset:true,directPositionOffsetFreeze:true});
 // Only the local HTTP adapter can pass these symbols. Every workspace given to
 // authorityReply comes directly from this authority's history API, which has
 // already validated and deeply frozen it. The adapter immediately serializes

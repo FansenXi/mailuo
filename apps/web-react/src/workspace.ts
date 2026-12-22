@@ -88,6 +88,19 @@ export function workspaceRelation(workspace: Workspace | null | undefined, id: s
   const row = workspace && privateGraph(workspace).relations.get(id);
   return row ? structuredClone(row) : undefined;
 }
+// Direct requests know their ID. A two-step preview may allocate its own
+// ID, so compare the two private indexes once and detach only the new row.
+export function addedWorkspaceRelation(before:Workspace,after:Workspace,expectedId?:string){
+  const prior=privateGraph(before).relations,next=privateGraph(after).relations;
+  if(next.size!==prior.size+1)return;
+  if(expectedId)return prior.has(expectedId)?undefined:workspaceRelation(after,expectedId);
+  let found:string|undefined;
+  for(const id of next.keys())if(!prior.has(id)){
+    if(found!==undefined)return;
+    found=id;
+  }
+  return found===undefined?undefined:structuredClone(next.get(found));
+}
 export function workspaceSource(workspace: Workspace | null | undefined, id: string) {
   const row = workspace && privateGraph(workspace).sources.get(id);
   return row ? structuredClone(row) : undefined;

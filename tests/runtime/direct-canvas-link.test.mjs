@@ -136,8 +136,17 @@ test('verified unambiguous target sends one authenticated link POST',async t=>{
   assert.deepEqual(checked.candidates,[]);const plan=await s.service.previewCanvasLink(intent,{ownsInput:()=>true});assert.equal(plan.direct,true);
   const result=await s.service.commitCanvasLink(plan),ids=canvasLinkRequestIds(plan.requestId);
   assert.equal(result.workspace.editor.snapshot.relations.get(ids.relationId).typeId,ids.typeId);
-  assert.deepEqual(s.calls.map(x=>x.operation),['snapshot','commit-canvas-link']);assert.equal(s.calls[1].body.direct,true);
+  assert.deepEqual(s.calls.map(x=>x.operation),['relation-candidates','commit-canvas-link']);assert.equal(s.calls[1].body.direct,true);
   assert.equal('previewId' in s.calls[1].body,false);
+});
+
+test('verified targets reject a different workspace at the same revision',async t=>{
+  const s=await httpFixture(t);
+  const snapshot=await s.opened.client.snapshot();
+  snapshot.workspace.external={other:true};
+  s.host.workspace=await s.service.bindRemote(s.opened.client,snapshot,snapshot.name);
+  await assert.rejects(s.service.verifiedCanvasTarget(s.seeded.sourceId,s.seeded.targetId),/工作区已变化/);
+  assert.equal(s.calls.at(-1).body.verifyWorkspace,true);
 });
 
 test('old services and explicit selections retain the preview round trip',async t=>{
@@ -219,7 +228,7 @@ test('multi-role existing relations are returned as candidates and block direct 
   const checked=await s.service.verifiedCanvasTarget(s.seeded.sourceId,s.seeded.targetId);assert.deepEqual(checked.candidates.map(x=>x.id),[relation.id]);
   const intent={...intentOf(s.seeded),selection:{kind:'type',id:type.id}};
   await assert.rejects(()=>s.authority.commitCanvasLink(s.peer.sessionId,s.peer.clientId,directLink(changed.workspace,3,intent)),/选择或补全/);
-  assert.deepEqual(s.calls.map(x=>x.operation),['snapshot']);
+  assert.deepEqual(s.calls.map(x=>x.operation),['relation-candidates']);
 });
 
 test('owner, input, workspace and permission changes during digest stop publication',async t=>{
