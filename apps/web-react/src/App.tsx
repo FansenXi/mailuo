@@ -1,40 +1,43 @@
-import {useFieldEdits,parseLiveField,ownField} from './useFieldEdits';
-import {useLiveEdits} from './useLiveEdits';
-import {sessionKey,useWorkspaceHistory} from './useWorkspaceHistory';
-import type {SearchBatchOption,SearchBatchGroup,BatchPositionGroup,LivePositionGroup,SinglePositionIntent,ContextGroup} from './edit-request';
-import {useCanvasSelection} from './useCanvasSelection';
+import {useFieldEdits, parseLiveField, ownField} from './useFieldEdits';
+import {sessionKey, useWorkspaceHistory} from './useWorkspaceHistory';
+import type {SearchBatchOption, SearchBatchGroup, BatchPositionGroup, SinglePositionIntent} from './edit-request';
 import {SourceLink} from './SourceLink';
 import {SourceSearch} from './SourceSearch';
-import {createEditActivity} from './edit-activity';
 import {ShareDialog} from './share/ShareDialog';
 import {AgentReview} from './AgentReview';
 import {useSessionRevision} from './useSessionRevision';
-import {EditButton,GuardedButton} from './EditButton';
-import {createPanelReader,displayLabels,type EditorPanelData} from './editor-panel-data';
-import {prepareEditRecovery,batchPositionDraftKey} from './edit-recovery';
+import {EditButton, GuardedButton} from './EditButton';
+import {displayLabels} from './editor-panel-data';
+import {prepareEditRecovery, batchPositionDraftKey} from './edit-recovery';
 import {evidenceStatusLabel} from './evidence-status';
-import {useCallback,useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react';
-import type {ChangeEvent,KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {SemanticProjector,type SemanticConfig} from '../../../packages/projection-engine/src/semantic.js';
-import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay,FieldDefinition,RelationEntity,RelationSemantic,RecordEntity,TypeDefinition,RelationTypeDefinition,GraphProjection,GraphSnapshot,ProjectedAuthoredBranch,ViewDefinition} from '../../../packages/core-model/src/index.js';
-import {emptyFieldSources,readFieldSources} from '../../../packages/core-model/src/field-sources.js';
-import {StructuralDependencyError,type CitationPreservingCopyRequest,type GraphDeletion} from '../../../packages/workspace-commands/src/index.js';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import type {ChangeEvent, KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {SemanticProjector, type SemanticConfig} from '../../../packages/projection-engine/src/semantic.js';
+import type {
+  AuthoredDisplayConfig, AuthoredViewNodeDisplay, FieldDefinition, RelationEntity, RelationSemantic,
+  RecordEntity, RelationTypeDefinition, GraphProjection, ProjectedAuthoredBranch, ViewDefinition
+} from '../../../packages/core-model/src/index.js';
+import {emptyFieldSources, readFieldSources} from '../../../packages/core-model/src/field-sources.js';
+import {StructuralDependencyError, type CitationPreservingCopyRequest, type GraphDeletion} from '../../../packages/workspace-commands/src/index.js';
 import {sameValue} from '../../../packages/workspace-commands/src/value-equality.js';
 import {type CanvasNodeTarget} from '../../../packages/workspace-commands/src/canvas-node-create.js';
-import {readExchange,showWorkspaceStart,materializeWorkspace,selectWorkspaceView,contextSaveProposal,workspaceRecord,workspaceRelation,workspaceSource,workspaceHas,type Workspace,type WorkspaceViewEdit} from './workspace';
-import {readingViews,otherLocations,readingLayerLabel} from './reading-views';
+import {
+  readExchange, materializeWorkspace, selectWorkspaceView, contextSaveProposal, workspaceRecord,
+  workspaceRelation, workspaceSource, workspaceHas, type Workspace, type WorkspaceViewEdit
+} from './workspace';
+import {readingViews, otherLocations, readingLayerLabel} from './reading-views';
 import {ViewManager} from './ViewManager';
-import {viewTitle,type ViewCollectionOperation} from '../../../packages/workspace-commands/src/view-collection.js';
-import {ReadingHistory,ReadingHistoryEntry} from './ReadingHistoryEntry';
+import {viewTitle, type ViewCollectionOperation} from '../../../packages/workspace-commands/src/view-collection.js';
+import {ReadingHistory, ReadingHistoryEntry} from './ReadingHistoryEntry';
 import {ReadingLocations} from './ReadingLocations';
-import {ReadingStep,ReadingAngles,ReadingReturn,ReadingRange} from './ReadingToolbar';
+import {ReadingStep, ReadingAngles, ReadingReturn, ReadingRange} from './ReadingToolbar';
 import homeMark from './brand/micro.svg';
 import {WorkspaceStart} from './WorkspaceStart';
 import type {ProjectPickerHandle} from './project-file-adapter';
-import {legacyPresentation,resolveRecordLabel} from './presentation';
+import {legacyPresentation, resolveRecordLabel} from './presentation';
 import {roleLabel} from '../../../packages/presentation-engine/src/role-label.js';
-import {edgePaintOf,prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
-import {useCanvasTools,type CanvasLinkPending,type RelationChoiceState} from './useCanvasTools';
+import {edgePaintOf, prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
+import {useCanvasTools, type CanvasLinkPending, type RelationChoiceState} from './useCanvasTools';
 import {SpatialWorkspace} from './spatial/SpatialWorkspace';
 import {downloadCanvasPng} from './spatial/canvas-png';
 import {visibleFocusLayer} from './spatial/focus-layer';
@@ -44,313 +47,316 @@ import {InstanceImportPanel} from './InstanceImportPanel';
 import {PublishedTypes} from './PublishedTypes';
 import {SchemaImportPanel} from './SchemaImportPanel';
 import {RelationSchemaPanel} from './RelationSchemaPanel';
-import {completeFields,FieldDefinitionEditor,type EditableField} from './FieldDefinitionEditor';
-import {disambiguateOptions,ReferenceSelect,type ReferenceOption} from './ReferenceSelect';
-import {RelationRolePicker,roleAction} from './RelationRolePicker';
-import {formBindings,referenceBindingsFor} from './relation-form-bindings';
+import {completeFields, FieldDefinitionEditor} from './FieldDefinitionEditor';
+import {disambiguateOptions, ReferenceSelect, type ReferenceOption} from './ReferenceSelect';
+import {RelationRolePicker, roleAction} from './RelationRolePicker';
+import {formBindings, referenceBindingsFor} from './relation-form-bindings';
 import {FieldLiterature} from './FieldLiterature';
-import {referenceDisplay,relationDisplayBindings} from '../../../packages/view-engine/src/relation-display-bindings.js';
-import {directPair,samePair,isBlankCanvasLink,participantNames} from './relation-semantic-form';
-import {SemanticEditor,RelationChoiceDialog,type SemanticDraft} from './SemanticEditor';
+import {referenceDisplay, relationDisplayBindings} from '../../../packages/view-engine/src/relation-display-bindings.js';
+import {directPair, samePair, isBlankCanvasLink, participantNames} from './relation-semantic-form';
+import {SemanticEditor, RelationChoiceDialog} from './SemanticEditor';
 import {DisplaySemantics} from './DisplaySemantics';
-import {changedAppearances,relationAtDisplay,scopeEdit,type SemanticLocation,type VisibilityChoice} from './semantic-visibility';
-import {SemanticDetails,collectRelationEvidence} from './RelationDetails';
+import {changedAppearances, relationAtDisplay, scopeEdit, type SemanticLocation, type VisibilityChoice} from './semantic-visibility';
+import {SemanticDetails, collectRelationEvidence} from './RelationDetails';
 import {ReadingConnection} from './ReadingConnection';
-import {ComparisonBodies,ReadingObservations} from './ReadingObservations';
+import {ComparisonBodies, ReadingObservations} from './ReadingObservations';
 import {openingReadingLayer} from './reading-entry';
-import {captureComparison,restoreComparison,type ComparisonPlace} from './comparison-place';
+import {captureComparison, restoreComparison} from './comparison-place';
 import {useReadingInspection} from './useReadingInspection';
-import {RecordReading,RecordSources,recordLinks,recordHasReadableContent} from './RecordReading';
+import {RecordReading, RecordSources, recordLinks, recordHasReadableContent} from './RecordReading';
 import {ReadingDestinations} from './ReadingDestinations';
-import {InspectPanel,type InspectSelection} from './InspectPanel';
+import {InspectPanel, type InspectSelection} from './InspectPanel';
 import {CitationEvidence} from './CitationEvidence';
 import type {CitationActions} from './CitationComposer';
-import {readWorkspaceCitations,type CitationEdit} from './citation-workspace';
-import {EditorShelf,WindowMenu,useWorkspacePanel,useEditorLayout} from './WorkspacePanels';
-import {useWritingWindows,type WritingWindow} from './useWritingWindows';
-import {readWorkLocation,rememberWorkLocation,rememberWorkCamera,maxReadingVisits,type ReadingResume} from './work-location';
-import {watchEditResumeFocus} from './edit-resume-focus';
-import {readPinnedWindows,writePinnedWindows} from './pinned-window-storage';
+import {readWorkspaceCitations, type CitationEdit} from './citation-workspace';
+import {EditorShelf, WindowMenu, useWorkspacePanel} from './WorkspacePanels';
+import {type WritingWindow} from './useWritingWindows';
+import {readWorkLocation, rememberWorkLocation, rememberWorkCamera, maxReadingVisits, type ReadingResume} from './work-location';
+import {readPinnedWindows, writePinnedWindows} from './pinned-window-storage';
 import {WritingDialog} from './WritingDialog';
-import type {SourcePage,WritingSession,WritingEdit} from './topic-writing';
-import type {CitationLocator,SourceVersionEntity} from '../../../packages/citation-engine/src/index.js';
+import type {SourcePage, WritingSession, WritingEdit} from './topic-writing';
+import type {CitationLocator, SourceVersionEntity} from '../../../packages/citation-engine/src/index.js';
 import {StartFromSource} from './SourceComparison';
-import {SourceTextInput,type SourceFileState} from './SourceTextInput';
+import {SourceTextInput} from './SourceTextInput';
 import {SourceVersionEditor} from './SourceVersionEditor';
 import {RecordPositionPanel} from './RecordPositionPanel';
-import {draftNeedsDecision,type EditorDraftIntent,type EditorDraftOwner} from './editor-draft-coordinator';
-import {changedInputPaths,mergeLiveInput,LiveInputValidationError,type LiveInputReceipt} from './live-input-coordinator';
-import {applyLiveStyle,inspectLiveStyle,mergeLiveStyle,type LiveStyleAnchor,type LiveStyleOperation} from '../../../packages/workspace-commands/src/live-style-intent.js';
-import {prepareViewInput,recoverViewInput} from './live-view-input';
-import {inspectLiveContextPin,type LiveContextPin} from './live-context-pin';
+import {type EditorDraftOwner} from './editor-draft-coordinator';
+import {changedInputPaths, mergeLiveInput, LiveInputValidationError, type LiveInputReceipt} from './live-input-coordinator';
+import {applyLiveStyle, inspectLiveStyle, mergeLiveStyle, type LiveStyleAnchor, type LiveStyleOperation} from '../../../packages/workspace-commands/src/live-style-intent.js';
+import {prepareViewInput, recoverViewInput} from './live-view-input';
+import {inspectLiveContextPin, type LiveContextPin} from './live-context-pin';
 import {LocalCheckpointMenu} from './LocalCheckpointMenu';
-import {ProjectExitDialog,type ProjectDestination} from './ProjectExitDialog';
+import {ProjectExitDialog, type ProjectDestination} from './ProjectExitDialog';
 import {ProjectFileControls} from './ProjectFileControls';
-import {ProjectTitle,useProjectName} from './ProjectTitle';
-import {parseFieldValue,fieldText,applyFieldDraft,FieldInput} from './EditorFields';
-import {deletionCitationSummary,getName,referenceText} from './record-labels';
-import {ProjectService,ProjectEditOutcomeError,type ProjectServiceHost,type FieldIntent,type ProjectCopyPreview,type ProjectDisplayDeletionPreview,type ProjectRecordsDeletionPreview,type ProjectRecordDeletionPreview,type ProjectRelationDeletionPreview,type ProjectParticipantPreview,type ProjectContextPreview,type ProjectInitialLayer} from './project-service';
-import {ProjectClient,type RemoteProjectSnapshot} from './project-client';
-import {ContextRestoreConflict,isContextRestoreConflict} from './context-restore-conflict';
-import {VisibleRelationFinder,matchingRelations,type VisibleRelationChoice} from './VisibleRelationFinder';
-import {useAuthoredCanvas,useVersionedAuthoredCanvas} from './useAuthoredCanvas';
+import {ProjectTitle, useProjectName} from './ProjectTitle';
+import {parseFieldValue, fieldText, applyFieldDraft, FieldInput} from './EditorFields';
+import {deletionCitationSummary, getName, referenceText} from './record-labels';
+import {
+  ProjectService, ProjectEditOutcomeError, type ProjectChoice, type ProjectServiceHost, type FieldIntent,
+  type ProjectCopyPreview, type ProjectParticipantPreview
+} from './project-service';
+import {ProjectClient, type RemoteProjectSnapshot} from './project-client';
+import {ContextRestoreConflict, isContextRestoreConflict} from './context-restore-conflict';
+import {VisibleRelationFinder, matchingRelations, type VisibleRelationChoice} from './VisibleRelationFinder';
+import {useAuthoredCanvas, useVersionedAuthoredCanvas} from './useAuthoredCanvas';
 import {resolveSelectedDisplay} from './canvas-selection-resolver';
 import {SPACE_ZOOM_THRESHOLD} from './spatial/interaction/space-zoom';
-import {advanceLayerReading,focusReadingBand,layerReadingBand,canUseLayerNavigation,type LayerWorkspaceMode} from './layer-input-mode';
+import {advanceLayerReading, focusReadingBand, layerReadingBand, canUseLayerNavigation} from './layer-input-mode';
 import {moveRelationEvidence} from './move-evidence-preview';
-import {AuthoredLayerEditor,authoredNodeDisplayName,type LayerEditorAction} from './AuthoredLayerEditor';
+import {AuthoredLayerEditor, authoredNodeDisplayName, type LayerEditorAction} from './AuthoredLayerEditor';
 import {reviewAutomaticLayer} from './automatic-layer-review';
-import {AuthoringLayerList,type AuthoringLayerContent} from './AuthoringLayerList';
-import {layerAfterTemporaryExit,temporaryLayerIds} from './AuthoringLayerListState';
-import {liveDisplaySelection,planEditDisplayFocus,projectedLayerSelection,resolveEditSelection,recordAppearances,selectedLayers} from './edit-display-focus';
-import {planAuthoringLayerFocus,type AuthoringLayerFocusPlan} from './authoring-layer-focus';
-import {CanvasCreationSession,CanvasCreationHandoff,type HandoffHandle,type CanvasCreationHandle,type CanvasCreateDraft} from './CanvasCreationSession';
+import {AuthoringLayerList, type AuthoringLayerContent} from './AuthoringLayerList';
+import {layerAfterTemporaryExit, temporaryLayerIds} from './AuthoringLayerListState';
+import {
+  liveDisplaySelection, planEditDisplayFocus, projectedLayerSelection, resolveEditSelection, recordAppearances,
+  selectedLayers
+} from './edit-display-focus';
+import {planAuthoringLayerFocus} from './authoring-layer-focus';
+import {CanvasCreationSession, CanvasCreationHandoff, type CanvasCreateDraft} from './CanvasCreationSession';
 import {LayerCopyPanel} from './LayerCopyPanel';
 import {RecordFusionPanel} from './RecordFusionPanel';
-import {fusionRecordTypes,fusionRole} from './fusion-comparison';
+import {fusionRecordTypes, fusionRole} from './fusion-comparison';
 import {similarRecordNames} from './record-similarity';
 import {readRecordSeparation} from '../../../packages/workspace-commands/src/record-separation.js';
 import {CutPastePanel} from './CutPastePanel';
 import {AuthoredEdgeStylePanel} from './AuthoredEdgeStylePanel';
 import {AuthoredNodeStylePanel} from './AuthoredNodeStylePanel';
-import {indexSearchDisplays,otherReadingTargets,allSearchTitles,groupSearchResults,type ReadingSearchTarget} from './search-displays';
-import {SearchRecordGroup,OtherReadingResult} from './SearchRecordGroup';
-import {authoredNodeHeading,authoredNodeLabel,buildAuthoredCanvasNodeStyles,resolveAuthoredNodePaint} from './authored-node-styles';
+import {
+  indexSearchDisplays, otherReadingTargets, allSearchTitles, groupSearchResults, type ReadingSearchTarget
+} from './search-displays';
+import {SearchRecordGroup, OtherReadingResult} from './SearchRecordGroup';
+import {authoredNodeHeading, authoredNodeLabel, buildAuthoredCanvasNodeStyles, resolveAuthoredNodePaint} from './authored-node-styles';
 import {searchRecords} from './search-fields';
 import type {SchemaStyleImpact} from '../../../packages/workspace-commands/src/schema-style-impact.js';
-import {sharedDirectHit,type RelationLineHit} from './network-display';
-import {parseContextProjectionConfig,projectContextAtScale,resolveMacroRegion,type ResearchContextDocument} from '../../../packages/context-engine/src/index.js';
+import {sharedDirectHit, type RelationLineHit} from './network-display';
+import {projectContextAtScale, resolveMacroRegion, type ResearchContextDocument} from '../../../packages/context-engine/src/index.js';
 import {adjacencyProjection} from '../../../packages/projection-engine/src/index.js';
-import {AUTHORED_DISPLAY_KEY,authoredLayerLayoutMode,automaticLayerConfirmation,authoredReadingRoutes,readAuthoredDisplay,inspectAuthoredDisplay,updateCanvasSelection,type CanvasSelectionItem} from '../../../packages/view-engine/src/index.js';
-import {useReducedMotion} from './spatial/motion-config';
-import {nextReadingRoute,scopedReading,overviewReading,canvasReading,layeredReading,hasReadingStack,nodeDisplayRenderId,relationDisplayRenderId,planPreviewReading,readingContextOf,spatialReading,type ReadingScope,type PreviewReadingPlan} from './preview-reading';
+import {
+  AUTHORED_DISPLAY_KEY, authoredLayerLayoutMode, automaticLayerConfirmation, authoredReadingRoutes,
+  readAuthoredDisplay, inspectAuthoredDisplay, updateCanvasSelection, type CanvasSelectionItem
+} from '../../../packages/view-engine/src/index.js';
+import {
+  nextReadingRoute, scopedReading, overviewReading, canvasReading, layeredReading, hasReadingStack,
+  nodeDisplayRenderId, relationDisplayRenderId, planPreviewReading, readingContextOf, spatialReading,
+  type ReadingScope
+} from './preview-reading';
 import {withReadingTrail} from './preview-trail';
-import {emptyVisits,pushVisit,visitsFrom,takeVisits,visitAt,visitsArray,filterVisits,type VisitStack} from './visit-stack';
+import {emptyVisits, pushVisit, visitsFrom, takeVisits, visitAt, visitsArray, filterVisits} from './visit-stack';
 import {isSubmitEnter} from './keyboard-submit';
-import type {CanvasBlankCreation,CanvasNodeDrag,CanvasPlacement,DisplayPick,ReadingContext,SpatialHandle,CameraStateSnapshot as SpatialCameraSnapshot} from './spatial/contracts';
+import type {
+  CanvasBlankCreation, CanvasNodeDrag, CanvasPlacement, ReadingContext,
+  CameraStateSnapshot as SpatialCameraSnapshot
+} from './spatial/contracts';
 import './style.css';
 import './workbench.css';
 import {useTopicTools} from './TopicTools';
 import {collapsedTopicDisplays} from '../../../packages/view-engine/src/topic-hierarchy.js';
-import {useWorkbenchShortcuts} from './useWorkbenchShortcuts';
 import {EditMenu} from './EditMenu';
-import {canvasEditShortcut,type CanvasEdits} from './canvas-edit-shortcuts';
-import {DisplayRemovalSummary,RecordTopicImpact,RecordRelationImpact} from './DisplayRemovalSummary';
+import {canvasEditShortcut, type CanvasEdits} from './canvas-edit-shortcuts';
+import {DisplayRemovalSummary, RecordTopicImpact, RecordRelationImpact} from './DisplayRemovalSummary';
 import {useLayoutConfirmation} from './useLayoutConfirmation';
-import {useCanvasDialogFocus,hasVisibleDialog} from './useCanvasDialogFocus';
+import {hasVisibleDialog} from './useCanvasDialogFocus';
 import {CanvasRenameDialog} from './CanvasRenameDialog';
 import type {TopicDraftSnapshot} from './topic-draft-queue';
-import {WorkbenchMenu,useMenuKeys} from './WorkbenchMenu';
+import {WorkbenchMenu} from './WorkbenchMenu';
 import {ProjectMenus} from './ProjectMenus';
 import './workbench-menus.css';
-import {useDismissiblePopup} from './use-dismissible-popup';
+import {type Mode, type ModeContinuation, type SelectOptions, type PreviewEditTarget, type PreviewRelationTarget, type LayerEditorIntent} from './workbench/navigation/selection-types';
+import {type LayerVisit, type VisitFrame, type LayerCamera} from './workbench/reading/visit-types';
+import {editFailureMessage, relationFailureMessage} from './workbench/project/failures';
+import {workspaceViewScope} from './workbench/project/view-scope';
+import {type ViewEdit, type Point} from './workbench/canvas/coordinates';
+import {batchDraftKey} from './workbench/search/batch-key';
+import {defaultRecordTypeFields} from './workbench/schema/initial-fields';
+import {buildFieldReferenceOptions} from './workbench/records/reference-options';
+import {useSessionState} from './workbench/project/useSessionState';
+import {useDockState} from './workbench/panels/useDockState';
+import {useFilesState} from './workbench/project/useFilesState';
+import {useDraftsState} from './workbench/drafts/useDraftsState';
+import {useTransitionsState} from './workbench/navigation/useTransitionsState';
+import {useSelectionState} from './workbench/canvas/useSelectionState';
+import {useCreationState} from './workbench/canvas/useCreationState';
+import {useClipboardState} from './workbench/canvas/useClipboardState';
+import {usePositionsState} from './workbench/canvas/usePositionsState';
+import {useViewportState} from './workbench/canvas/useViewportState';
+import {useSearchFormState} from './workbench/search/useSearchFormState';
+import {useLayersState} from './workbench/layers/useLayersState';
+import {useStylesState} from './workbench/layers/useStylesState';
+import {useReaderState} from './workbench/reading/useReaderState';
+import {useRecordsState} from './workbench/records/useRecordsState';
+import {useRelationsState} from './workbench/relations/useRelationsState';
+import {useLineSelectionState} from './workbench/relations/useLineSelectionState';
+import {useSchemaFormState} from './workbench/schema/useSchemaFormState';
+import {useSourcesState} from './workbench/sources/useSourcesState';
+import {useResearchState} from './workbench/context/useResearchState';
+import {useDeletionState} from './workbench/canvas/useDeletionState';
+import {useFeedbackState} from './workbench/project/useFeedbackState';
+import {useFusionState} from './workbench/records/useFusionState';
+import {useLiveState} from './workbench/drafts/useLiveState';
+import {useCatalogState} from './workbench/project/useCatalogState';
 
-// Selecting another project resource can replace an unapplied draft even
-// when both resources use the same editor. Keep that intent through retries.
-type PreviewRelationTarget={relationId:string;renderId:string;layerId:string};
-type PreviewEditTarget={node:AuthoredViewNodeDisplay}|PreviewRelationTarget;
-type ModeContinuation=(()=>void)|{select:()=>void};
-type Mode='explore'|'record'|'relation'|'schema'|'source'|'context'|'position';
-function relationFailureMessage(error:unknown,editing:boolean):string{
-  if(error instanceof ProjectEditOutcomeError)return error.message;
-  const prefix=editing?'关系修改未保存':'关系未建立';
-  if(error instanceof StructuralDependencyError){
-    console.warn('关系变更的结构依赖诊断',error.diagnostics);
-    const target=error.impact==='binding'?'原来的参与者或显示':error.impact==='removal'?'将要移除的显示或分支':'本次修改的参与者或显示';
-    return `${prefix}：项目中的附加数据可能仍关联${target}，请先检查相关数据。输入仍然保留。`;
-  }
-  return `${prefix}：${error instanceof Error?error.message:String(error)}`;
-}
-function editFailureMessage(error:unknown,fallback:string):string{return error instanceof ProjectEditOutcomeError?error.message:fallback;}
-type Point={x:number;y:number};
-function workspaceViewScope(key:string,sessionId:string|undefined,workspace:Workspace,viewId=workspace.view.id){
-  return JSON.stringify([key,sessionId,workspace.id,viewId]);
-}
-type SelectOptions={discardPosition?:boolean;afterLive?:boolean;discardLiterature?:boolean;fromSearch?:boolean;pick?:'select'|'center'};
-type ReadingDock={search:string;dockTab:'layers'|'search'|'topics'};
-type ReadingSession={viewScope:string;layerId?:string;scope:ReadingScope;fromFile:boolean;hierarchy:boolean;details?:boolean};
-type VisitFrame={
-  viewId:string;reader?:ReadingSession;expanded?:boolean;location?:string;
-  viewScope:string;recordId:string;renderId?:string;layerId:string;selection:CanvasSelectionItem[];
-  searchPicked:string[];camera:LayerCamera;wholeEditingLayerId?:string;
-  revealedLayerId?:string;sourceDisplayId?:string;focus?:{displayId:string;recordId:string};dock?:ReadingDock;focusContextRenderIds?:ReadonlySet<string>;
-};
-// Only authored travel draws a route. Every change of reading occurrence can be retraced.
-type LayerVisit=VisitFrame&(
-  {kind:'route';direction:'enter'|'exit';landingDisplayId:string}|{kind:'lookup'|'inspect'}
-);
-type LayerCamera={mode:'3d';state:SpatialCameraSnapshot};
-type ContextVisit={sectionId:string;recordId:string;scope?:string;renderId?:string;selection?:CanvasSelectionItem[];camera?:SpatialCameraSnapshot};
-type PendingAuthoringLayerFocus={viewScope:string;layerId:string;plan:AuthoringLayerFocusPlan;cached?:LayerCamera};
-const batchDraftKey=(session:string,viewId:string,options:SearchBatchOption[])=>JSON.stringify([session,viewId,options.map(option=>[option.key,[...option.recordIds].sort()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))]);
-type ViewEdit={input:LiveInputReceipt<string>;cancel:boolean;onApplied?:()=>void}|{input?:never;viewId:string;operations:unknown[]};
-type LayerEditorIntent={focusName?:boolean;recordId?:string;focusReference?:'record'|'relation'};
-type ParticipantReviewState={workspace:Workspace;key:string;draftRevision:number;draft:RelationEntity;plan:ProjectParticipantPreview;choices:Record<string,string>;saving?:boolean;error?:string};
-type TemporaryReveal={
-  recordId:string;layerId?:string;selected:string;selectedRelationId:string;selectedRelationRenderId?:string;relationPanelSide:'left'|'right';
-  contextId:string;contextView?:{contextId:string;viewId:string};unitScope?:{contextId:string;sectionId:string};
-  unitTrail:ContextVisit[];entryAnchor:string;
-  zoom:number;
-  camera:{mode:'3d';state:SpatialCameraSnapshot};
-};
-const defaultRecordTypeFields=():EditableField[]=>[{key:0,id:'name',label:'名称',dataType:'string',required:true}];
 function App(){
+  const session = useSessionState();
+  const dock = useDockState({session});
+  const files = useFilesState();
+  const drafts = useDraftsState();
+  const transitions = useTransitionsState();
+  const selection = useSelectionState();
+  const creation = useCreationState();
+  const clipboard = useClipboardState();
+  const positions = usePositionsState();
+  const viewport = useViewportState();
+  const searchForm = useSearchFormState();
+  const layers = useLayersState();
+  const styles = useStylesState();
+  const reader = useReaderState({dock});
+  const records = useRecordsState();
+  const relations = useRelationsState();
+  const lineSelection = useLineSelectionState();
+  const schemaForm = useSchemaFormState();
+  const sources = useSourcesState({session, transitions});
+  const research = useResearchState({session, transitions});
+  const deletion = useDeletionState();
+  const feedback = useFeedbackState({session});
+  const fusion = useFusionState({files});
+  const live = useLiveState({session, dock});
+  const catalog = useCatalogState({session});
+
+  const {
+    touchEditorDraft, editorDraftDirtyBaseRef, syncEditorDraftDirty, setEditorDraftDirty, draftClock,
+    editorDraftDirtyRef, editorDraftDirty, advanceDraftClock, lastNonStyleDraft, requestDraftAction,
+    clearLiteratureDrafts, literatureDraftsRef, setConfirmedLiterature, markEditorDraft, editorDraftRevision,
+    changeLiteratureDraft, pendingDraftAction, setPendingDraftAction, continueDraft, literatureDrafts,
+    confirmedLiterature
+  } = drafts;
+  const {
+    canvasCreateDraftRef, setCanvasCreateConfirmed, setCanvasCreateDraftValue, canvasCreateDraft,
+    setRecordCreationLayer, creationSession, recordCreationLayer, creationHandoff, canvasCreateConfirmed
+  } = creation;
+  const {
+    mode, modeRef, transitionIntent, changeModeRef, setMode, chooseSearchResultRef, chooseSearchDisplayRef,
+    selectCanvasRecordRef, selectAuthoringLayerRef, requestNavigationRef, changeWorkspaceViewRef
+  } = transitions;
+  const {
+    layerEditorOpen, layerHistoryDraft, layerUntrackedDraft, layerOtherHistoryDraft, layerPositionOtherDraft,
+    layerWorkspaceMode, setLayerEditor, setLayerVisits, setRouteReveal, setEditingReveal, layerCameraCache,
+    layerSelectionCache, pendingAuthoringLayerFocus, pendingLayerFocus, pendingLayerReturn,
+    setAuthoringLayerId, setLayerWorkspaceMode, authoringLayerId, setFocusContextRenderIds, authoringLayerRef,
+    routeReveal, editingReveal, layerVisits, setInitialLayerPreview, skipAuthoringFocus, focusContextRenderIds,
+    layerActivity, initialLayerPreview, layerEditor, setLayerHistoryDraft, setLayerOtherHistoryDraft,
+    setLayerPositionOtherDraft, setLayerUntrackedDraft
+  } = layers;
+  const {
+    stylePanelOpen, nodeStyleOpen, nodeHistoryDraft, edgeHistoryDraft, setStylePanelOpen, setNodeStyleOpen,
+    setRequestedStyle, requestedStyle, setEdgeHistoryDraft, setNodeHistoryDraft
+  } = styles;
+  const {
+    copyPanelOpen, cutPanelOpen, setCutMark, setCutPanelOpen, setCopyDisplayIds, cutMark, cutPreviewView,
+    cutPreviewSelection, branchActivity, copyPlanRef, copyDisplayIds
+  } = clipboard;
+  const {fusionSelection, setFusionSelection, fusionDraftDirty, setFusionDraftDirty} = fusion;
+  const {
+    setProjectPanelOpen, projectPreparing, setPendingNavigation, importChoiceRevision, importChoiceDraft,
+    fileInput, setPendingImportFile, pendingImportFile, setProjectPreparing, allowNavigation,
+    pendingNavigation, projectPanelAnchor, projectPanelOpen, fileKeys, sharing, setSharing, projectPanelRef
+  } = files;
+  const {
+    positionHistoryDraft, batchPositionGroup, positionDisplayId, livePositionGroups, setPositionHistoryDraft,
+    setPlacingPosition, setPositionDisplayId, batchOffsetX, setBatchOffsetX, batchOffsetY, setBatchOffsetY,
+    batchPositionExpanded, setBatchPositionOpen, blockedPositionGroups, recoveredPositionGroups,
+    placingPosition, setBatchPositionDraftRevision
+  } = positions;
+  const {
+    contextHistoryDraft, liveContextGroups, resumedContext, restoringContext, contextRestoreTarget,
+    setQueuedRestoreChoice, queuedRestoreChoice, contextContentDirtyRef, contextDraftTarget, contextId,
+    contextDraftDirtyRef, reportContextDraft, setContextId, setUnitScope, setUnitTrail, setEntryAnchor,
+    contextPolicy, setContextEntry, contextEntry, context, scopedSection, unitTrail, entryAnchor, unitScope,
+    restoreWriting, contextRestoreDraftGuard, setRequestedPin, contextRestorePlans, setRestoreWriting,
+    requestedPin
+  } = research;
+  const {
+    latestWorkspace, revisionClock, workspace, workspaceCacheKey, projectReadOnly, setWs, currentSession,
+    draftSession, projectSessionId, ws, cacheKeyRef, checkpointTarget, setReadonlyCheckpointNotice,
+    setWorkspaceCacheKey, setProjectSessionId, setProjectReadOnly, importedDuringStartup, pendingResumeFocus,
+    resumeFocusGuard, setStartPage, startPage, setStartupError, revision, projectWriteContext,
+    setExternalRevision, setServiceUnavailable, setWorkspace, externalRevision, serviceUnavailable,
+    refreshFileState, readonlyCheckpointNotice, startupError
+  } = session;
+  const {
+    recordDraftTargetRef, typeIdRef, recordDraftTarget, setValues, setRecordDraftTarget, setTypeId,
+    preserveRecoveredRecordDraft, typeId, focusDraftCache, focusDraftKey, values, createRecordButton,
+    firstNodeName
+  } = records;
+  const {
+    editingRelationRef, relationTypeRef, semanticDraft, savingRelationRef, setActiveRelationRole,
+    editingRelation, setRelationValues, setEditingRelation, setRelRoles, setRelationType, relationType,
+    activeRelationRole, relationDisplayChoices, setSemanticDraft, setRelationDisplayChoices, relRoles,
+    setRelationError, setRelationParticipantNotice, savingRelation, setParticipantReview, relationValues,
+    participantReview, activeParticipantReview, setSavingRelation, relationParticipantNotice, relationError
+  } = relations;
+  const {
+    editingSourceRef, editingSource, setSourceTitle, setSourceUri, setEditingSource, recentSource,
+    sourceFileRead, setSourceFile, setSourceText, sourceText, sourceTitle, sourceFile, sourceImport, sourceUri,
+    setRecentSource, createSourceButton, sourceComposer, newSourceOpen, catalogEntry
+  } = sources;
+  const {
+    searchBatchGroup, focusSearchOnOpen, knowledgeSearch, setRelationsOnly, search, batchGroups,
+    setActiveBatch, recoveredBatchGroup, setBatchFieldRaw, setSearchPicked, reveal, setSearch, setReveal,
+    lookupOrigin, setPendingSearchEnter, setBatchFieldKeys, activeBatch, searchPicked, currentSearch,
+    pendingRevealFocus, pendingRevealRestore, activeBatchRef, relationsOnly, batchFieldKeys,
+    pendingSearchEnter, batchFieldRaw
+  } = searchForm;
+  const {
+    liveInputs, recoveredLiveDraft, hasBatchPositionDraft, invalidSearchBatchValues, liveQueue,
+    refreshLiveInputs, scheduleInput, liveFailures, invalidPositionValues, pinInputs, livePendingRef,
+    contextInputs, edits, batchPositionDrafts, invalidSourceValues, livePending, invalidRecordValues,
+    invalidRelationValues, inputResume, trackResume, trackPublication, invalidLayerNames, pendingBannerItems,
+    canvasInputs, liveInputRevision
+  } = live;
+  const {setNotice, notice} = feedback;
+  const {
+    canvasSelectionRef, selected, selectedRecordRef, replaceSelection, canvasSelectionScope, canvasSelection,
+    selectedNodeRenderId, selectRecordId, linkPick, setLinkPick
+  } = selection;
+  const {
+    editors, dockTab, setDockTab, editorHierarchy, setHierarchyPlace, inspectorPlace, setInspectorPlace,
+    restoredPinsSession, layout, composingInput, hierarchyPlace, shortcuts, setSaveHost, checkpointHost,
+    inspectOpen, setInspectOpen, saveHost, setCheckpointHost, narrow, reducedMotion, setTopicHost,
+    setSemanticEditHost, semanticEditHost, topicHost
+  } = dock;
+  const {
+    hierarchyOpen, previewReading, showReadingDock, setPick, setExpandedSummary, pendingComparison,
+    previewEditSnapshot, setPreviewReading, pick, comparisonBody, detailsOpen, expandedSummary
+  } = reader;
+  const {editorData, snapshot, wsSnapshot, panelData} = catalog;
+  const {
+    latestLine, setRelationSelection, setRelationLineChoices, setRemovingBranch, relationFinderSelection,
+    setRelationPanelSide, selectedRelationId, relationInspector, selectedRelationRenderId, relationSelection,
+    relationLineChoices, removingBranch, relationPanelSide
+  } = lineSelection;
+  const {
+    setDeletePrompt, selectionDeleteBusy, selectionDelete, deletePrompt, setSelectionDelete, deleteBusy,
+    setDeleteBusy, selectionConfirmation, deletionConfirmation
+  } = deletion;
+  const {
+    typeTarget, setTypeTarget, schemaTargetId, recordTypeFields, setSchemaTargetId, setNewLabel,
+    setRecordTypeFields, setMigrationDefaults, setConfirmSchemaDrop, setSuppressSchemaReminder,
+    confirmSchemaDrop, schemaReview, newLabel, migrationDefaults, suppressSchemaReminder
+  } = schemaForm;
+  const {
+    setZoom, pendingWorkCamera, latestNodeDisplay, openEditingView, spatialReady, spatialControls,
+    pendingPanelFocus, zoom, displayReveal, topicCanvas, setSpatialReady
+  } = viewport;
+
   const {confirmPositionChange,confirmManualLayout,layoutDialog}=useLayoutConfirmation();
-  const checkpointTarget=useRef((()=>{const query=new URLSearchParams(location.search),sessionId=query.get('project-session');
-    return sessionId&&query.has('checkpoint')?{sessionId,id:query.get('checkpoint')??''}:undefined;})());
-  const [topicHost,setTopicHost]=useState<HTMLDivElement|null>(null);
-  const [semanticEditHost,setSemanticEditHost]=useState<HTMLSpanElement|null>(null);
-  const [checkpointHost,setCheckpointHost]=useState<HTMLSpanElement|null>(null);
-  const [saveHost,setSaveHost]=useState<HTMLSpanElement|null>(null);
-  const layout=useEditorLayout();
-  const {place:hierarchyPlace,move:setHierarchyPlace}=layout.hierarchy;
-  const {place:inspectorPlace,move:setInspectorPlace}=layout.inspector;
-  const editorHierarchy=hierarchyPlace!=='hidden';
-  const [relationsOnly,setRelationsOnly]=useState(false);
-  const [dockTab,setDockTab]=useState<ReadingDock['dockTab']>('layers');
-  const edits=useLiveEdits();
-  const {liveInputs,invalidSearchBatchValues,batchPositionDrafts,pinInputs,invalidRecordValues,invalidRelationValues,
-    invalidSourceValues,invalidLayerNames,contextInputs,canvasInputs,invalidPositionValues,livePending,livePendingRef,
-    liveQueue,liveFailures,liveInputRevision,refreshLiveInputs,scheduleInput,trackResume,trackPublication}=edits;
-  const [startPage,setStartPage]=useState(()=>showWorkspaceStart());
-  const resumeFocusGuard=useRef<ReturnType<typeof watchEditResumeFocus>|undefined>(undefined);
-  const pendingResumeFocus=useRef<{scope:string;session:string;viewId:string;recordId:string;displayId:string;layerId:string;renderId:string}|undefined>(undefined);
-  useLayoutEffect(()=>{
-    if(startPage||!new URL(window.location.href).searchParams.has('project-session'))return;
-    const guard=watchEditResumeFocus();resumeFocusGuard.current=guard;
-    return ()=>{guard.dispose();if(resumeFocusGuard.current===guard)resumeFocusGuard.current=undefined;};
-  },[]);
-  const shortcuts=useWorkbenchShortcuts(!startPage);
-  const composingInput=useRef(false);
-  const [inspectOpen,setInspectOpen]=useState(false);
-  const [workspace,setWorkspace]=useState<Workspace|null>(null),[zoom,setZoom]=useState(.62),[mode,setMode]=useState<Mode>('explore');
-  const {canvasSelection,canvasSelectionRef,replaceSelection,selectRecordId,selected,selectedNodeRenderId}=useCanvasSelection();
-  const selectedRecordRef=useRef(selected);selectedRecordRef.current=selected;
-  const [fusionSelection,setFusionSelection]=useState<{session:string;viewId:string;revision:number;items:CanvasSelectionItem[];view:ViewDefinition;nodes:[AuthoredViewNodeDisplay,AuthoredViewNodeDisplay];records:[RecordEntity,RecordEntity];snapshot:GraphSnapshot;types:TypeDefinition[];relationTypes:RelationTypeDefinition[];labelField:string;recordNames:Map<string,string>;sourceNames:Map<string,string>;relationNames:Map<string,string>;roleNames:Map<string,string>;viewNames:Map<string,string>;appearances:Map<string,{shape?:string;fill?:string;stroke?:string}>;separated:boolean;references:typeof fieldReferences}>();
-  const [fusionDraftDirty,setFusionDraftDirty]=useState(false);
-  const [searchPicked,setSearchPicked]=useState<string[]>([]);
-  const [batchFieldKeys,setBatchFieldKeys]=useState<string[]>([]),[batchFieldRaw,setBatchFieldRaw]=useState('');
-  const [activeBatch,setActiveBatch]=useState<SearchBatchGroup>();
-  const activeBatchRef=useRef(activeBatch);activeBatchRef.current=activeBatch;
-  const searchBatchGroup=useRef<SearchBatchGroup|undefined>(undefined);
-  const [cutMark,setCutMark]=useState<{session:string;revision:number;viewId:string;initialLayerId:string;nodes:{id:string;name:string;layerName:string;x:number;y:number}[]}>();
-  const [cutPanelOpen,setCutPanelOpen]=useState(false);
-  const cutPreviewView=useRef<string|undefined>(undefined);
-  const cutPreviewSelection=useRef<CanvasSelectionItem[]|undefined>(undefined);
-  // An explicit pick belongs to one selection and one edit revision. Creation,
-  // rename, undo and session restoration can all leave a keyboard selection.
-  const [linkPick,setLinkPick]=useState<{selection:CanvasSelectionItem[];revision:number;scope:string}>();
-  const canvasSelectionScope=useRef<string|undefined>(undefined);
-  const [canvasCreateDraft,setCanvasCreateDraftValue]=useState<CanvasCreateDraft>();
-  const [canvasCreateConfirmed,setCanvasCreateConfirmed]=useState(false);
-  const [layerWorkspaceMode,setLayerWorkspaceMode]=useState<LayerWorkspaceMode>('edit');
-  const [copyDisplayIds,setCopyDisplayIds]=useState<string[]>();
-  const copyPlanRef=useRef<{key:string;plan:ProjectCopyPreview;selection:CanvasSelectionItem[]}|undefined>(undefined);
-  const copyPanelOpen=!!copyDisplayIds;
-  const [revision,setRevisionValue]=useState(0),revisionClock=useRef(0);
-  const setRevision=(advance:(value:number)=>number)=>{revisionClock.current=advance(revisionClock.current);setRevisionValue(revisionClock.current);};
-  const [workspaceCacheKey,setWorkspaceCacheKey]=useState('remote:pending'),cacheKeyRef=useRef('remote:pending');
-  const recoveredBatchGroup=useRef<SearchBatchGroup|undefined>(undefined);
-  const batchGroups=useRef(new Map<string,SearchBatchGroup>());
-  const resumedContext=useRef<{session:string;id:string;groupId:string;incoming?:string;latest:ResearchContextDocument;paths:string[]}|undefined>(undefined);
-  const inputResume=useRef<{session:string;workspace:Workspace;original?:LiveInputReceipt;outcome:'committed'|'not-committed'}|undefined>(undefined);
-  const contextRestorePlans=useRef(new Map<string,ProjectContextPreview>());
-  const [externalRevision,setExternalRevision]=useState(false),[serviceUnavailable,setServiceUnavailable]=useState(false);
-  const [projectSessionId,setProjectSessionId]=useState<string>(),[projectReadOnly,setProjectReadOnly]=useState(false);
-  const [readonlyCheckpointNotice,setReadonlyCheckpointNotice]=useState<string>();
-  const projectWriteContext=useRef({sessionId:projectSessionId,readOnly:projectReadOnly});
-  projectWriteContext.current={sessionId:projectSessionId,readOnly:projectReadOnly};
-  // The service owns file and draft state. A transfer can change it without
-  // changing the workspace. Ordinary edits already render with the new value.
-  const [,refreshFileState]=useReducer((epoch:number)=>epoch+1,0);
-  const [sharing,setSharing]=useState<{session:string;revision:number;viewId:string}>();
-  const [projectPanelOpen,setProjectPanelOpen]=useState(false),[projectPreparing,setProjectPreparing]=useState(false);
-  const projectPanelAnchor=useRef<HTMLButtonElement>(null);
-  const projectPanelRef=useDismissiblePopup<HTMLDivElement>(projectPanelOpen,()=>setProjectPanelOpen(false),projectPanelAnchor,'menu');
-  const fileKeys=useMenuKeys(projectPanelOpen,setProjectPanelOpen,projectPanelAnchor,projectPanelRef);
-  const [editorDraftDirtyBase,setEditorDraftDirty]=useState(false),[editorDraftRevision,setEditorDraftRevision]=useState(0),draftClock=useRef(0);
-  const [literatureDrafts,setLiteratureDrafts]=useState<Record<string,string>>({});
-  const [confirmedLiterature,setConfirmedLiterature]=useState<Record<string,string>>({});
-  const literatureDraftsRef=useRef<Record<string,string>>({}),editorDraftDirtyBaseRef=useRef(false);
-  const hasLiteratureDraft=Object.values(literatureDrafts).some(value=>!!value.trim());
-  const editorDraftDirty=editorDraftDirtyBase||hasLiteratureDraft;
-  const editorDraftDirtyRef=useRef(false);
-  function syncEditorDraftDirty(){editorDraftDirtyRef.current=editorDraftDirtyBaseRef.current||Object.values(literatureDraftsRef.current).some(value=>!!value.trim());}
-  const creationHandoff=useRef<HandoffHandle>(null);
-  const creationSession=useRef<CanvasCreationHandle>(null);
-  const canvasCreateDraftRef=useRef<CanvasCreateDraft|undefined>(undefined);
-  // A queued style edit publishes a single property, so later style input can
-  // coexist with it. File choices and other operations still watch every draft.
-  const lastNonStyleDraft=useRef(0);
-  function advanceDraftClock(){draftClock.current++;setEditorDraftRevision(draftClock.current);}
-  function touchEditorDraft(){advanceDraftClock();lastNonStyleDraft.current=draftClock.current;}
-  function markEditorDraft(){touchEditorDraft();editorDraftDirtyBaseRef.current=true;syncEditorDraftDirty();setEditorDraftDirty(true);}
   function clearEditorDraft(){touchEditorDraft();editorDraftDirtyBaseRef.current=false;syncEditorDraftDirty();setEditorDraftDirty(false);if(!historyOutcome)recovery.current.draft=undefined;}
-  function clearLiteratureDrafts(){literatureDraftsRef.current={};syncEditorDraftDirty();setLiteratureDrafts({});touchEditorDraft();}
-  function changeLiteratureDraft(key:string,value:string){const next={...literatureDraftsRef.current};if(value)next[key]=value;else delete next[key];literatureDraftsRef.current=next;syncEditorDraftDirty();setLiteratureDrafts(next);touchEditorDraft();}
   function setCanvasCreateDraft(value:CanvasCreateDraft|undefined){
     if(!value){if(recovery.current.draft?.canvasDraft===canvasCreateDraftRef.current)recovery.current.draft=undefined;setCanvasCreateConfirmed(false);}
     if(canvasCreateDraftRef.current!==value){canvasCreateDraftRef.current=value;touchEditorDraft();}
     setCanvasCreateDraftValue(value);
   }
-  const [pendingNavigation,setPendingNavigation]=useState<ProjectDestination>();
-  const [pendingImportFile,setPendingImportFile]=useState<File>();
-  const allowNavigation=useRef(false),importChoiceRevision=useRef<number|undefined>(undefined),importChoiceDraft=useRef<number|undefined>(undefined);
-  useEffect(()=>{if(!fusionDraftDirty)return;const warn=(event:BeforeUnloadEvent)=>{if(allowNavigation.current)return;event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[fusionDraftDirty]);
-  const editors=useWritingWindows();
-  const restoredPinsSession=useRef<string|undefined>(undefined);
   const [savingCitation,setSavingCitation]=useState(false);
-  const ws=workspace;
-  const latestWorkspace=useRef(ws);latestWorkspace.current=ws;
-  const setWs=(value:Workspace|null)=>{
-    latestWorkspace.current=value;
-    setWorkspace(value);setRevision(previous=>previous+1);
-  };
-  const [layerEditor,setLayerEditor]=useState<LayerEditorIntent>();
-  const layerEditorOpen=!!layerEditor;
-  const [initialLayerPreview,setInitialLayerPreview]=useState<(ProjectInitialLayer&{scope:string})|undefined>();
-  const layerEditorOpenRef=useRef(layerEditorOpen);layerEditorOpenRef.current=layerEditorOpen;
-  const [layerActivity]=useState(createEditActivity);
-  // A new cut and a branch copy replace each other's clipboard. Keep one
-  // owner through the input queue and the service reply, also for Ctrl+X.
-  const [branchActivity]=useState(createEditActivity);
-  const [stylePanelOpen,setStylePanelOpen]=useState(false);
-  const [nodeStyleOpen,setNodeStyleOpen]=useState(false);
   useEffect(()=>{if(mode!=='explore'||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||cutPanelOpen||!!fusionSelection)setProjectPanelOpen(false);},[mode,layerEditorOpen,stylePanelOpen,nodeStyleOpen,copyPanelOpen,cutPanelOpen,fusionSelection]);
-  const [layerHistoryDraft,setLayerHistoryDraft]=useState(false);
-  const [layerOtherHistoryDraft,setLayerOtherHistoryDraft]=useState(false);
-  const [layerPositionOtherDraft,setLayerPositionOtherDraft]=useState(false);
-  const [layerUntrackedDraft,setLayerUntrackedDraft]=useState(false);
-  const [edgeHistoryDraft,setEdgeHistoryDraft]=useState(false);
-  const [nodeHistoryDraft,setNodeHistoryDraft]=useState(false);
-  const [contextHistoryDraft,setContextHistoryDraft]=useState(false);
-  const contextRestoreDraftGuard=useRef(false);
-  const restoringContext=useRef<{session:string;target:string}|undefined>(undefined);
-  const [restoreWriting,setRestoreWriting]=useState(false);
-  const [queuedRestoreChoice,setQueuedRestoreChoice]=useState<{session:string;target:string;kind:'view'|'context'|'mode';id:string;ready:boolean}|undefined>();
-  const [contextDraftTarget,setContextDraftTarget]=useState<string>();
-  const contextDraftDirtyRef=useRef(false);
-  const contextContentDirtyRef=useRef(false);
-  const reportContextDraft=useCallback((dirty:boolean,target?:string,contentDirty=dirty)=>{contextDraftDirtyRef.current=dirty;contextContentDirtyRef.current=contentDirty;setContextHistoryDraft(dirty);setContextDraftTarget(target);},[]);
-  const [positionHistoryDraft,setPositionHistoryDraft]=useState(false);
-  const [requestedPin,setRequestedPin]=useState<{contextId:string;recordId:string;axis:'x'|'y';nonce:string}>();
-  const [requestedStyle,setRequestedStyle]=useState<{kind:'node';scope:'view'|'layer'|'rule'|'node-display';ruleId?:string;nonce:string}|{kind:'edge';scope:'view'|'layer'|'rule'|'display'|'branch';ruleId?:string;nonce:string}>();
-  const [,setBatchPositionDraftRevision]=useState(0);
-  const [pendingDraftAction,setPendingDraftAction]=useState<{intent:EditorDraftIntent;action:()=>void}|undefined>();
-  const continueDraft=useRef<HTMLButtonElement>(null);
-  useEffect(()=>{if(pendingDraftAction)continueDraft.current?.focus();},[pendingDraftAction]);
-  function requestDraftAction(owner:EditorDraftOwner|undefined,dirty:boolean,intent:EditorDraftIntent,action:()=>void){
-    if(draftNeedsDecision(owner,dirty,intent)){setPendingDraftAction({intent,action});return false;}
-    action();return true;
-  }
-  const currentSession=()=>sessionKey(cacheKeyRef.current,projectWriteContext.current.sessionId);
-  const draftSession=sessionKey(workspaceCacheKey,projectSessionId);
-  const pendingInputs=liveInputs.pending(draftSession);
-  const recoveredLiveDraft=pendingInputs.length>0;
-  // A scheduled input keeps the workspace dirty while the queue processes it.
-  // Opening recovery controls on every keystroke would shift the entire editor.
-  const pendingBannerItems=pendingInputs.filter(item=>item.target.kind!=='canvas'&&!liveInputs.advancing(item,composingInput.current));
-  const hasBatchPositionDraft=pendingInputs.some(input=>input.target.kind==='batch-position');
   const recoveryOtherDraftRef=useRef({positionHistoryDraft,contextHistoryDraft,nodeHistoryDraft,edgeHistoryDraft,layerHistoryDraft,layerUntrackedDraft,canvasCreateDraft});
   recoveryOtherDraftRef.current={positionHistoryDraft,contextHistoryDraft,nodeHistoryDraft,edgeHistoryDraft,layerHistoryDraft,layerUntrackedDraft,canvasCreateDraft};
   const serviceHost=useRef<Omit<ProjectServiceHost,'workspace'|'revision'>|undefined>(undefined);
@@ -391,38 +397,6 @@ function App(){
     selectionKey:()=>JSON.stringify(canvasSelectionRef.current),
     adoptRemote:(client,snapshot,name,expected)=>adoptRemoteProject(client,snapshot,name,'open-file',expected),
     outcome:outcome=>setHistoryOutcome({session:currentSession(),message:new ProjectEditOutcomeError(outcome).message})};
-  const [layerVisits,setLayerVisits]=useState<VisitStack<LayerVisit>>(()=>emptyVisits());
-  const [routeReveal,setRouteReveal]=useState<{viewScope:string;layerId:string}>();
-  const [editingReveal,setEditingReveal]=useState<{viewScope:string;layerId:string}>();
-  const [focusContextRenderIds,setFocusContextRenderIds]=useState<ReadonlySet<string>>();
-  const layerCameraCache=useRef(new Map<string,LayerCamera>());
-  const layerSelectionCache=useRef(new Map<string,{selection:CanvasSelectionItem[];searchPicked:string[]}>());
-  const skipAuthoringFocus=useRef(false);
-  const pendingAuthoringLayerFocus=useRef<PendingAuthoringLayerFocus|undefined>(undefined);
-  const pendingLayerFocus=useRef<{viewScope:string;layerId:string;sourceLayerId?:string;nodeDisplayId:string;direction:'enter'|'exit';zoom?:number;anchor?:{x:number;y:number}}|undefined>(undefined);
-  const pendingLayerReturn=useRef<Pick<VisitFrame,'viewScope'|'camera'>|undefined>(undefined);
-  const comparisonBody=useRef<HTMLDivElement>(null);
-  const pendingComparison=useRef<{scope:string;primary:string;other:ComparisonPlace}|undefined>(undefined);
-  const pendingWorkCamera=useRef<{viewScope:string;reading?:ReadingScope;camera:SpatialCameraSnapshot}|undefined>(undefined);
-  const latestNodeDisplay=useRef<string|undefined>(undefined);
-  // The file reader starts with the whole canvas. An author preview inherits
-  // the docks, but changes to their visibility are local to this reading session.
-  const [previewReading,setPreviewReading]=useState<ReadingSession>();
-  // Scope a camera request to the exact selection that passed draft/live
-  // checks. Travel and undo replace that selection even for the same record.
-  const [pick,setPick]=useState<{view?:string;scope?:ReadingScope;selection:CanvasSelectionItem[];intent:DisplayPick;held?:PreviewReadingPlan}>();
-  const [expandedSummary,setExpandedSummary]=useState<string>();
-  const hierarchyOpen=previewReading?.hierarchy??editorHierarchy;
-  const detailsOpen=previewReading?previewReading.details===true:true;
-  function showReadingDock(dock:'hierarchy'|'details',open:boolean){
-    const floating=window.matchMedia('(max-width:820px)').matches;
-    setPreviewReading(previous=>{
-      if(!previous||previous[dock]===open)return previous;
-      const exclusive=floating&&open?{hierarchy:false,details:false}:undefined;
-      return {...previous,...exclusive,[dock]:open};
-    });
-  }
-  const knowledgeSearch=useRef<HTMLInputElement>(null),focusSearchOnOpen=useRef(false);
   useLayoutEffect(()=>{
     if(!focusSearchOnOpen.current)return;
     focusSearchOnOpen.current=false;
@@ -435,52 +409,9 @@ function App(){
     setDockTab('search');
     if(previewReading)showReadingDock('hierarchy',true);else if(!editorHierarchy)setHierarchyPlace('docked');
   }
-  // One edit viewpoint recorded when the preview opens; leaving the preview restores exactly it.
-  const previewEditSnapshot=useRef<{viewId:string;dock:ReadingDock;authoringLayerId:string;
-    canvasSelection:CanvasSelectionItem[];searchPicked:string[];editingReveal?:{viewScope:string;layerId:string};
-    routeReveal?:{viewScope:string;layerId:string};layerVisits:VisitStack<LayerVisit>;focusContextRenderIds?:ReadonlySet<string>;
-    camera?:LayerCamera;zoom:number}|undefined>(undefined);
-  const [positionDisplayId,setPositionDisplayId]=useState<string>();
   const positionOwner:EditorDraftOwner={kind:'position',session:draftSession,viewId:ws?.view.id??'',displayId:positionDisplayId,recordId:selected};
-  const [placingPosition,setPlacingPosition]=useState(false);
-  const [batchPositionExpanded,setBatchPositionOpen]=useState(false);
-  const [batchOffsetX,setBatchOffsetX]=useState(''),[batchOffsetY,setBatchOffsetY]=useState('');
-  const batchPositionGroup=useRef<BatchPositionGroup|undefined>(undefined);
-  const blockedPositionGroups=useRef(new Map<string,BatchPositionGroup>()),recoveredPositionGroups=useRef(new Map<string,BatchPositionGroup>());
-  const [deletePrompt,setDeletePrompt]=useState<{operation:GraphDeletion;label:string;error?:string;detail?:string;pending?:boolean;
-    preview?:ProjectRecordDeletionPreview;relationPreview?:ProjectRelationDeletionPreview;key?:string;revision?:number;blockingReasons?:string[];relationDetails?:Record<string,{label:string;removedRoles:string[];missingRoles:string[]}>;
-    names?:{records:Record<string,string>;relations:Record<string,string>;sources:Record<string,string>;fields:Record<string,string>}}>();
-  const [deleteBusy,setDeleteBusy]=useState(false);
-  const [selectionDelete,setSelectionDelete]=useState<{mode:'display'|'shared';key:string;session:string;viewId:string;selection:CanvasSelectionItem[];
-    displayIds:string[];recordIds:string[];pending?:'preview'|'commit';displayPreview?:ProjectDisplayDeletionPreview;sharedPreview?:ProjectRecordsDeletionPreview;error?:string}>();
-  // Each preview owns its cloned selection. Cancellation releases that read
-  // immediately. Only an explicitly confirmed write must finish.
-  const selectionDeleteBusy=useRef<CanvasSelectionItem[]|'commit'|undefined>(undefined);
   const [canvasRename,setCanvasRename]=useState<{session:string;viewId:string;selection:CanvasSelectionItem[];recordId:string;typeId:string;field:FieldDefinition;original:unknown;initial:string;occurrences:number}>();
-  const [removingBranch,setRemovingBranch]=useState<string>();
-  const reducedMotion=useReducedMotion();
-  const [narrow,setNarrow]=useState<boolean>(()=>typeof window!=='undefined'&&window.innerWidth<720);
-  useEffect(()=>{const onResize=()=>setNarrow(window.innerWidth<720);window.addEventListener('resize',onResize);return()=>window.removeEventListener('resize',onResize);},[]);
-  const [typeId,setTypeId]=useState(''),[values,setValues]=useState<Record<string,string>>({}),[relationType,setRelationType]=useState(''),[relRoles,setRelRoles]=useState<Record<string,string[]>>({}),[relationValues,setRelationValues]=useState<Record<string,string>>({});
-  const typeIdRef=useRef(typeId),relationTypeRef=useRef(relationType);typeIdRef.current=typeId;relationTypeRef.current=relationType;
-  const [recordDraftTarget,setRecordDraftTarget]=useState<{session:string;record:RecordEntity;values:Record<string,string>}>();
-  const recordDraftTargetRef=useRef(recordDraftTarget);recordDraftTargetRef.current=recordDraftTarget;
-  /** Unsaved shared-record text survives temporary layer navigation until it is saved or discarded. */
-  const focusDraftCache=useRef(new Map<string,{session:string;record:RecordEntity;values:Record<string,string>;dirtyBase:boolean}>());
-  const focusDraftKey=(session:string,recordId:string)=>JSON.stringify([session,recordId]);
-  const preserveRecoveredRecordDraft=useRef<{session:string;id:string}|undefined>(undefined);
-  const modeRef=useRef(mode);modeRef.current=mode;
-  const transitionIntent=useRef(0);
-  const changeModeRef=useRef<((next:Mode,discardDraft?:boolean,after?:ModeContinuation,afterLive?:boolean)=>void)|undefined>(undefined);
-  const changeWorkspaceViewRef=useRef<((id:string,discardDraft?:boolean,afterLive?:boolean)=>void)|undefined>(undefined);
-  const requestNavigationRef=useRef<((action:'home'|'new'|'import',afterLive?:boolean)=>void)|undefined>(undefined);
-  const chooseSearchResultRef=useRef<((record:RecordEntity,discardPosition?:boolean,afterLive?:boolean,discardLiterature?:boolean)=>void)|undefined>(undefined);
-  const chooseSearchDisplayRef=useRef<((record:RecordEntity,displayId:string,additive:boolean,afterLive?:boolean,discardPosition?:boolean,discardLiterature?:boolean)=>void)|undefined>(undefined);
-  const selectCanvasRecordRef=useRef<((id:string|null,renderId?:string,additive?:boolean,options?:SelectOptions)=>void)|undefined>(undefined);
-  const selectAuthoringLayerRef=useRef<((id:string,options:{additive:boolean;selectionOnly?:boolean},discardLiterature?:boolean,afterLive?:boolean)=>void)|undefined>(undefined);
   function hasActiveCoordinateInput(){return liveInputs.pending(draftSession).some(item=>item.target.kind==='position'&&item.target.path[0]===latestWorkspace.current?.view.id&&item.target.path[1]===selectedRecordRef.current);}
-  const livePositionGroups=useRef(new Map<string,LivePositionGroup>());
-  const liveContextGroups=useRef(new Map<string,ContextGroup>());
   function publishingInput(current:Workspace,input?:LiveInputReceipt){
     if(!input)return undefined;
     return ()=>latestWorkspace.current===current&&liveInputs.isPublishing(input)&&
@@ -774,13 +705,6 @@ function App(){
     const changed=[...new Set([...Object.keys(baseline),...Object.keys(next)])].some(key=>(baseline[key]??'')!==(next[key]??''));
     setValues(next);touchEditorDraft();editorDraftDirtyBaseRef.current=changed;syncEditorDraftDirty();setEditorDraftDirty(changed);
   }
-  const [activeRelationRole,setActiveRelationRole]=useState<string|null>(null);
-  const [relationError,setRelationError]=useState('');
-  const [relationParticipantNotice,setRelationParticipantNotice]=useState('');
-  const [authoringLayerId,setAuthoringLayerId]=useState('');
-  const [recordCreationLayer,setRecordCreationLayer]=useState<{scope:string;id:string}>();
-  const [relationDisplayChoices,setRelationDisplayChoices]=useState<Record<string,string>>({});
-  const [semanticDraft,setSemanticDraft]=useState<SemanticDraft & {workspace:Workspace;choice?:RelationChoiceState}>();
   const {canvasLinkMode,canvasMoveMode,canvasCreateMode,selectTool,leaveTool,resetTools,dragQueue,
     canvasLinkStart,canvasLinkStartRef,setCanvasLinkStart,canvasLinkRetry,setCanvasLinkRetry,canvasLinkReveal,setCanvasLinkReveal,
     canvasTypeChoice,setCanvasTypeChoice,canvasTypeBusy,canvasTypeLocked,canvasCommitPending,setCanvasCommitPending,
@@ -790,25 +714,6 @@ function App(){
       writing:writingWorkspace,creating:!!canvasCreateDraft,editingSemantic:!!semanticDraft,
       clearSelection:()=>{replaceSelection([]);setSearchPicked([]);},notice:(text,kind)=>setNotice(text,kind)
     });
-  const [editingRelation,setEditingRelation]=useState<RelationEntity>();
-  const editingRelationRef=useRef(editingRelation);editingRelationRef.current=editingRelation;
-  const [participantReview,renderParticipantReview]=useState<ParticipantReviewState>();
-  const activeParticipantReview=useRef<ParticipantReviewState|undefined>(undefined);
-  function setParticipantReview(next:ParticipantReviewState|undefined){
-    activeParticipantReview.current=next;
-    renderParticipantReview(next);
-  }
-  const [savingRelation,setSavingRelation]=useState(false);
-  const savingRelationRef=useRef(false);
-  // A relation inspection belongs to a specific occurrence and selection.
-  // Moving to a different record must not dismiss a new inspection opened in
-  // that same transition (in particular, transferring from reading to edit).
-  const [relationSelection,setRelationSelection]=useState<{id:string;renderId?:string;subject:string}>();
-  const selectedRelationId=relationSelection?.id??'',selectedRelationRenderId=relationSelection?.renderId;
-  const [relationLineChoices,setRelationLineChoices]=useState<RelationLineHit[]>([]);
-  const [relationPanelSide,setRelationPanelSide]=useState<'left'|'right'>('right');
-  const relationFinderSelection=useRef<{trigger:HTMLElement;focusPending:boolean}|undefined>(undefined);
-  const relationInspector=useRef<HTMLDivElement>(null);
   function clearRelationSelection(){
     latestLine.current=undefined;
     setRelationSelection(undefined);setRelationLineChoices([]);
@@ -943,35 +848,11 @@ function App(){
     if(switchingTarget)after.select();else after?.();
   }
   changeModeRef.current=changeMode;
-  const [typeTarget,setTypeTarget]=useState<'record'|'relation'>('record');
   function editTypes(target:'record'|'relation'){
     if(mode==='schema'&&typeTarget===target){editors.showSelection();return;}
     // A change of type family owns a new form, even inside schema mode.
     changeMode('schema',false,{select:()=>{setTypeTarget(target);chooseSchemaTarget('');}});
   }
-  const [schemaTargetId,setSchemaTargetId]=useState(''),[newLabel,setNewLabel]=useState('');
-  const [recordTypeFields,setRecordTypeFields]=useState<EditableField[]>(defaultRecordTypeFields);
-  const [migrationDefaults,setMigrationDefaults]=useState<Record<string,string>>({});
-  const [confirmSchemaDrop,setConfirmSchemaDrop]=useState(false);
-  const [suppressSchemaReminder,setSuppressSchemaReminder]=useState(false);
-  const schemaReview=useRef<{workspace:Workspace;key:string;typeId:string;draftRevision:number}|undefined>(undefined);
-  const [sourceTitle,setSourceTitle]=useState(''),[sourceUri,setSourceUri]=useState(''),[sourceText,setSourceText]=useState('');
-  const [recentSource,setRecentSource]=useState<{session:string;id:string}>();
-  const newSourceOpen=recentSource?.session===draftSession?recentSource.id:undefined;
-  const sourceComposer=useRef<HTMLDetailsElement>(null);
-  const catalogEntry=useRef<HTMLDetailsElement>(null);
-  const sourceFileRead=useRef(0);
-  const [sourceFile,setSourceFile]=useState<SourceFileState>();
-  const [editingSource,setEditingSource]=useState<{id:string;locator:'url'|'uri'|'archive_id'}>();
-  useLayoutEffect(()=>{
-    const form=sourceComposer.current;
-    if(mode==='source'&&form&&editingSource?.id){
-      form.open=true;
-      if(catalogEntry.current)catalogEntry.current.open=true;
-      form.scrollIntoView({block:'nearest'});
-    }
-  },[mode,editingSource]);
-  const editingSourceRef=useRef(editingSource);editingSourceRef.current=editingSource;
   const {liveRecordGroup,liveRelationGroup,liveSourceGroup,beginRecordField,beginRelationField,beginSourceField,
     queueRecordField,queueRelationField,queueSourceField}=useFieldEdits({
     edits,session:draftSession,currentSession,latest:()=>latestWorkspace.current,read:editorData,
@@ -986,35 +867,7 @@ function App(){
       }
     },
   });
-  const [search,setSearch]=useState('');
-  const lookupOrigin=useRef<{viewScope:string;renderId?:string;dock:ReadingDock}|undefined>(undefined);
-  const [message,publishMessage]=useState<{workspace:string;text:string;transient:boolean}>();
-  const setNotice=useCallback((text:string,kind:'confirmation'|'persistent'='persistent')=>{
-    publishMessage(text?{workspace:cacheKeyRef.current,text,transient:kind==='confirmation'}:undefined);
-  },[]);
   const projectName=useProjectName(projectService,setNotice);
-  const notice=message?.workspace===workspaceCacheKey?message.text:'';
-  useEffect(()=>{
-    // Keep instructions and failures readable. Only short confirmations expire on their own.
-    if(!message?.transient||message.workspace!==workspaceCacheKey)return;
-    const dismiss=()=>publishMessage(current=>current===message?undefined:current);
-    const timeout=window.setTimeout(dismiss,4000);
-    window.addEventListener('pointerdown',dismiss,true);
-    window.addEventListener('keydown',dismiss,true);
-    return ()=>{
-      window.clearTimeout(timeout);
-      window.removeEventListener('pointerdown',dismiss,true);
-      window.removeEventListener('keydown',dismiss,true);
-    };
-  },[message,workspaceCacheKey]);
-  const currentSearch=useRef(search);currentSearch.current=search;
-  const [startupError,setStartupError]=useState('');
-  const [pendingSearchEnter,setPendingSearchEnter]=useState<{query:string;session:string;viewId:string;recordId:string;intent:number;displayIds?:string[];requireUnique?:boolean}>();
-  const [reveal,setReveal]=useState<TemporaryReveal>();
-  const pendingRevealRestore=useRef<TemporaryReveal|undefined>(undefined);
-  const pendingRevealFocus=useRef<string|undefined>(undefined);
-  const sourceImport=useRef<HTMLTextAreaElement>(null);
-  const fileInput=useRef<HTMLInputElement>(null);
   const semanticTier=ws?.presentation.fieldRoles.tier,semanticScope=ws?.presentation.fieldRoles.scope;
   const projector=useMemo(()=>{
     const raw=(ws?.view.semanticProjection as SemanticConfig|undefined)??{granularityField:legacyPresentation.fieldRoles.tier,overviewTiers:['macro'],rules:[{id:'overview',enterZoom:0,exitZoom:0,allowedTiers:['macro']}],portalLinks:{}};
@@ -1022,7 +875,6 @@ function App(){
   },[ws?.view,semanticTier,semanticScope]);
   // SemanticProjector keeps hysteresis and bundle state. A temporary visit must not change the original.
   const previewProjector=useMemo(()=>new SemanticProjector(projector.config),[projector,!!reveal]);
-  const importedDuringStartup=useRef(false);
   function saveScopedWorkspace(current:Workspace,key=cacheKeyRef.current):Promise<void>{
     if(current!==latestWorkspace.current) return Promise.reject(Error('工作区已变化，请重新操作'));
     return projectService.syncCurrent(key);
@@ -1038,7 +890,7 @@ function App(){
     if(held.subjectDisplayId&&[...held.localRenderIds,...held.targetRenderIds].includes(renderId))
       setPick({view:scope,scope:reading,selection,held,intent:{renderId,center:false,layout:held.scope==='focus'?readingContextOf(held):undefined}});
   }
-  async function adoptRemoteProject(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,entry:'open-file'|'edit'|'resume'='edit',expected?:import('./project-service').ProjectChoice){
+  async function adoptRemoteProject(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,entry:'open-file'|'edit'|'resume'='edit',expected?:ProjectChoice){
     const initial=await projectService.bindRemote(client,snapshot,name,expected),key=`remote:${client.sessionId}`;
     const place=entry==='resume'&&!snapshot.readOnly&&!client.pending()&&!checkpointTarget.current
       ?readWorkLocation(client.sessionId,initial,id=>workspaceHas(initial,'records',id)):undefined;
@@ -1136,10 +988,6 @@ function App(){
     void initialize();
     return ()=>{active=false};
   },[]);
-  const [readPanel]=useState(createPanelReader);
-  const panelData=ws?readPanel(ws.editor):undefined;
-  const wsSnapshot=panelData?.snapshot;
-  function editorData(current:Workspace){return readPanel(current.editor);}
   const authoredView=useMemo(()=>ws?inspectAuthoredDisplay(ws.view):undefined,[ws?.view]);
   const authoredConfig=authoredView?.status==='authored'?authoredView.config:undefined;
   const authoringLayer=authoredConfig?.layers.find(layer=>layer.id===authoringLayerId)??
@@ -1197,7 +1045,7 @@ function App(){
       cutPreviewSelection.current=undefined;setCutPanelOpen(false);setNotice('视图已变化，请重新选择粘贴位置并预览。');
     }
   },[cutPanelOpen,cutMark,ws?.view.id,projectService]);
-  const authoringLayerRef=useRef<string|undefined>(undefined);authoringLayerRef.current=authoringLayer?.id;
+  authoringLayerRef.current=authoringLayer?.id;
   useEffect(()=>{
     if(canvasSelectionScope.current!==viewScopeId){
       canvasSelectionScope.current=viewScopeId;
@@ -1362,7 +1210,6 @@ function App(){
     },canvasRegistry)};}
     catch(error){return {error:String(error)};}
   },[canvasRegistry?.projection??ws?.view,canvasRegistry?.styles??ws?.presentation,wsSnapshot,canvasSchema,!!authoredConfig]);
-  const snapshot=wsSnapshot;
   useEffect(()=>{
     if(!editingSource||liveSourceGroup.current)return;
     const source=snapshot?.sources.get(editingSource.id);if(!source)return;
@@ -1404,23 +1251,6 @@ function App(){
     if(layerWorkspaceMode==='edit'&&relationSelection?.subject!==selected&&(selectedRelationId||relationLineChoices.length||
       removingBranch||latestLine.current||relationFinderSelection.current))clearRelationSelection();
   },[selected,layerWorkspaceMode]);
-  const [contextId,setContextId]=useState('');
-  const contextRestoreTarget=useRef('');
-  contextRestoreTarget.current=JSON.stringify([draftSession,contextId,mode,ws?.view.id]);
-  const [unitScope,setUnitScope]=useState<{contextId:string;sectionId:string}>();
-  const [unitTrail,setUnitTrail]=useState<ContextVisit[]>([]);
-  const [entryAnchor,setEntryAnchor]=useState('');
-  const [contextEntry,setContextEntry]=useState<{scope:string;recordId:string;renderId?:string;selection:CanvasSelectionItem[];camera:SpatialCameraSnapshot}>();
-  const context=ws?.contexts?.find(item=>item.context.id===contextId);
-  const scopedSection=unitScope&&unitScope.contextId===contextId?context?.sections.find(section=>section.id===unitScope.sectionId):undefined;
-  const contextPolicy=useMemo(()=>ws?.view.contextProjection?parseContextProjectionConfig(ws.view.contextProjection):null,[ws?.view]);
-  const spatialControls=useRef<SpatialHandle|null>(null);
-  const pendingPanelFocus=useRef<string|undefined>(undefined);
-  const [spatialReady,setSpatialReady]=useState(false);
-  // An initial file preview has no editor camera to restore. Resolve one
-  // from the actual authored positions once the edit projection is ready.
-  // Changing visibility, undoing, or opening a panel does not request a fit.
-  const openEditingView=useRef<string|undefined>(undefined);
   useEffect(()=>{
     if(openEditingView.current!==viewScopeId){openEditingView.current=undefined;return;}
     if(!openEditingView.current||layerWorkspaceMode!=='edit'||!spatialReady||spatialProjectionPending||!spatialControls.current)return;
@@ -2057,15 +1887,6 @@ function App(){
   const defaultRelation:RelationTypeDefinition={id:'relation.default.pending',version:1,label:'待分类关系',
     roles:{source:{min:1,max:1,label:'起点'},target:{min:1,max:1,label:'终点'}},fields:[]};
   const relationDraftType=chosenRelation??(!relationType&&!editingRelation?defaultRelation:undefined);
-  function buildFieldReferenceOptions(project:Workspace|null|undefined,data?:EditorPanelData,config?:AuthoredDisplayConfig){
-    const graph=data?.snapshot,recordTypes=data?.recordTypes;
-    const layerNames=new Map(config?.layers.map(layer=>[layer.id,layer.name])),recordLayers=new Map<string,Set<string>>();
-    for(const display of config?.nodeDisplays??[]){const name=layerNames.get(display.layerId);if(!name)continue;const names=recordLayers.get(display.entityId)??new Set<string>();names.add(name);recordLayers.set(display.entityId,names);}
-    return {
-      'source-reference':disambiguateOptions([...graph?.sources.values()??[]].map(source=>{const locator=[source.archive_id,source.uri,source.url].find(value=>typeof value==='string'&&value.trim());return {id:source.id,label:referenceText(source.title)||'未命名来源',context:[referenceText(source.date),referenceText(locator,96)].filter(Boolean).join(' · ')};})),
-      'record-reference':disambiguateOptions([...graph?.records.values()??[]].map(record=>{const label=getName(record,project?.presentation)||'未命名记录',type=recordTypes?.get(record.typeId);const details=(type?.fields??[]).flatMap(field=>{if(['record-reference','source-reference','source-reference-list'].includes(field.dataType))return [];const value=referenceText(record.fields[field.id],48);return value&&value!==label?[value]:[];});const layers=[...recordLayers.get(record.id)??[]].slice(0,2);return {id:record.id,label,context:[type?.label,...layers,...new Set(details)].filter(Boolean).slice(0,5).join(' · ')};})),
-    };
-  }
   const fieldReferences=useMemo(()=>buildFieldReferenceOptions(ws,panelData,authoredConfig),[panelData,ws?.presentation,authoredConfig]);
   const referenceRecordNames=useMemo(()=>new Map(fieldReferences['record-reference'].map(option=>[option.id,option.label])),[fieldReferences]);
   const referenceSourceNames=useMemo(()=>new Map(fieldReferences['source-reference'].map(option=>[option.id,option.label])),[fieldReferences]);
@@ -3260,7 +3081,6 @@ function App(){
     const name=(item?.[0]??selectedRelation).fields[ws.presentation.fieldRoles.label];
     return typeof name==='string'?name.trim():undefined;
   },[!!previewReading,lineStyleTarget?.displayId,lineStyleTarget?.branchId,selectedRelation,pinned,canvasRegistry?.styles,ws?.view,ws?.presentation,snapshot]);
-  const latestLine=useRef<{displayId:string;branchId?:string}|undefined>(undefined);
   if(lineStyleTarget)latestLine.current=lineStyleTarget;
   else if(!stylePanelOpen||!selectedRelationRenderId)latestLine.current=undefined;
   // Selecting a source owns both the metadata form and the catalog. Keep
@@ -3927,9 +3747,6 @@ function App(){
       setValues({});setRecordDraftTarget(undefined);clearEditorDraft();setNotice('已创建节点');
     }catch(error){setNotice(error instanceof ProjectEditOutcomeError?error.message:`节点未创建：${error instanceof Error?error.message:String(error)}`);}
   };
-  const firstNodeName=useRef<HTMLInputElement>(null);
-  const createRecordButton=useRef<HTMLButtonElement>(null);
-  const createSourceButton=useRef<HTMLButtonElement>(null);
   function createRecordOnEnter(event:ReactKeyboardEvent<HTMLElement>){
     if(recordDraftTarget||projectReadOnly)return;
     const target=event.target;
@@ -4160,7 +3977,8 @@ function App(){
       }
       setRecordDraftTarget({session:draftSession,record,values:loaded});setTypeId(record.typeId);setValues(loaded);clearEditorDraft();setMode('record');
     });
-  };
+  }
+  ;
   function loadSource(id:string,afterLive=false,discardDraft=false){
     if(!discardDraft&&!editingSourceRef.current&&editorDraftDirtyRef.current){
       const session=draftSession,revision=draftClock.current;
@@ -4808,8 +4626,6 @@ function App(){
   const editedRecord=recordDraftTarget?snapshot?.records.get(recordDraftTarget.record.id):undefined;
   const literature=useMemo(()=>!chosenType||editedRecord?.mailuoFieldSources===undefined?emptyFieldSources():
     readFieldSources(editedRecord.mailuoFieldSources,chosenType.fields),[editedRecord,chosenType]);
-  const topicCanvas=useRef<HTMLElement>(null);
-  const displayReveal=useRef<{renderId:string;scope:string;mode:'record'|'explore';focusCanvas:boolean;previous?:string;group?:ReadonlySet<string>}|undefined>(undefined);
   // Publish the lead and its concrete display together. Otherwise selection
   // reconciliation would project the new record with the old canvas selection.
   function selectSingleDisplay(viewId:string,recordId:string,nodeDisplayId:string){
@@ -5189,8 +5005,6 @@ function App(){
     const canvas=topicCanvas.current?.querySelector('canvas');
     if(canvas){canvas.tabIndex=0;canvas.focus({preventScroll:true});}
   },[topicDialogOpen,historyPending,projectPreparing,viewScopeId,mode,layerWorkspaceMode,spatialReady,spatialProjectionPending,authoredCanvas.scene,authoredCanvas.error,selectedNodeRenderId]);
-  const selectionConfirmation=useCanvasDialogFocus(!!selectionDelete);
-  const deletionConfirmation=useCanvasDialogFocus(!!deletePrompt);
   if(startPage)return <WorkspaceStart onOpenProject={openProjectFromStart} onNewProject={newProjectFromStart} onImportWorkspace={importWorkspaceFromStart}/>;
   const exportDisabled=!ws||empty||!spatialReady||spatialProjectionPending||projectPreparing;
   function exportCanvas(framing:'viewport'|'content'){
@@ -6624,5 +6438,6 @@ function App(){
     {notice&&!restoreWriting&&queuedRestoreChoice?.session!==draftSession&&<div className="toast" role="status" onClick={()=>setNotice('')}>{notice}</div>}
   </div></>;
 }
+
 export {App};
 export default App;
