@@ -603,16 +603,16 @@ function createFrozenReadPass(){
 }
 
 /** A session may feed verified immutable revisions to the same decoder.
- * Only row values are shared. Mutable maps, view extensions, presentation
- * inputs, schema and research documents are private to each projection.
- * The raw exchange document stays with the caller, outside this index. */
-export function createFrozenWorkspaceProjectionReaderV3(){
+ * Read-only clients may retain the checked, deeply frozen views. Editors
+ * needing writable views get independent copies by default. Maps, schema
+ * and research documents are always private to each projection. */
+export function createFrozenWorkspaceProjectionReaderV3({immutableViews=false}={}){
   const read=createFrozenReadPass();
   return async (value:unknown)=>{
     const {graph,resources}=await read(value,true);
     const {schema,snapshot,views,validatedContexts,validatedContextVersions}=graph;
     const raw=value as PortablePackV3;
-    return {id:raw.id,views:structuredClone(views),schema:schema.toJSON(),
+    return {id:raw.id,views:immutableViews?views:structuredClone(views),schema:schema.toJSON(),
       snapshot:{records:new Map(snapshot.records),relations:new Map(snapshot.relations),
         sources:new Map(snapshot.sources),revision:snapshot.revision},
       contexts:resources?.contexts,contextVersions:resources?.contextVersions,organization:structuredClone(raw.organization),

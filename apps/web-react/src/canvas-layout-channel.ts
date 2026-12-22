@@ -1,5 +1,5 @@
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/authored-layout.js';
-import {authoredLayoutKey,type AuthoredLayoutTask} from '../../../packages/spatial-engine/src/authored-layout-task.js';
+import {authoredLayoutKey,sameLayoutInputs,type LayoutIdentity,type AuthoredLayoutTask} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {planAuthoredLayerSettings} from '../../../packages/view-engine/src/authored-layer-layout.js';
 import type {CanvasPlan} from './visibility-plan.js';
 
@@ -18,8 +18,8 @@ export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan):Autho
     const depth='mailuoLayerDepth' in layer?{mailuoLayerDepth:layer.mailuoLayerDepth}:{};
     return {id,name,visible,mailuoLayoutMode,...depth};
   });
-  const nodeDisplays=config.nodeDisplays.map(({id,entityId,layerId,mailuoParentDisplayId,position})=>({
-    id,entityId,layerId,mailuoParentDisplayId,position:position&&{x:position.x,y:position.y},
+  const nodeDisplays=config.nodeDisplays.map(({id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position})=>({
+    id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position:position&&{x:position.x,y:position.y},
   }));
   return {viewId:base.view.id,unitScale:base.unitScale,config:{layers,nodeDisplays},graph:{nodes,edges},labels:{
     nodes:new Map([...labels.nodes].map(([id,{width,height}])=>[id,{width,height}])),
@@ -27,7 +27,22 @@ export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan):Autho
   }};
 }
 
-export type PreparedLayout={key:string;result:Promise<Outcome>;layout?:AuthoredDisplayLayout};
+// An opaque key is only used in the live canvas. Public/offline plans
+// retain their portable key. No global graph registry or history of tasks.
+let revision=0;
+export function canvasIdentity(previous?:CanvasPlan,preview?:PreparedLayout):LayoutIdentity{
+  return task=>{
+    if(previous){
+      const {plan:{base,registry},labels}=previous;
+      if(sameLayoutInputs(task,{viewId:base.view.id,config:base.config,unitScale:base.unitScale,graph:registry.projection,labels}))
+        return base.layoutKey;
+    }
+    if(preview&&sameLayoutInputs(task,preview.task))return preview.key;
+    return 'canvas:'+ ++revision;
+  };
+}
+
+export type PreparedLayout={key:string;task:AuthoredLayoutTask;result:Promise<Outcome>;layout?:AuthoredDisplayLayout};
 
 /** A single owner per canvas scope. Keep at most one active computation and
  * one waiting input. Only the latest subscriber may publish the answer. */
@@ -42,13 +57,13 @@ export class CanvasLayoutChannel {
 
   /** While a layout preview awaits confirmation, the idle solver can work on
    * its geometry. The job has no authority to publish a scene or an edit. */
-  prepareAutomatic(canvas:CanvasPlan,layerId:string):PreparedLayout|undefined{
+  prepareAutomatic(canvas:CanvasPlan,layerId:string,identify:LayoutIdentity=authoredLayoutKey):PreparedLayout|undefined{
     if(this.closed||this.active||this.waiting)return;
     const task=canvasLayoutTask(canvas);
     task.config=planAuthoredLayerSettings(task.config,layerId,'auto');
-    const key=authoredLayoutKey(task);
+    const key=identify(task);
     if(key===canvas.plan.base.layoutKey)return;
-    const prepared:PreparedLayout={key,result:this.run(key,()=>task)};
+    const prepared:PreparedLayout={key,task,result:this.run(key,()=>task)};
     // A matching committed render consumes the original promise, including
     // errors. Rejection of an unaccepted preview cannot change the UI.
     void prepared.result.then(layout=>{prepared.layout=layout;},()=>{});

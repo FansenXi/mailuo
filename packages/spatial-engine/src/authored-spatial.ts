@@ -1,3 +1,4 @@
+import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,DomainSchema,GraphSnapshot,ID,ViewDefinition} from '../../core-model/src/index.js';
 import {layoutWithoutSolver,type AuthoredDisplayLayout,type Position} from '../../layout-engine/src/index.js';
 import {isDashedRelationStatus,prepareAuthoredStyles,resolvePresentation,resolveReviewWeight,type PreparedAuthoredStyles,type PresentationConfig} from '../../presentation-engine/src/index.js';
@@ -7,7 +8,7 @@ import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,topicChildren,
 import {deriveAuthoredLayerPlan,type AuthoredLayerSpace} from './authored-scale.js';
 import {parseSpatialConfig,parseVisuals} from './config.js';
 import {readArrangement} from './authored-arrangement.js';
-import {allDisplaysPositioned,bindAuthoredLayout} from './authored-layout-task.js';
+import {type LayoutIdentity,allDisplaysPositioned,bindAuthoredLayout} from './authored-layout-task.js';
 import {resolveAuthoredLayoutLabels,type LayoutLabels} from './authored-layout-labels.js';
 import type {AuthoredSpatialEdge,AuthoredSpatialHub,AuthoredSpatialProjection,AuthoredSpatialRecord,SpatialConfig,SpatialVisuals,Vec3} from './types.js';
 
@@ -98,14 +99,27 @@ export type AuthoredLayoutPlan=
     layoutNow:()=>AuthoredDisplayLayout|undefined;
     layout:(previous?:ReusableAuthoredLayout)=>Promise<AuthoredDisplayLayout>};
 
+// Copy indexes even for immutable inputs. Only rows with a recursive
+// descriptor proof can be borrowed. Mutable callers still own all values.
+export function captureSpatialGraph(input:AuthoredDisplayGraph){
+  function rows<T>(source:Map<string,T>){
+    for(const row of source.values())if(!hasFrozenJsonProof(row))return structuredClone(source);
+    return new Map(source);
+  }
+  const sources=(input as Partial<GraphSnapshot>).sources;
+  return {records:rows(input.records),relations:rows(input.relations),...(sources?{sources:rows(sources)}:{})};
+}
+
 /** Build the immutable inputs before scheduling layout. A render that already
  * has a matching layout can consume the new data without a pending frame. */
-export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput):AuthoredLayoutPlan{
-  const view=structuredClone(input.view);
-  const sourceMap=(input.snapshot as Partial<GraphSnapshot>).sources;
-  const snapshot:AuthoredDisplayGraph&{sources?:GraphSnapshot['sources']}={records:structuredClone(input.snapshot.records),relations:structuredClone(input.snapshot.relations),
-    ...(sourceMap?{sources:structuredClone(sourceMap)}:{})};
-  const full=projectAuthoredView(view,snapshot,{includeHiddenLayers:true,includeCollapsedTopics:true});
+export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity):AuthoredLayoutPlan{
+  const view=hasFrozenJsonProof(input.view)?input.view:structuredClone(input.view);
+  const snapshot=captureSpatialGraph(input.snapshot);
+  const options={includeHiddenLayers:true,includeCollapsedTopics:true};
+  const config=view[AUTHORED_DISPLAY_KEY];
+  const full=Object.hasOwn(view,AUTHORED_DISPLAY_KEY)&&checkAuthoredDisplay(config)
+    ?projectCheckedDisplays(view.id,config,snapshot,options)
+    :projectAuthoredView(view,snapshot,options);
   if(full.status!=='authored')return full;
   const spatial=structuredClone(input.spatial??parseSpatialConfig(view));
   if(!Number.isFinite(spatial.unitScale)||spatial.unitScale<=0)throw Error('spatial unitScale must be positive');
@@ -115,7 +129,7 @@ export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput):AuthoredL
   const resolvedLabels=resolveAuthoredLayoutLabels(full.config.layers,full.projection,snapshot,presentation,styles,input.schema);
   const labelMetrics=input.labelMetrics??(input.measureLabels?input.measureLabels(resolvedLabels):resolvedLabels);
   const task={viewId:view.id,config:full.config,graph:full.projection,unitScale:spatial.unitScale,labels:labelMetrics};
-  const {layoutKey,layoutNow,layout}=bindAuthoredLayout(task);
+  const {layoutKey,layoutNow,layout}=bindAuthoredLayout(task,identify);
   const base:SpatialBase={status:'authored',view,snapshot,config:full.config,layoutKey,unitScale:spatial.unitScale,visuals,presentation};
   return {status:'authored',base,registry:{projection:full.projection,styles},layoutNow,layout};
 }

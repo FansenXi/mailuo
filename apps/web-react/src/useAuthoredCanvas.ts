@@ -5,11 +5,11 @@ import {composeAuthoredCanvasFrame,composePreparedAuthoredSpatial,prepareAuthore
 import {layoutWithoutSolver,type Position} from '../../../packages/layout-engine/src/index.js';
 import {allDisplaysPositioned} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {explicitAuthoredLayerLayoutMode} from '../../../packages/view-engine/src/authored-layer-layout.js';
-import {inspectAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
+import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {measureAuthoredLayoutLabels} from './authored-layout-measurement';
 import type {PresentationConfig} from './presentation';
 import {readExchange,type Workspace} from './workspace.js';
-import {CanvasLayoutChannel,canvasLayoutTask,type PreparedLayout} from './canvas-layout-channel.js';
+import {CanvasLayoutChannel,canvasIdentity,canvasLayoutTask,type PreparedLayout} from './canvas-layout-channel.js';
 import {retainArrangement,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
 import {planCanvas,type CanvasPlan} from './visibility-plan.js';
 import type {EditorPanelData} from './editor-panel-data.js';
@@ -75,17 +75,17 @@ export function useAuthoredCanvas(
   },[scope,view,snapshot,presentation,schema]);
   const prepared=layout?.scope===scope?layout?.prepared:undefined;
   const visibility=useMemo(()=>{
-    if(!view)return;
-    const live=inspectAuthoredDisplay(view);
-    if(live.status!=='authored')return;
+    if(!scope||!view)return;
+    const live=readAuthoredDisplay(view);
+    if(!live)return;
     return {
       sessionHiddenLayerIds:new Set([
-        ...live.config.layers.filter(layer=>!layer.visible&&layer.id!==revealLayerId&&!selectedLayerIds?.has(layer.id)).map(layer=>layer.id),
-        ...(prepared?.status==='authored'?prepared.config.layers.filter(layer=>!live.config.layers.some(current=>current.id===layer.id)).map(layer=>layer.id):[]),
+        ...live.layers.filter(layer=>!layer.visible&&layer.id!==revealLayerId&&!selectedLayerIds?.has(layer.id)).map(layer=>layer.id),
+        ...(prepared?.status==='authored'?prepared.config.layers.filter(layer=>!live.layers.some(current=>current.id===layer.id)).map(layer=>layer.id):[]),
       ]),
-      sessionRevealedLayerIds:new Set(live.config.layers.filter(layer=>layer.visible||layer.id===revealLayerId||selectedLayerIds?.has(layer.id)).map(layer=>layer.id)),
+      sessionRevealedLayerIds:new Set(live.layers.filter(layer=>layer.visible||layer.id===revealLayerId||selectedLayerIds?.has(layer.id)).map(layer=>layer.id)),
     };
-  },[view,revealLayerId,selectedLayerIds,prepared]);
+  },[scope,view,revealLayerId,selectedLayerIds,prepared]);
   const unselectedScene=useMemo(()=>{
     if(!prepared||!visibility)return;
     const result=composePreparedAuthoredSpatial(prepared,{revealedNodeDisplayIds,...visibility,...displayFilters(prepared,sessionNodeDisplayIdsByLayer,relationIds)});
@@ -147,9 +147,11 @@ export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Work
   const request=useMemo(()=>{
     if(!scope||!workspace||!data)return;
     try{
-      const next=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,committed.current);
+      const pending=preview.current;
+      const prior=committed.current?.scope===scope?committed.current:undefined;
+      const identify=canvasIdentity(prior,pending?.scope===scope?pending.prepared:undefined);
+      const next=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,prior,identify);
       if(next){
-        const pending=preview.current;
         const prepared=pending?.scope===scope&&pending.prepared.key===next.plan.base.layoutKey?pending.prepared:undefined;
         const last=committed.current;
         const same=last?.scope===scope&&last.plan.base.layoutKey===next.plan.base.layoutKey;
@@ -210,7 +212,7 @@ export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Work
     // frame or pointer event to start the worker on an otherwise still page.
     const idle=window.requestIdleCallback(()=>{
       if(committed.current!==source||channel.current!==owner)return;
-      const prepared=owner.prepareAutomatic(source,layerId);
+      const prepared=owner.prepareAutomatic(source,layerId,canvasIdentity(source));
       if(prepared)preview.current=entry={scope,token,prepared};
     },{timeout:32});
     return ()=>{

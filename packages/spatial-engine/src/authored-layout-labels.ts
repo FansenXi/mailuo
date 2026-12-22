@@ -45,12 +45,16 @@ export function authoredLayoutLabels(view:ViewDefinition,graph:AuthoredGraphProj
 
 /** Measurements are mutable per layout. Keep them separate from style and projection caches. */
 export function resolveAuthoredLayoutLabels(layers:AuthoredDisplayConfig['layers'],graph:AuthoredGraphProjection,
-  snapshot:AuthoredDisplayGraph,presentation:PresentationConfig,styles:PreparedAuthoredStyles,schema?:DomainSchema):LayoutLabels{
-  const nodes=new Map<string,LayoutLabel>(),edges=new Map<string,LayoutLabel>();
+  snapshot:AuthoredDisplayGraph,presentation:PresentationConfig,styles:PreparedAuthoredStyles,schema?:DomainSchema,
+  reuse?:{previous:LayoutLabels;changedRecords:ReadonlySet<string>}):LayoutLabels{
+  // Only an unchanged display projection, schema and presentation can
+  // supply reuse. Custom styles may read another record or a source.
+  const local=styles.status==='absent'?reuse:undefined;
+  const nodes=new Map<string,LayoutLabel>(local?.previous.nodes),edges=new Map<string,LayoutLabel>();
   const counts=new Map<string,number>();for(const node of graph.nodes)if(node.kind==='record')counts.set(node.entityId,(counts.get(node.entityId)??0)+1);
   const sources=(snapshot as Partial<GraphSnapshot>).sources;
   for(const node of graph.nodes){
-    if(node.kind!=='record')continue;
+    if(node.kind!=='record'||local&&!local.changedRecords.has(node.entityId))continue;
     const record=snapshot.records.get(node.entityId),custom=nodeLayoutLabel(styles,node.nodeDisplayId);
     const raw=resolveRecordLabel(record,presentation),title=typeof record?.fields.title==='string'?record.fields.title.trim():'';
     const name=raw&&raw!==node.entityId?raw:title||'未命名记录';
@@ -73,6 +77,7 @@ export function resolveAuthoredLayoutLabels(layers:AuthoredDisplayConfig['layers
     const secondary=[counts.get(node.entityId)!>1?undefined:layers.find(layer=>layer.id===node.layerId)?.name,date===undefined?undefined:String(date),typeLabel].filter(Boolean).join(' · ');
     nodes.set(node.renderId,{text,width:Math.max(width(text,13,180,7),secondary?width(secondary,11,180,7):0),height:13*1.25+(secondary?12:0)});
   }
+  if(local)return {nodes,edges:local.previous.edges};
   const displayItems=new Map<string,RelationSemantic[]>();
   for(const edge of graph.edges){
     const style=edgeLayoutLabel(styles,edge.displayId,edge.branchId)??{name:undefined,roleLabels:false};

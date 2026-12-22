@@ -28,6 +28,45 @@ export function authoredLayoutKey({viewId,config,graph,unitScale,labels}:Authore
     [...labels.edges].map(([id,label])=>[id,label.width,label.height,label.scope])]);
 }
 
+// Compare the exact solver inputs of two in-memory plans. No digest or
+// serialized graph is needed. Only the current and preview plans are owners.
+export type LayoutIdentity=(task:AuthoredLayoutTask)=>string;
+function equalRows<T>(a:readonly T[],b:readonly T[],same:(a:T,b:T)=>boolean){
+  if(a===b)return true;
+  if(a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i]&&!same(a[i]!,b[i]!))return false;
+  return true;
+}
+
+function sameMetrics(a:LayoutMetrics['edges'],b:LayoutMetrics['edges']){
+  if(a===b)return true;
+  if(a.size!==b.size)return false;
+  const other=b.entries();
+  for(const [id,label] of a){
+    const entry=other.next().value;
+    if(!entry||entry[0]!==id)return false;
+    const next=entry[1];
+    if(label!==next&&(label.width!==next.width||label.height!==next.height||label.scope!==next.scope))return false;
+  }
+  return true;
+}
+
+export function sameLayoutInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
+  if(a.viewId!==b.viewId||a.unitScale!==b.unitScale)return false;
+  const depth=(layer:LayoutSettings['layers'][number])=>'mailuoLayerDepth' in layer?layer.mailuoLayerDepth:undefined;
+  return equalRows(a.config.layers,b.config.layers,(x,y)=>x.id===y.id&&x.mailuoLayoutMode===y.mailuoLayoutMode&&
+      JSON.stringify(depth(x))===JSON.stringify(depth(y)))&&
+    equalRows(a.config.nodeDisplays,b.config.nodeDisplays,(x,y)=>x.id===y.id&&x.layerId===y.layerId&&
+      x.position?.x===y.position?.x&&x.position?.y===y.position?.y&&
+      x.mailuoParentDisplayId===y.mailuoParentDisplayId&&x.mailuoTopicSide===y.mailuoTopicSide)&&
+    equalRows(a.graph.nodes,b.graph.nodes,(x,y)=>x.renderId===y.renderId&&x.layerId===y.layerId&&
+      (x.kind==='record'?y.kind==='record'&&x.nodeDisplayId===y.nodeDisplayId:
+        y.kind==='aggregate'&&x.displayId===y.displayId&&equalRows(x.memberRenderIds,y.memberRenderIds,(l,r)=>l===r)))&&
+    equalRows(a.graph.edges,b.graph.edges,(x,y)=>x.renderId===y.renderId&&x.relationId===y.relationId&&
+      x.displayId===y.displayId&&x.source===y.source&&x.target===y.target)&&
+    sameMetrics(a.labels.nodes,b.labels.nodes)&&sameMetrics(a.labels.edges,b.labels.edges);
+}
+
 export function solveAuthoredLayout({viewId,config,graph,unitScale,labels}:AuthoredLayoutTask,previous?:AuthoredDisplayLayout){
   return layoutAuthoredDisplays(viewId,config,graph,{
     previous,refine:raw=>refineAuthoredLayout(config,graph,raw,unitScale,labels),
@@ -48,9 +87,9 @@ export function allDisplaysPositioned(config:LayoutSettings){
 
 // Always bind both placement functions to the new geometry. Sharing an
 // unchanged projection never authorizes reusing a previous layout closure.
-export function bindAuthoredLayout(task:AuthoredLayoutTask){
+export function bindAuthoredLayout(task:AuthoredLayoutTask,identify:LayoutIdentity=authoredLayoutKey){
   const {viewId,config,graph,unitScale,labels}=task;
-  const layoutKey=authoredLayoutKey(task);
+  const layoutKey=identify(task);
   const refine=(raw:AuthoredDisplayLayout)=>refineAuthoredLayout(config,graph,raw,unitScale,labels);
   const layoutNow=()=>{
     // A small grid fits in the edit render. Caption refinement for large

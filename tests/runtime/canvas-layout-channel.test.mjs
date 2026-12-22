@@ -5,7 +5,7 @@ import {receiveMessageOnPort} from 'node:worker_threads';
 import {readFile} from 'node:fs/promises';
 import {importPack} from '../../dist/package-io/src/index.js';
 import {planAuthoredSpatial} from '../../dist/spatial-engine/src/index.js';
-import {authoredLayoutKey,solveAuthoredLayout} from '../../dist/spatial-engine/src/authored-layout-task.js';
+import {authoredLayoutKey,sameLayoutInputs,solveAuthoredLayout} from '../../dist/spatial-engine/src/authored-layout-task.js';
 import {planAuthoredLayerLayout,setAuthoredLayerDepth} from '../../dist/view-engine/src/index.js';
 
 const code=await build({entryPoints:['apps/web-react/src/canvas-layout-channel.ts'],bundle:true,format:'esm',write:false});
@@ -123,11 +123,15 @@ test('idle preparation uses exactly the committed geometry, never mutates a manu
     t=>t.config.layers[0].mailuoLayerDepth={depth:4},
     t=>t.config.nodeDisplays.at(-1).position.x++,
     t=>t.config.nodeDisplays[1].mailuoParentDisplayId=t.config.nodeDisplays[0].id,
+    t=>t.config.nodeDisplays[1].mailuoTopicSide='right',
+    t=>t.graph.nodes.find(n=>n.kind==='aggregate').memberRenderIds.reverse(),
+    t=>t.graph.edges[0].target+='other',
     t=>t.graph.edges.pop(),t=>t.labels.nodes.values().next().value.width++,
     t=>t.labels.edges.set(t.graph.edges[0].renderId,{width:42,height:14,scope:'branch'}),
   ]){
     const changed=structuredClone(task);mutate(changed);
     assert.notEqual(authoredLayoutKey(changed),prepared.key);
+    assert.equal(sameLayoutInputs(task,changed),false);
   }
   complete(0,await solveAuthoredLayout(task));
   const result=await prepared.result;

@@ -204,7 +204,7 @@ export class ProjectService {
     return this.#commitRemotePlan('commit-change-review',{previewId,expectedRevision,requestId},expectedRevision);
   }
   async bindRemote(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,expected?:ProjectChoice):Promise<Workspace>{
-    const reader=createProjectWorkspaceReader();
+    const reader=createProjectWorkspaceReader({immutableViews:true});
     const {snapshot:captured,workspace:parsed}=await reader.open(snapshot);
     const workspace=captured.defaultViewId?selectWorkspaceView(parsed,captured.defaultViewId):parsed;
     // Decoding can yield long enough for the user to enter more text. Do

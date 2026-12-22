@@ -1,6 +1,7 @@
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
-import {planAuthoredSpatial,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
-import {bindAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
+import {prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
+import {captureSpatialGraph,planAuthoredSpatial,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
+import {bindAuthoredLayout,type LayoutIdentity} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {sameOrderedJson} from '../../../packages/workspace-commands/src/value-equality.js';
 import type {EditorPanelData} from './editor-panel-data.js';
@@ -39,7 +40,35 @@ function measureReference({nodes,edges}:LayoutLabels,measure:Measure){
   return measure({nodes:copy(nodes),edges:copy(edges)});
 }
 
-function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure):CanvasPlan|undefined{
+// Projection binds records by membership, never by their fields. Relations
+// carry roles, visibility and semantic metadata, so changes there rebuild.
+// Compare against the captured graph, not a mutable UI map or a revision ID.
+function contentPlan(previous:CanvasPlan,workspace:Workspace,data:EditorPanelData,measure:Measure,identify?:LayoutIdentity):CanvasPlan|undefined{
+  const {plan:{base,registry:old},scope}=previous;
+  const before=base.snapshot,after=data.snapshot;
+  if(!sameOrderedJson(workspace.view,base.view)||!sameOrderedJson(workspace.presentation,base.presentation)||
+      !sameOrderedJson(previous.data.definitions,data.definitions)||
+      before.records.size!==after.records.size||before.relations.size!==after.relations.size)return;
+  const prior=before.relations.values();
+  for(const row of after.relations.values())if(!sameOrderedJson(row,prior.next().value))return;
+  const changedRecords=new Set<string>();
+  for(const [id,row] of after.records){
+    const existing=before.records.get(id);
+    if(!existing)return;
+    if(row!==existing)changedRecords.add(id);
+  }
+  const snapshot=captureSpatialGraph(after);
+  const {config,view,presentation,unitScale}=base;
+  const styles=old.styles.status==='absent'?old.styles:prepareAuthoredStyles(view,snapshot,{schema:data.definitions});
+  const referenceLabels=resolveAuthoredLayoutLabels(config.layers,old.projection,snapshot,presentation,styles,
+    data.definitions,{previous:old.referenceLabels,changedRecords});
+  const registry={projection:old.projection,styles,referenceLabels};
+  const labels=measureReference(referenceLabels,measure);
+  const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale,labels},identify);
+  return {scope,data,labels,plan:{status:'authored',base:{...base,snapshot,layoutKey},registry,layoutNow,layout}};
+}
+
+function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure,identify?:LayoutIdentity):CanvasPlan|undefined{
   const {plan:{base,registry:old},data,scope}=previous;
   const display=workspace.view[AUTHORED_DISPLAY_KEY];
   if(!checkAuthoredDisplay(display)||display.layers.length!==base.config.layers.length||
@@ -62,21 +91,22 @@ function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure):C
   const registry=relabel?{...old,referenceLabels:resolveAuthoredLayoutLabels(
     config.layers,old.projection,base.snapshot,base.presentation,old.styles,data.definitions)}:old;
   const labels=measureReference(registry.referenceLabels,measure);
-  const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale:base.unitScale,labels});
+  const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale:base.unitScale,labels},identify);
   return {scope,data,labels,plan:{status:'authored',base:{...base,view,config,layoutKey},registry,layoutNow,layout}};
 }
 
 /** The one previous plan belongs to a committed render of this canvas.
- * Only a service-issued, identical read model can reuse its registry. */
-export function planCanvas(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan):CanvasPlan|undefined{
+ * Reuse is limited to checked revisions with matching dependencies. */
+export function planCanvas(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan,identify?:LayoutIdentity):CanvasPlan|undefined{
   if(workspace.editor!==data.editor)return;
-  if(previous?.scope===scope&&previous.data===data&&isPublishedGraph(workspace.editor)){
-    const refreshed=geometryPlan(previous,workspace,measure);
+  if(previous?.scope===scope&&isPublishedGraph(previous.data.editor)&&isPublishedGraph(workspace.editor)){
+    const refreshed=previous.data===data?geometryPlan(previous,workspace,measure,identify):
+      contentPlan(previous,workspace,data,measure,identify);
     if(refreshed)return refreshed;
   }
   let labels:LayoutLabels|undefined,referenceLabels:LayoutLabels|undefined;
   const plan=planAuthoredSpatial({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
-    measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}});
+    measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify);
   if(plan.status==='authored'&&labels&&referenceLabels)
     return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
 }

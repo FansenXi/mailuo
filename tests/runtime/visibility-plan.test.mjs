@@ -9,9 +9,11 @@ const {outputFiles}=await build({bundle:true,platform:'node',format:'esm',write:
   export {parseProjectWorkspace,parseWorkspace,selectWorkspaceView} from './apps/web-react/src/workspace.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
   export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
-  export {composePreparedAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
+  export {canvasIdentity,canvasLayoutTask} from './apps/web-react/src/canvas-layout-channel.ts';
+  export {createProjectWorkspaceReader} from './apps/web-react/src/workspace.ts';
+  export {planAuthoredSpatial,composeAuthoredCanvasFrame,composePreparedAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
 `}});
-const {parseProjectWorkspace,parseWorkspace,selectWorkspaceView,readPanelData,planCanvas,composePreparedAuthoredSpatial}=await import(
+const {parseProjectWorkspace,parseWorkspace,selectWorkspaceView,readPanelData,planCanvas,canvasIdentity,canvasLayoutTask,createProjectWorkspaceReader,planAuthoredSpatial,composeAuthoredCanvasFrame,composePreparedAuthoredSpatial}=await import(
   'data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 const input=JSON.parse(await readFile(new URL('../fixtures/context-restore-refresh-v3.json',import.meta.url),'utf8'));
 const measure=labels=>labels;
@@ -154,6 +156,56 @@ test('paint inputs change even when editing a style keeps geometry and the publi
       const {displayId,branchId}=next.registry.projection.edges[0];
       assert.equal(old.styles.edgePaint({displayId,branchId}).line,undefined);
       assert.equal(next.registry.styles.edgePaint({displayId,branchId}).line,defaults.line);
+    }
+  }
+});
+
+test('live canvas versions, local labels and complete scenes match detached rebuilds across mixed edits',async()=>{
+  for(const styled of [true,false]){
+    const reader=createProjectWorkspaceReader({immutableViews:true});
+    const original=structuredClone(input);
+    if(!styled)delete original.views[0].authoredStyles;
+    let previous,previousLayout,previousKey,priorData,raw=structuredClone(original);
+    const steps=[
+      ['open',()=>{}],
+      ['name',()=>{raw.records[0].fields.name='改写后的人物姓名';}],
+      ['same width',()=>{raw.records[0].fields.name='再次修改人物姓名';}],
+      ['hidden record',()=>{raw.records.at(-1).fields.name='隐藏图层的修改';}],
+      ['reorder',()=>raw.records.reverse()],
+      ['source',()=>{raw.sources[0].title='新资料';}],
+      ['relation',()=>{raw.relations[0].extension={metadata:1};}],
+      ['fold',d=>{d.nodeDisplays[1].mailuoParentDisplayId=d.nodeDisplays[0].id;d.nodeDisplays[0].mailuoCollapsed=true;}],
+      ['side',d=>{d.nodeDisplays[1].mailuoTopicSide='left';}],
+      ['move',d=>{d.nodeDisplays[0].position.x+=31;}],
+      ['hide',d=>{d.layers[0].visible=false;}],
+      ['restore',()=>{raw=structuredClone(original);}],
+    ];
+    for(const [name,edit] of steps){
+      edit(raw.views[0].authoredDisplay);
+      const {workspace}=await reader.open({workspace:raw,projectId:raw.id});
+      assert.ok(Object.isFrozen(workspace.view.authoredDisplay));
+      const data=readPanelData(workspace.editor,priorData);
+      const next=planCanvas('active',workspace,data,measure,previous,canvasIdentity(previous));
+      // The oracle takes mutable detached inputs, no registry, no cached
+      // geometry and no worker. Compare the entire graph, not a count.
+      const fresh=planAuthoredSpatial(structuredClone({view:workspace.view,snapshot:data.snapshot,
+        schema:data.definitions,presentation:workspace.presentation}));
+      const {layoutKey,...base}=next.plan.base,{layoutKey:portable,...reference}=fresh.base;
+      assert.deepEqual(base,reference,name);
+      assert.deepEqual(next.plan.registry.projection,fresh.registry.projection,name);
+      if(previous)assert.equal(layoutKey===previous.plan.base.layoutKey,previousKey===portable,name);
+      if(name==='name'||name==='source')assert.equal(next.plan.registry.projection,previous.plan.registry.projection);
+      if(name==='relation')assert.notEqual(next.plan.registry.projection,previous.plan.registry.projection);
+      const layout=await next.plan.layout(previousLayout),expected=await fresh.layout();
+      assert.deepEqual(layout,expected,name);
+      for(const options of [{},{includeHiddenLayers:true,includeCollapsedTopics:true},
+        {selectedId:'p1',visibleNodeDisplayIds:new Set(['display1','display3']),useAuthoredLayerDepth:true}]){
+        const frame=composeAuthoredCanvasFrame({...next.plan.base,layout},options);
+        const {config,...rebuilt}=composePreparedAuthoredSpatial({...fresh.base,layout:expected},options);
+        assert.deepEqual(frame,rebuilt,name);
+      }
+      assert.equal(canvasIdentity(next)(canvasLayoutTask(next)),layoutKey,name);
+      previous=next;priorData=data;previousLayout={status:'authored',layoutKey,layout};previousKey=portable;
     }
   }
 });

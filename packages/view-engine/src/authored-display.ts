@@ -1,4 +1,5 @@
 import {assertSemanticIds,hasAllSemantics} from '../../core-model/src/relation-semantics.js';
+import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import {checkTopicParents} from './topic-integrity.js';
 import {declaredSourceIds} from '../../core-model/src/source-references.js';
 import type {AuthoredDisplayConfig,AuthoredLayerTransition,AuthoredRelationBranch,FieldDefinition,GraphSnapshot,RelationEntity,ViewDefinition} from '../../core-model/src/index.js';
@@ -42,9 +43,14 @@ function unique(set:Set<string>,value:string,label:string):void{
   set.add(value);
 }
 
+// A successful shape check on a deeply immutable JSON subtree survives
+// graph edits. Target validity still depends on the current graph.
+const checkedDisplays=new WeakSet<object>();
+
 /** Only this exact marker is interpreted. Unknown or future values stay opaque. */
 export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConfig {
   if(!isAuthoredDisplayMarker(value))return false;
+  if(checkedDisplays.has(value))return true;
   const layers=array(value.layers,'authoredDisplay.layers');
   const nodeDisplays=array(value.nodeDisplays,'authoredDisplay.nodeDisplays');
   const relationDisplays=array(value.relationDisplays,'authoredDisplay.relationDisplays');
@@ -103,6 +109,7 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       unique(transitionIds,transition.id,'transition');
     });
   }
+  if(hasFrozenJsonProof(value))checkedDisplays.add(value);
   return true;
 }
 

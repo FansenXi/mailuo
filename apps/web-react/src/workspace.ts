@@ -245,8 +245,8 @@ function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace
 /** One session owns one validation pass. Only an immutable transport body
  * created from the exact verified bytes can share rows across revisions.
  * Full replies and read repairs retain their ordinary text boundary. */
-export function createProjectWorkspaceReader(){
-  const project=createFrozenWorkspaceProjectionReaderV3();
+export function createProjectWorkspaceReader(options?:{immutableViews:boolean}){
+  const project=createFrozenWorkspaceProjectionReaderV3(options);
   async function read({text,workspace}:{text:string;workspace?:RemoteProjectSnapshot['workspace']},prior?:Workspace){
     if(!workspace)return parseProjectWorkspace(text,prior);
     const decoded=await project(workspace);
