@@ -19,6 +19,14 @@ export async function run(ctx){
   await step('固定两个主题并调整浮窗',async()=>{
     await settle(page);await page.mouse.click(...await center(other));await heading(other).waitFor();await button('固定窗口',panel).click();
     await button('收起窗口',pin(other)).click();
+    await button('显示锁定窗口 · '+other).waitFor();
+    // Folding releases the space reserved for the floating editor. The
+    // label layer can move before WebGL takes the expanded viewport.
+    await page.waitForFunction(()=>{
+      const host=document.querySelector('.spatial-canvas-host');
+      const canvas=host?.querySelector('canvas');
+      return canvas&&canvas.clientWidth>0&&Math.abs(canvas.clientWidth-host.clientWidth)<=1;
+    });
     await page.mouse.click(...await center(title));await heading(title).waitFor();await button('固定窗口',panel).click();
     const first=pin(title);await first.waitFor();let box=await first.boundingBox();
     await move(box.x+40,box.y+16,box.x+105,box.y+60);box=await first.boundingBox();
