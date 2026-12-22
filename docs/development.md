@@ -35,8 +35,9 @@ npm start
 1. [项目会话](../apps/web-react/src/workbench/project/useSessionState.ts)区分当前显示的视图和已提交的工作区版本。仅切换视图时保留编辑版本。安装提交结果时同步更新版本和工作区引用，后续操作在 React 重绘前也能读到新内容。
 2. [字段表单](../apps/web-react/src/useFieldEdits.ts)处理输入法、校验、焦点和取消。[输入队列](../apps/web-react/src/useLiveEdits.ts)按会话、目标和序号跟踪待写入的值。同一条记录在不同图中的位置分别归各自的显示对象。
 3. [历史管理](../apps/web-react/src/useWorkspaceHistory.ts)接收[命令或已确认的提交计划](../apps/web-react/src/edit-request.ts)，统一处理提交、撤销、重做和工作区更新。回执丢失时，[恢复检查](../apps/web-react/src/edit-recovery.ts)在请求前和接收结果前核对会话、选区、草稿及输入序号。用户在等待时继续输入，旧回执无权清空新草稿。
-4. 桌面、浏览器和 [CLI、MCP](../tools/project-client/README.md) 共用[本机项目服务](../tools/local-project-server.mjs)。[请求校验](../tools/project-edit-requests.mjs)和[操作规划](../tools/project-edit-plans.mjs)生成待提交变更，[会话管理](../tools/local-project-authority.mjs)检查版本并提交。[工作区命令](../packages/workspace-commands/src/)通过公共入口导出，内部模块直接依赖各命令的实现。
-5. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)根据共享记录、关系和当前视图生成画面。
+4. 浏览器和桌面端共用[编辑契约](../apps/web-react/src/project-edit-contracts.ts)。[项目客户端](../apps/web-react/src/project-service.ts)在直接提交前[核对工作区](../apps/web-react/src/project-edit-baseline.ts)，将请求与[原始预览](../apps/web-react/src/project-edit-plans.ts)绑定。正常提交和回执恢复共用[结果核对](../apps/web-react/src/project-edit-verification.ts)。
+5. 浏览器、桌面端与 [CLI、MCP](../tools/project-client/README.md) 共用[本机项目服务](../tools/local-project-server.mjs)。[会话管理](../tools/local-project-authority.mjs)在队列内核对版本和权限，再分派[记录](../tools/project-record-previews.mjs)、[关系](../tools/project-relation-previews.mjs)、[视图](../tools/project-view-previews.mjs)或[内容与类型](../tools/project-content-previews.mjs)预览。[预览存储](../tools/project-preview-store.mjs)按客户端和操作保留有效预览，提交时由[工作区命令](../packages/workspace-commands/src/)重新核对基准版本。
+6. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)根据共享记录、关系和当前视图生成画面。
 
 [草稿规则](../apps/web-react/src/workbench/drafts/createDraftStatus.ts)分别决定能否执行历史操作、替换选区、操作文件，以及退出时是否提示。比如浮窗中未保存的文字需要在退出时保留，但仍允许用户在画布上选中其他记录。修改这些规则时同步核对[草稿组合测试](../tests/runtime/workbench-draft-status.test.mjs)。
 

@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
 
 const ui = fileURLToPath(new URL('../../apps/web-react/src/', import.meta.url));
-const paths = ['App.tsx'];
+const paths = ['App.tsx', 'AuthoredLayerEditor.tsx', 'project-service.ts', 'project-client.ts',
+  ...readdirSync(ui).filter(file => /^project-edit-.*\.ts$/.test(file))];
 for (const dir of ['workbench', 'spatial/interaction']) {
   paths.push(...readdirSync(join(ui,dir), {recursive:true})
     .filter(file => /\.tsx?$/.test(file)).map(file => join(dir, file)));
@@ -28,7 +29,7 @@ function localDependencies(file, source) {
   return deps;
 }
 
-test('workbench and spatial features form an acyclic graph, including type dependencies', () => {
+test('workbench, project edits and spatial features form an acyclic graph, including type dependencies', () => {
   const checked = new Set();
   function visit(file, stack) {
     if (checked.has(file)) return;
