@@ -12,10 +12,8 @@
 
 `browserProjectFileTarget(handle, backupDb)` 使用文件句柄创建可写流，在打开流前将原件写入独立 IndexedDB 备份库，并在写入、关闭前复查源文件。失败时尝试中止流；`readProjectBackup` 可按返回的备份 ID 恢复原件。该适配器返回 `optimistic-check`；浏览器文件 API 无法保证按基线摘要条件替换，也不能保证阻止其他程序在最后核对后修改。备份能否长期保留取决于浏览器存储策略，调用方可用 `readProjectBackup` 导出原件副本。
 
-浏览器句柄不能证明目标是独占新建，因此不以它实现 `ProjectSession.saveAs`。调用 `prepareBrowserProjectDownload(session, filename)` 校验并准备当前草稿，再在用户操作中调用 `downloadPreparedProjectCopy(session, prepared)` 请求下载；结果是 `download-requested` / `unbound-download`，不代表浏览器已实际写出，也不会绑定新路径、清除未保存状态或修改源文件。草稿在准备后变化时须重新准备。若后续需要把副本作为源文件，作者可以选择并打开下载文件。测试使用 Edge 的源私有文件系统句柄和真实浏览器下载事件，不代表系统文件选择器、其他浏览器或用户外部程序的全部行为。
-
-`openProjectDraftDatabase()` 使用独立 IndexedDB 数据库。`saveProjectDraft(db, slot, session, expectedCacheRevision)` 在一个事务中核对缓存修订并写入草稿，首次使用 `null`；返回缓存修订与草稿修订，供界面判断是否还需保存后续编辑。`loadProjectDraft(db, slot, {validate, source})` 校验草稿、基线摘要与格式后恢复，结果保持未保存。调用方分配独立 `slot`，决定何时写入缓存和提示恢复，并在恢复时重新提供文件句柄；模块不自动保存，也不清除草稿或备份。草稿只保存调用方提供的字节，撤销历史必须由调用方显式编码。
+编辑器的已提交修改由本机项目服务保存。下载副本会导出当前版本，保留原文件绑定和待写回状态。浏览器只在写回原件时使用 IndexedDB 保存备份。文件冲突、权限被拒和写入回执丢失由 [写回](../../tests/browser/journeys/writeback.mjs) 和 [失败恢复](../../tests/browser/journeys/writefailures.mjs) 流程验证。
 
 CLI 使用 `node tools/project-file.mjs --help` 查看创建、显式导入、旧项目复制迁移、读取、预览、另存、按源 SHA-256 保存和提取原件命令。创建与导入默认产生 V3；旧项目可读取和预览，编辑前须用 `migrate-project` 创建新副本。预览返回 `sourceSha256` 和删除影响；普通保存要求传入该值，并返回能力级别与备份路径。带未验证快照的项目可以检查和预览，但不能写出。V3 当前状态随项目保存，撤销历史仍须由调用方显式编码。
 
-构建后运行 `project-container.test.mjs`、`project-file-cli.test.mjs`、`project-session.test.mjs`、`project-writeback.test.mjs`，并设置 `MAILUO_PLAYWRIGHT_MODULE` 运行 `project-session-browser.test.mjs` 和 `project-writeback-browser.test.mjs`。这些测试使用隔离合成数据，覆盖原件、未知扩展、真实格式命名快照、冲突、进程中断和重开。系统文件选择器与完整图形编辑流程仍需验收。
+运行 `npm test` 检查文件格式、命令行、会话和浏览器写回。设置 `MAILUO_EDGE` 可指定 Chromium 路径。文件选择器由测试替换，原件、备份和下载内容通过真实浏览器读写核对。

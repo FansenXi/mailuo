@@ -5,7 +5,7 @@ tsc -p tsconfig.build.json
 node tests/runtime/core.test.mjs
 node tests/runtime/strict_extended.test.mjs
 node tests/runtime/v05_completion.test.mjs
-node tests/runtime/layout_gesture_plugin.test.mjs
+node tests/runtime/incremental-layout.test.mjs
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 python3 tools/pack_editor.py audit --pack domain-packs/history-of-science
 node tests/runtime/performance.test.mjs

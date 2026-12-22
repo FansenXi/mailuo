@@ -72,6 +72,14 @@ export async function run({page,button,step,dir}){
     await rename('叶宁','叶宁远');
     assert.deepEqual(await readFileOnDisk(),original);
   });
+  await step('另存副本后保留原文件绑定和未写回的修改',async()=>{
+    await button('项目文件').click();
+    const bytes=await download('下载项目副本','未写回的副本');
+    await button('关闭项目文件').click();
+    await checkProject(bytes,'叶宁远',1);
+    assert.deepEqual(await readFileOnDisk(),original);
+    assert.ok(await button('写回原文件').isEnabled());
+  });
   await step('点击写回原文件，核对写入后的记录和未改内容',async()=>{
     await button('写回原文件').click();
     await files.getByText('已写回「'+filename+'」，原文件备份已保留。',{exact:true}).waitFor(wait);

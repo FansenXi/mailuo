@@ -3,7 +3,7 @@ interface BackupRecord {format:typeof FORMAT;version:1;sha256:string;bytes:Uint8
 async function digest(bytes:Uint8Array):Promise<string>{
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes)))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
-/** Dedicated immutable backup store, separate from draft slots. */
+/** Immutable backups of the source bytes before browser writeback. */
 export function openProjectBackupDatabase(name='mailuo-project-backups-v1'):Promise<IDBDatabase>{
   if(typeof name!=='string'||!name||name.length>512)throw Error('invalid project backup database name');
   return new Promise((resolve,reject)=>{

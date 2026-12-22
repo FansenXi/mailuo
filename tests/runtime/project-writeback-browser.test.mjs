@@ -40,7 +40,6 @@ try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(Number(process.env.MAILUO_PROJECT_WRITE_TEST_PORT||0),'127.0.0.1',resolve);});
   origin='http://127.0.0.1:'+server.address().port;
   const page=await start();
-  const downloadPromise=page.waitForEvent('download',{timeout:30000});downloadPromise.catch(()=>{});
   const first=await page.evaluate(async({module,initial,changed})=>{
     const p=await import(module),base=Uint8Array.from(initial),draft=Uint8Array.from(changed);
     const root=await navigator.storage.getDirectory(),handle=await root.getFileHandle('working.mlproj',{create:true});
@@ -51,8 +50,8 @@ try{
     try{
       const target=p.browserProjectFileTarget(handle,backupDb),session=await p.openProjectSession(base,{validate,source:target});
       await session.setDraft(draft,0);
-      const prepared=await p.prepareBrowserProjectDownload(session,'研究副本.mlproj');
-      const downloaded=p.downloadPreparedProjectCopy(session,prepared);
+      const copy=await session.exportCopy();
+      if (copy.revision!==1 || !copy.bytes.every((b,i)=>b===draft[i]) || copy.bytes.length!==draft.length) throw Error('wrong copy');
       const copyState={dirty:session.read().dirty,revision:session.read().revision,source:await session.checkSource()};
       const sourceAfterCopy=new Uint8Array(await (await handle.getFile()).arrayBuffer());
       const saved=await session.save();
@@ -74,18 +73,11 @@ try{
       const failedBackup=await p.readProjectBackup(backupDb,failureBackup);
       const afterInterrupt=new Uint8Array(await (await handle.getFile()).arrayBuffer());
       await set(draft);
-      const staleSession=await p.openProjectSession(base,{validate});await staleSession.setDraft(draft,0);
-      const stalePrepared=await p.prepareBrowserProjectDownload(staleSession,'过期.mlproj');await staleSession.setDraft(base,1);
-      let staleError='';try{p.downloadPreparedProjectCopy(staleSession,stalePrepared);}catch(error){staleError=error.message;}
-      return {downloaded,copyState,sourceAfterCopy:Array.from(sourceAfterCopy),capability:saved.capability,backup:saved.backup,backupBytes:Array.from(backup),savedBytes:Array.from(savedBytes),
+      return {copyState,sourceAfterCopy:Array.from(sourceAfterCopy),capability:saved.capability,backup:saved.backup,backupBytes:Array.from(backup),savedBytes:Array.from(savedBytes),
         conflict,externalRetained:Array.from(externalRetained),draftRetained:Array.from(session.read().bytes),
-        failure,failureOutcome,failedBackup:Array.from(failedBackup),interruptedDirty:interrupted.read().dirty,afterInterrupt:Array.from(afterInterrupt),
-        staleError};
+        failure,failureOutcome,failedBackup:Array.from(failedBackup),interruptedDirty:interrupted.read().dirty,afterInterrupt:Array.from(afterInterrupt)};
     }finally{backupDb.close();}
   },{module,initial:Array.from(initial),changed:Array.from(changed)});
-  const download=await downloadPromise;
-  assert.equal(download.suggestedFilename(),'研究副本.mlproj');assert.deepEqual(await readFile(await download.path()),Buffer.from(changed));
-  assert.deepEqual(first.downloaded,{status:'download-requested',binding:'unbound-download',revision:1});
   assert.equal(first.copyState.dirty,true);assert.equal(first.copyState.revision,1);assert.equal(first.copyState.source.status,'unchanged');
   assert.deepEqual(first.sourceAfterCopy,Array.from(initial));
   assert.equal(first.capability,'optimistic-check');assert.equal(typeof first.backup,'string');
@@ -93,7 +85,6 @@ try{
   assert.match(first.conflict,/source file changed/);assert.deepEqual(first.externalRetained,Array.from(initial));assert.deepEqual(first.draftRetained,Array.from(initial));
   assert.match(first.failure,/simulated interruption/);assert.equal(first.failureOutcome,'not-committed');assert.deepEqual(first.failedBackup,Array.from(initial));
   assert.equal(first.interruptedDirty,true);assert.deepEqual(first.afterInterrupt,Array.from(initial));
-  assert.match(first.staleError,/draft changed since download/);
   await context.close();context=undefined;
   const reopened=await start();
   const second=await reopened.evaluate(async({module,backup})=>{

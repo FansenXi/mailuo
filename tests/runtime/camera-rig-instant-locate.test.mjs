@@ -293,3 +293,19 @@ test('a horizontal caption margin only expands a width-limited fit, with a bound
   assert.equal(fit(1,10,75),fit(1,10),'a narrow tree constrained by height keeps its zoom');
   assert.ok(Math.abs(fit(5,1,1000)/normal-1.5/1.3)<1e-6,'never spend more than one sixth per edge');
 });
+
+test('zoom interrupts a flight at its current pose and keeps the projected point under the pointer',()=>{
+  const rig=makeRig();
+  rig.animateTo({target:[0,0,0],distance:20,pitch:0,yaw:0,duration:0});
+  rig.animateTo({target:[6,2,0],duration:500});
+  for(let i=0;i<8;i++)rig.update(1/60);
+  const pose=rig.snapshot();
+  assert.ok(pose.target[0]>0 && pose.target[0]<6);
+  const point=[pose.target[0]+2,pose.target[1]+1,pose.target[2]];
+  const anchor=rig.projectToScreen(point);
+  rig.zoomAt(.75,anchor);
+  for(let i=0;i<150;i++)rig.update(1/60);
+  const projected=rig.projectToScreen(point);
+  assert.ok(Math.abs(rig.snapshot().distance-15)<.01);
+  assert.ok(Math.hypot(projected.x-anchor.x,projected.y-anchor.y)<.1);
+});
