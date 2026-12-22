@@ -1,63 +1,38 @@
-import {committedWorkspace,workspaceDigest} from './commit-workspace.mjs';
-import {randomUUID,createHash} from 'node:crypto';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
-import {createEmptyProject,decodeProject,encodeProject,projectOpeningView,replaceEditedProjectWorkspace,replaceProjectWorkspace,convertWorkspaceToCurrentProject} from '../dist/project-files/src/project-codec.js';
-import {HistoryBaselineChanged,activeEditBaselineForSession,digestWorkspaceSession,createWorkspaceHistoryApi,digestHistoryRequest} from '../dist/workspace-commands/src/workspace-history.js';
+import {committedWorkspace, workspaceDigest} from './commit-workspace.mjs';
+import {randomUUID, createHash} from 'node:crypto';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {join, resolve} from 'node:path';
+import {createEmptyProject, decodeProject, encodeProject, projectOpeningView, replaceEditedProjectWorkspace, replaceProjectWorkspace, convertWorkspaceToCurrentProject} from '../dist/project-files/src/project-codec.js';
+import {HistoryBaselineChanged, activeEditBaselineForSession, digestWorkspaceSession, createWorkspaceHistoryApi, digestHistoryRequest} from '../dist/workspace-commands/src/workspace-history.js';
 import {sameValue} from '../dist/workspace-commands/src/value-equality.js';
-import {planWorkspaceSelectionCopy} from '../dist/workspace-commands/src/copy-citation-transaction.js';
 import {requireJsonValue} from '../dist/workspace-commands/src/versioned-batch.js';
 import {CutPasteHistoryController} from '../dist/workspace-commands/src/cut-paste-history.js';
-import {decodeWorkspaceV3} from '../dist/package-io/src/index.js';
-import {inspectAuthoredDisplay,inspectAuthoredStyles,createAuthoredLayerWithDepth,createInitialAuthoredLayer,planAuthoredLayerRemoval,previewNodeDisplayMove} from '../dist/view-engine/src/index.js';
-import {relationDisplayBindings} from '../dist/view-engine/src/relation-display-bindings.js';
-import {synchronizeSemanticDisplay} from '../dist/view-engine/src/semantic-display.js';
-import {directPair} from '../dist/core-model/src/relation-semantics.js';
-import {prepareVersionedWorkspaceBatch} from '../dist/workspace-commands/src/versioned-batch.js';
-import {previewNodeDeletionBatchV3,previewNodeDeletionV3,planRelationParticipantEdit,planInstanceImport,defaultRelationOperations} from '../dist/workspace-commands/src/index.js';
+import {inspectAuthoredDisplay} from '../dist/view-engine/src/index.js';
+import {planRelationParticipantEdit} from '../dist/workspace-commands/src/index.js';
 import {workspaceStartingViews} from '../dist/workspace-commands/src/structural-view-plan.js';
 import {isDirectLayerEdit} from '../dist/workspace-commands/src/layer-intent.js';
-import {planLiveStyle} from '../dist/workspace-commands/src/live-style-intent.js';
-import {planContextIntent} from '../dist/workspace-commands/src/context-intent-plan.js';
-import {planSchemaStyleCleanup,schemaStyleImpact} from '../dist/workspace-commands/src/schema-style-impact.js';
 import {inspectLiveContextPin} from '../dist/workspace-commands/src/live-context-pin.js';
-import {previewNodeDisplayDeletion} from '../dist/workspace-commands/src/node-display-deletion.js';
-import {prepareRelationDeletionForHistory} from '../dist/workspace-commands/src/relation-deletion.js';
-import {relationCandidatesFor} from '../dist/workspace-commands/src/relation-candidates.js';
-import {canCompleteCanvasLink,planCanvasLink,planDirectCanvasLink} from '../dist/workspace-commands/src/canvas-link.js';
+import {planDirectCanvasLink} from '../dist/workspace-commands/src/canvas-link.js';
 import {planNewLayerDisplay} from '../dist/workspace-commands/src/layer-authoring.js';
 import {canvasNodeRequestIds} from '../dist/workspace-commands/src/canvas-node-create.js';
-import {previewRecordFusion,publicRecordFusionPreview} from '../dist/workspace-commands/src/record-fusion.js';
-import {prepareAuthoredStyles,resolvePresentation,resolveRecordLabel} from '../dist/presentation-engine/src/index.js';
-import {HistoryReadBeforePublishError,createNodeWorkspaceHistoryStore} from './workspace-history-node-store.mjs';
+import {resolvePresentation, resolveRecordLabel} from '../dist/presentation-engine/src/index.js';
+import {HistoryReadBeforePublishError, createNodeWorkspaceHistoryStore} from './workspace-history-node-store.mjs';
 import {createProjectCheckpoints} from './project-checkpoints.mjs';
 import {planSourceSave} from './field-intent-plan.mjs';
-import {planFieldLiterature,planSourceImport} from '../dist/workspace-commands/src/source-authoring.js';
 import {relationContext} from './project-client/relation-context.mjs';
-import {planChangeSet,changeSummary} from './project-change-set.mjs';
+import {planChangeSet, changeSummary} from './project-change-set.mjs';
 import {reviewChanges} from './project-change-review.mjs';
 import {plannedReceiptKinds} from './project-operation-routes.mjs';
-import {authoredLayerModeOf,planAuthoredLayerLayout} from '../dist/view-engine/src/authored-layer-layout.js';
-import {projectSessionIds,readSessionSource,sessionListing,listingFailure,coldProjectListings,updateSessionName} from './project-directory.mjs';
-import {
-  readLayerGeometry,
-  projectSession,
-  fieldFocus,
-  planFieldAction,
-  planLayerAction,
-  planRecordCreationAction,
-  planCanvasNodeAction,
-  planPositionOffset
-} from './project-edit-plans.mjs';
-import {
-  captureVisibility,
-  captureWorkspaceRequest,
-  captureDirectSourceCreation,
-  captureDirectCanvasNode,
-  captureDirectCanvasLink,
-  captureDirectPositionOffset,
-  captureDirectRecordCreation
-} from './project-edit-requests.mjs';
+import {authoredLayerModeOf, planAuthoredLayerLayout} from '../dist/view-engine/src/authored-layer-layout.js';
+import {projectSessionIds, readSessionSource, sessionListing, listingFailure, coldProjectListings, updateSessionName} from './project-directory.mjs';
+import {readLayerGeometry, projectSession, fieldFocus, planFieldAction, planLayerAction, planRecordCreationAction, planCanvasNodeAction, planPositionOffset} from './project-edit-plans.mjs';
+import {captureVisibility, captureWorkspaceRequest, captureDirectSourceCreation, captureDirectCanvasNode, captureDirectCanvasLink, captureDirectPositionOffset, captureDirectRecordCreation} from './project-edit-requests.mjs';
+import {registerPreview, preparePreview, preparedPreview} from './project-preview-store.mjs';
+import {previewCopy, previewDeletion, previewRecordCreation, previewFusion, previewCanvasNode} from './project-record-previews.mjs';
+import {previewParticipants, previewRelationCreation, relationCandidates, previewCanvasLink, previewRelationReference} from './project-relation-previews.mjs';
+import {previewPositionOffset, previewDisplayMove, previewLayerAction, previewViewAction, previewInitialLayer, previewLiveStyle} from './project-view-previews.mjs';
+import {previewContext, previewInstanceImport, previewFieldIntent, previewSourceAuthoring, schemaImpact, previewSchemaMigration} from './project-content-previews.mjs';
+
 export {offsetMatchesFocus} from './project-edit-plans.mjs';
 export {projectSessionIds};
 const confirmationKinds=new Set(['position-offset','display-move','cut','layer-action']);
@@ -158,38 +133,6 @@ function clearCancelledPinFocus(session,clientId,action){
 }
 // An author can abandon a preview without advancing the revision. Keep the
 // latest of each workflow per client, including its separate initial-layer seed.
-function workflowKey(preview){
-  // The schema editor compares removal previews for several types before
-  // choosing one. A review for a different type does not supersede it.
-  if(preview.kind==='schema-migration'&&preview.intent.mode==='remove')
-    return JSON.stringify([preview.kind,preview.intent.target,preview.intent.id]);
-  return preview.kind;
-}
-function registerPreview(session,id,preview){
-  for(const [key,item] of session.previews)
-    if(item.revision!==preview.revision||item.clientId===preview.clientId&&workflowKey(item)===workflowKey(preview))
-      session.previews.delete(key);
-  session.previews.set(id,preview);
-}
-
-// The action is private to the preview. Reuse its immutable plan if still
-// available, without pinning a whole history while the user is deciding.
-// The history API revalidates the exact baseline, and the store verifies CAS.
-const preparedActions=new WeakMap();
-async function bindPreviewBaseline(api,current,action,prepared){
-  // A pending participant review has no complete history action yet.
-  // Bind it to the same exact baseline as an already prepared preview.
-  preparedActions.set(action,{digest:await digestWorkspaceSession(api,current),
-    live:new WeakRef({api,current,prepared})});
-}
-async function preparePreview(api,current,requestId,action){
-  const prepared=await api.prepareHistoryAction(current,{workspaceId:current.workspaceId,expectedRevision:current.revision,requestId,action});
-  // Keep the digest even if GC discards both objects. Replanning against a
-  // different baseline with the same revision would silently apply stale edits.
-  await bindPreviewBaseline(api,current,action,prepared);
-  return prepared.changes;
-}
-
 function resolveParticipantReview(current,preview,resolutions){
   const keys=preview.choiceKeys;
   if(!keys||!resolutions||typeof resolutions!=='object'||Array.isArray(resolutions)||
@@ -607,533 +550,105 @@ export class LocalProjectAuthority {
     });
   }
 
-  async previewCopy(sessionId, clientId, input) {
-    const {session, api} = await this.#client(sessionId, clientId);
-    return this.#enqueue(session, async () => {
-      if (session.readOnly) throw Error('项目包含尚未验证的资源，当前为只读');
-      const current = await api.loadWorkspaceSession(session.manifest.projectId);
-      if (current.revision !== input.expectedRevision) throw Error('工作区已变化，请重新预览');
-      if (typeof input.requestId !== 'string' || !input.requestId.trim()) throw Error('请求身份无效');
-      const request = clone(input.request);
-      const decoded=projectSession(current),view=decoded.views.find(item=>item.id===request.viewId);
-      const inspected=view&&inspectAuthoredDisplay(view);
-      if(!inspected||inspected.status!=='authored')throw Error('当前图层不可用');
-      let config=inspected.config;
-      const targets=request.targets.map(target=>{
-        if(!target.newLayer||Object.hasOwn(target.newLayer,'mailuoLayerDepth'))return target;
-        config=createAuthoredLayerWithDepth(config,target.newLayer);
-        return {...target,newLayer:config.layers.find(layer=>layer.id===target.newLayer.id)};
-      });
-      const plan = await planWorkspaceSelectionCopy(current.workspace, {...request,targets}, kind=>`${kind}:${randomUUID()}`);
-      const action={kind:'copy-selection',plan};
-      if(plan.canCommit)await preparePreview(api,current,input.requestId,action);
-      const previewId = randomUUID();
-      registerPreview(session,previewId, {kind:'copy',clientId,revision:current.revision,requestId:input.requestId,request,action,canCommit:plan.canCommit});
-      const {baseline,allocations,request:ignored,...summary} = plan;
-      return {previewId,revision:current.revision,...clone(summary)};
+  // Queries share a reader. Plans own client-specific edit groups. Operations
+  // requiring a writable project reject immediately, before loading a baseline.
+  async #preview(sessionId,clientId,input,plan,stale,access='edit') {
+    const {session,api}=await (access==='query'?this.#readClient(sessionId,clientId):this.#client(sessionId,clientId));
+    return this.#enqueue(session, async()=>{
+      if(access==='edit'&&session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
+      const current=await api.loadWorkspaceSession(session.manifest.projectId);
+      if(current.revision!==input.expectedRevision)throw Error(stale);
+      return plan({session,api,clientId,current},input);
     });
   }
 
+  async previewCopy(sessionId, clientId, input) {
+    return this.#preview(sessionId,clientId,input,previewCopy,'工作区已变化，请重新预览');
+  }
+
   async previewDeletion(sessionId, clientId, input) {
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      let plan,operations,summary,action;
-      if(input.kind==='display'){
-        plan=await previewNodeDisplayDeletion(current.workspace,input.intent);
-        const {baseline,operations:ops,intent:sourceIntent,...rest}=plan;operations=ops;summary=rest;
-      }else if(input.kind==='records'){
-        plan=await previewNodeDeletionBatchV3(current.workspace,input.intent);
-        const {baseline,operation,...rest}=plan;operations=[operation];summary=rest;
-      }else if(input.kind==='record'){
-        plan=await previewNodeDeletionV3(current.workspace,input.intent);
-        const {baseline,operation,...rest}=plan;operations=[operation];summary=rest;
-      }else if(input.kind==='relation'){
-        const result=await prepareRelationDeletionForHistory(current.workspace,input.intent,async command=>{
-          action={kind:'edit',operations:[command]};
-          await preparePreview(api,current,input.requestId,action);
-        });
-        operations=[result.command];summary=result.summary;
-      }else throw Error('不支持的删除预览');
-      const canCommit=summary.canCommit!==false;
-      if(!action){
-        action={kind:'edit',operations};
-        if(canCommit)await preparePreview(api,current,input.requestId,action);
-      }
-      const previewId=randomUUID(),intent={kind:input.kind,request:clone(input.intent)};
-      registerPreview(session,previewId,{kind:'deletion',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit});
-      return {previewId,revision:current.revision,intent,...clone(summary)};
-    });
+    return this.#preview(sessionId,clientId,input,previewDeletion,'工作区已变化，请重新预览');
   }
 
   async previewParticipants(sessionId,clientId,input){
     input={requestId:input.requestId,expectedRevision:input.expectedRevision,intent:clone(input.intent)};
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      requireJsonValue(input.intent,'participant intent');
-      const {draft,choices={}}=input.intent??{};
-      const previous=current.workspace.relations.find(item=>item.id===draft?.id);
-      if(!previous||(previous.revision??0)!==(draft.revision??0))throw Error('关系已变化，请保留输入并重新选择');
-      const plan=planRelationParticipantEdit(current.workspace,draft,choices);
-      const action={kind:'edit',operations:plan.operations};
-      if(plan.ready)await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID(),intent=input.intent;
-      const choiceKeys=!plan.ready&&Object.keys(choices).length===0?
-        plan.impacts.filter(item=>item.kind==='choice').map(item=>item.key):undefined;
-      if(choiceKeys)await bindPreviewBaseline(api,current,action);
-      registerPreview(session,previewId,{kind:'participants',clientId,revision:current.revision,requestId:input.requestId,intent,action,
-        canCommit:plan.ready,choiceKeys});
-      return {previewId,revision:current.revision,intent:clone(intent),impacts:clone(plan.impacts),ready:plan.ready,
-        ...(choiceKeys?{resolveOnCommit:true}:{})};
-    });
+    return this.#preview(sessionId,clientId,input,previewParticipants,'工作区已变化，请重新预览');
   }
 
   async previewContext(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('专题请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'context intent');
-      if(!intent||!['save','restore','pin','layout'].includes(intent.kind))throw Error('专题操作无效');
-      if(intent.kind==='layout'&&input.groupId!==undefined)throw Error('专题布局不能合并输入焦点');
-      let focusWorkspace;
-      if(input.groupId&&intent.kind==='save'){
-        if(typeof input.groupId!=='string')throw Error('专题焦点身份无效');
-        focusWorkspace=activeEditBaselineForSession(api,current,input.groupId,current.revision);
-      }
-      let pinBaseline,pinKey;
-      if(intent.kind==='pin'){
-        if(typeof input.groupId!=='string'||!input.groupId.trim())throw Error('专题焦点身份无效');
-        const pin=intent.pin;pinKey=JSON.stringify([clientId,input.groupId,pin?.viewId,pin?.contextId,pin?.recordId,pin?.axis]);
-        session.pinBaselines??=new Map();
-        const actual=inspectLiveContextPin(current.workspace,pin),observed=session.pinBaselines.get(pinKey);
-        if(observed===undefined&&!sameValue(actual,input.before)||observed!==undefined&&!sameValue(actual,observed))throw Error('专题固定位置已变化，请保留输入。');
-        pinBaseline=actual;
-      }
-      const plan=await planContextIntent(current.workspace,intent,{focusWorkspace,pinBaseline}),{operations,...summary}=plan;
-      if(intent.kind==='save'&&!plan.changed)return {unchanged:true,revision:current.revision,summary};
-      if(intent.kind==='layout'&&!plan.changed)return {unchanged:true,revision:current.revision,summary};
-      if(intent.kind==='pin'){
-        const pin=intent.pin,other=inspectLiveContextPin(current.workspace,{...pin,axis:pin.axis==='x'?'y':'x'});
-        const matches=(actual,value)=>actual?.present===true&&sameValue(actual.value,Number(value));
-        if(matches(pinBaseline,pin.axis==='x'?pin.rawX:pin.rawY)&&other?.present===true)return {unchanged:true,revision:current.revision,summary};
-      }
-      if(intent.kind==='restore'&&!plan.canCommit)return {unchanged:false,revision:current.revision,summary};
-      const action={kind:'edit',...(input.groupId?{groupId:input.groupId}:{}),operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID(),boundIntent={context:intent,...(input.groupId?{groupId:input.groupId}:{}),...(intent.kind==='pin'?{before:clone(input.before)}:{})};
-      registerPreview(session,previewId,{kind:'context',clientId,revision:current.revision,requestId:input.requestId,intent:boundIntent,action,canCommit:true,pinKey});
-      return {unchanged:false,previewId,revision:current.revision,intent:boundIntent,summary};
-    });
+    return this.#preview(sessionId,clientId,input,previewContext,'工作区已变化，请重新预览');
   }
 
   async previewLiveStyle(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览');
-      if(typeof input.requestId!=='string'||!input.requestId.trim()||typeof input.groupId!=='string'||!input.groupId.trim())throw Error('样式输入身份无效');
-      const intent={style:clone(input.intent),groupId:input.groupId};requireJsonValue(intent,'style intent');
-      const plan=planLiveStyle(current.workspace,intent.style);
-      if(plan.unchanged)return {unchanged:true,revision:current.revision};
-      const action={kind:'edit',groupId:intent.groupId,operations:plan.operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'live-style',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {unchanged:false,previewId,revision:current.revision,intent};
-    });
+    return this.#preview(sessionId,clientId,input,previewLiveStyle,'工作区已变化，请重新预览');
   }
 
   async previewInstanceImport(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'instance import intent');
-      const decoded=projectSession(current),plan=planInstanceImport(decoded.editor,intent.content);
-      const action={kind:'edit',operations:plan.operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'instance-import',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {previewId,revision:current.revision,intent,counts:clone(plan.counts)};
-    });
+    return this.#preview(sessionId,clientId,input,previewInstanceImport,'工作区已变化，请重新预览');
   }
 
   async previewFieldIntent(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新操作。');
-      const {intent,action,fieldGroup}=planFieldAction(clientId,current,input,group=>activeEditBaselineForSession(api,current,group,current.revision),session.fieldGroups);
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'field-intent',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true,fieldGroup});
-      return {previewId,revision:current.revision,intent};
-    });
+    return this.#preview(sessionId,clientId,input,previewFieldIntent,'工作区已变化，请重新操作。');
   }
 
   async previewSourceAuthoring(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新操作。');
-      const intent=clone(input.intent);requireJsonValue(intent,'source authoring intent');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const plan=intent?.kind==='field-literature'?planFieldLiterature(current.workspace,intent.value,intent.value?.action?.kind==='create'?`source:${randomUUID()}`:undefined):
-        intent?.kind==='source-import'?planSourceImport(current.workspace,intent.value):
-        intent?.kind==='source-save'?planSourceSave(current.workspace,intent.value,`source:${randomUUID()}`):undefined;
-      if(!plan)throw Error('来源操作无效');
-      const action={kind:'edit',operations:plan.operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'source-authoring',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {previewId,revision:current.revision,intent,summary:clone(plan.summary)};
-    });
+    return this.#preview(sessionId,clientId,input,previewSourceAuthoring,'工作区已变化，请重新操作。');
   }
 
   async previewPositionOffset(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新移动。');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'position offset');
-      const plan=await planPositionOffset(group=>activeEditBaselineForSession(api,current,group,current.revision),current,intent,input.arrangement);
-      if(plan.unchanged)return {revision:current.revision,...plan};
-      const {action,positions,requiresConfirmation}=plan;
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'position-offset',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true,requiresConfirmation});
-      return {previewId,revision:current.revision,intent,positions,requiresConfirmation};
-    });
+    return this.#preview(sessionId,clientId,input,previewPositionOffset,'工作区已变化，请重新移动。', 'plan');
   }
 
   async previewDisplayMove(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览移动');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'display move');
-      const decoded=projectSession(current),view=workspaceStartingViews(decoded.views).find(item=>item.id===intent.viewId);
-      if(!view||!intent.operation||intent.operation.type!=='node-display.move')throw Error('移动输入无效');
-      const inspected=inspectAuthoredDisplay(view);if(inspected.status!=='authored')throw Error('图层不可用');
-      const op=intent.operation,move=previewNodeDisplayMove(view,decoded.snapshot,op);
-      const layer=inspected.config.layers.find(item=>item.id===op.targetLayerId);if(!layer)throw Error('目标图层不存在');
-      const {config:spaced,positions}=await readLayerGeometry(decoded,view,inspected.config,{positionsFor:[layer.id],lockFor:layer.id,arrangement:input.arrangement});
-      const source=inspected.config.nodeDisplays.find(item=>item.id===op.id),point=source&&positions.get(source.id);
-      if(move.canCommit&&source?.layerId===op.targetLayerId&&point&&point.x===op.x&&point.y===op.y)
-        return {revision:current.revision,intent,move,requiresConfirmation:[],unchanged:true};
-      const required=authoredLayerModeOf(inspected.config,layer.id)==='auto'?[{id:layer.id,name:layer.name}]:[];
-      const edits=[];
-      const setting=required.length?planAuthoredLayerLayout(spaced,layer.id,'manual',positions):spaced;
-      if(required.length||!sameValue(setting,inspected.config))
-        edits.push({type:'view.setting',key:'authoredDisplay',value:setting});
-      edits.push(op);
-      const action={kind:'edit',operations:[{type:'view.edit',viewId:view.id,operations:edits}]};
-      if(move.canCommit)await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'display-move',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:move.canCommit,requiresConfirmation:required});
-      return {previewId,revision:current.revision,intent,move,requiresConfirmation:required};
-    });
+    return this.#preview(sessionId,clientId,input,previewDisplayMove,'工作区已变化，请重新预览移动', 'plan');
   }
 
   async previewRelationCreation(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新操作。');
-      const intent=clone(input.intent);requireJsonValue(intent,'relation creation');
-      const decoded=projectSession(current);
-      const view=workspaceStartingViews(decoded.views).find(item=>item.id===intent.viewId),draft=intent.draft;
-      if(!view||!draft||typeof draft.id!=='string'||!draft.roles)throw Error('关系输入无效');
-      const typeId=intent.defaultType?`relation.default.${randomUUID()}`:draft.typeId;
-      const graphOperations=intent.defaultType?defaultRelationOperations(decoded,{relationId:draft.id,typeId,sourceId:draft.roles.source?.[0],targetId:draft.roles.target?.[0]}):[{type:'relation.upsert',value:draft}];
-      const relation=graphOperations.find(op=>op.type==='relation.upsert').value,inspection=inspectAuthoredDisplay(view);
-      if(inspection.status==='occupied')throw Error('图层显示不可用');
-      let operations=[...graphOperations];
-      if(inspection.status==='authored'){
-        const canvas=intent.canvas,layerId=canvas?.layerId??intent.layerId;
-        if(!layerId||!inspection.config.layers.some(layer=>layer.id===layerId))throw Error('请选择目标图层。');
-        if(canvas){const participants=Object.values(relation.roles).flat();if(!participants.includes(canvas.sourceRecordId)||!participants.includes(canvas.targetRecordId))throw Error('请将已选起点和终点都加入关系角色。');}
-        const branches=Object.entries(relation.roles).flatMap(([role,ids])=>ids.map((participantId,index)=>{
-          const matches=inspection.config.nodeDisplays.filter(node=>(canvas||node.layerId===layerId)&&node.entityId===participantId);
-          if(!matches.length)throw Error('所选参与者不在目标图层，请先将其加入。');
-          const chosen=canvas&&participantId===canvas.sourceRecordId?canvas.sourceDisplayId:canvas&&participantId===canvas.targetRecordId?canvas.targetDisplayId:intent.bindings?.[JSON.stringify([role,index])];
-          const node=chosen?matches.find(item=>item.id===chosen):matches.length===1?matches[0]:undefined;
-          if(!node)throw Error('请选择参与者在目标图层中的具体显示。');
-          return {id:`branch:${randomUUID()}`,role,participantId,nodeDisplayId:node.id};
-        }));
-        const config=planNewLayerDisplay(decoded.snapshot,view,{graphOperations,display:{kind:'relation',id:`relation-display:${randomUUID()}`,relationId:relation.id,layerId,branches}});
-        if(canvas)operations.push({type:'project.preference.canvas-link-type',typeId:relation.typeId});
-        operations.push({type:'view.edit',viewId:view.id,operations:[{type:'view.setting',key:'authoredDisplay',value:config}]});
-      }
-      const action={kind:'edit',operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'relation-creation',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {previewId,revision:current.revision,intent,typeId,relation};
-    });
+    return this.#preview(sessionId,clientId,input,previewRelationCreation,'工作区已变化，请重新操作。', 'plan');
   }
 
   async relationCandidates(sessionId,clientId,input){
-    const {session,api}=await this.#readClient(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新选择。');
-      if(!Array.isArray(input.participants)||input.participants.some(id=>typeof id!=='string'))throw Error('参与者无效');
-      const decoded=projectSession(current);
-      return relationCandidatesFor([...decoded.snapshot.relations.values()],input.participants,input.canvas);
-    });
+    return this.#preview(sessionId,clientId,input,relationCandidates,'工作区已变化，请重新选择。', 'query');
   }
 
   async previewRecordCreation(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新操作。');
-      const intent=clone(input.intent);
-      const plan=planRecordCreationAction(current,intent,kind=>kind==='type'?`record.default.${randomUUID()}`:`${kind}:${randomUUID()}`);
-      await preparePreview(api,current,input.requestId,plan.action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'record-creation',clientId,revision:current.revision,requestId:input.requestId,intent,action:plan.action,canCommit:true});
-      return {previewId,revision:current.revision,intent,typeId:plan.typeId,...(plan.layerId?{layerId:plan.layerId}:{}),record:plan.record};
-    });
+    return this.#preview(sessionId,clientId,input,previewRecordCreation,'工作区已变化，请重新操作。', 'plan');
   }
 
   async schemaImpact(sessionId,clientId,input){
-    const {session,api}=await this.#readClient(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新检查影响。');
-      if(typeof input.typeId!=='string'||!Array.isArray(input.removed)||input.removed.some(item=>typeof item!=='string'))throw Error('类型影响请求无效');
-      const decoded=projectSession(current);
-      if(!decoded.schema.getRecordType(input.typeId))throw Error('该类型已不存在');
-      return schemaStyleImpact(decoded.views,decoded.snapshot.records,input.typeId,input.removed);
-    });
+    return this.#preview(sessionId,clientId,input,schemaImpact,'工作区已变化，请重新检查影响。', 'query');
   }
 
   async previewSchemaMigration(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新检查影响。');
-      const intent=clone(input.intent);requireJsonValue(intent,'schema migration');
-      const decoded=projectSession(current);
-      if(intent.mode==='remove'){
-        if(Object.keys(intent).some(key=>!['mode','target','id','expectedVersion'].includes(key)))throw Error('类型删除请求无效。');
-        const {target,id,expectedVersion}=intent;
-        const clear=target==='relation'&&current.workspace.mailuoEditorPreferences?.defaultCanvasRelationTypeId===id;
-        const action={kind:'edit',operations:[{type:'schema.type.remove',target,id,expectedVersion,...(clear?{clearCanvasDefault:true}:{})}]};
-        const {typeRemovalPreview:removal}=await prepareVersionedWorkspaceBatch(current.workspace,action.operations,{preview:true});
-        const previewId=randomUUID();
-        if(removal.canCommit)registerPreview(session,previewId,{kind:'schema-migration',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-        return {previewId,revision:current.revision,intent,removal};
-      }
-      if(intent.mode==='publish'){
-        if(!['record','relation'].includes(intent.target)||!intent.value||typeof intent.value!=='object'||Array.isArray(intent.value))throw Error('类型输入无效');
-        const id=intent.value.id??`${intent.target}.${randomUUID()}`,value={...intent.value,id};
-        if(typeof id!=='string'||!id.trim()||(intent.target==='record'?decoded.schema.getRecordType(id):decoded.schema.getRelationType(id)))throw Error('类型身份无效或已存在');
-        const action={kind:'edit',operations:[{type:intent.target==='record'?'schema.publish':'schema.relation.publish',value}]};
-        await preparePreview(api,current,input.requestId,action);
-        const previewId=randomUUID();registerPreview(session,previewId,{kind:'schema-migration',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-        return {previewId,revision:current.revision,intent,typeId:id};
-      }
-      const existing=decoded.schema.getRecordType(intent.next?.id);
-      if(!existing||intent.next.version!==existing.version+1||!Array.isArray(intent.drop))throw Error('类型已变化，请重新选择。');
-      const impact=intent.drop.length?schemaStyleImpact(decoded.views,decoded.snapshot.records,existing.id,intent.drop):{impacts:[],uninspectable:[]};
-      if(impact.uninspectable.length)throw Error('部分视图的样式无法检查');
-      const cleanup=intent.drop.length?planSchemaStyleCleanup(decoded.views,decoded.snapshot.records,decoded.schema.listRecordTypes(),existing.id,intent.drop):[];
-      const operations=[{type:'schema.migrate',value:{next:intent.next,drop:intent.drop,defaults:intent.defaults}},...cleanup];
-      if(intent.disableReminder)operations.push({type:'project.preference.schema-drop-reminder',disabled:true});
-      const action={kind:'edit',operations};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'schema-migration',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {previewId,revision:current.revision,intent,impact};
-    });
+    return this.#preview(sessionId,clientId,input,previewSchemaMigration,'工作区已变化，请重新检查影响。', 'plan');
   }
 
   async previewInitialLayer(sessionId,clientId,input){
-    const {session,api}=await this.#readClient(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新打开图层编辑。');
-      const decoded=projectSession(current),view=workspaceStartingViews(decoded.views).find(item=>item.id===input.viewId);
-      if(!view||inspectAuthoredDisplay(view).status!=='absent')throw Error('视图已经具有图层，请重新打开。');
-      const projection=clone(input.projection);requireJsonValue(projection,'visible projection');
-      if(!Array.isArray(projection?.nodes)||!Array.isArray(projection?.edges))throw Error('画布投影无效');
-      const recordsByRender=new Map(projection.nodes.filter(node=>node.kind==='record'&&node.entityId).map(node=>[node.renderId,node.entityId]));
-      for(const edge of projection.edges){
-        const relation=decoded.snapshot.relations.get(edge.relationId);if(!relation)throw Error('投影关系已不存在');
-        const participants=new Set(Object.values(relation.roles).flat());
-        for(const renderId of [edge.source,edge.target]){const id=recordsByRender.get(renderId);if(id&&!participants.has(id))throw Error('投影端点与关系参与者不一致');}
-      }
-      const projected=createInitialAuthoredLayer(view,decoded.snapshot,projection,kind=>`${kind}:${randomUUID()}`);
-      // An explicit layer command needs a placeholder only to carry
-      // existing displays. An empty projection has nothing to preserve.
-      const config=projected.nodeDisplays.length?projected:{...projected,layers:[]};
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'initial-layer',clientId,revision:current.revision,viewId:view.id,config});
-      return {previewId,revision:current.revision,config};
-    });
+    return this.#preview(sessionId,clientId,input,previewInitialLayer,'工作区已变化，请重新打开图层编辑。', 'query');
   }
 
   async previewLayerAction(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新操作。');
-      const intent=clone(input.intent);requireJsonValue(intent,'layer action');
-      const {historyAction,requiresConfirmation}=await planLayerAction(session.previews.get(intent?.initialPreviewId),clientId,current,intent,input.arrangement);
-      await preparePreview(api,current,input.requestId,historyAction);
-      const previewId=randomUUID();registerPreview(session,previewId,{kind:'layer-action',clientId,revision:current.revision,requestId:input.requestId,intent,action:historyAction,canCommit:true,requiresConfirmation});
-      return {previewId,revision:current.revision,intent,requiresConfirmation};
-    });
+    return this.#preview(sessionId,clientId,input,previewLayerAction,'工作区已变化，请重新操作。', 'plan');
   }
 
   async previewViewAction(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新预览。');
-      const decoded=projectSession(current);
-      const view=workspaceStartingViews(decoded.views).find(item=>item.id===input.viewId);
-      if(!view)throw Error('当前视图已不存在');
-      let operation=input.operation,removal;
-      if(input.kind==='remove-layer'){
-        const inspected=inspectAuthoredDisplay(view);
-        if(inspected.status!=='authored'||!sameValue(inspected.config,input.config))throw Error('图层已变化，请重新预览。');
-        removal=planAuthoredLayerRemoval(inspected.config,input.layerId);
-        operation={type:'view.setting',key:'authoredDisplay',value:removal.config};
-      }else if(input.kind!=='move-display')throw Error('不支持的视图预览');
-      const plan=await prepareVersionedWorkspaceBatch(current.workspace,[{type:'view.edit',viewId:view.id,operations:[operation]}],{preview:true});
-      const blockers=plan.structuralPreviews?.flatMap(item=>item.blockers??[])??[];
-      if(input.kind==='remove-layer'){
-        const styles=inspectAuthoredStyles(view),affectedLayers=[...new Set([...removal.removedRelationDisplays.map(item=>item.layerId),...removal.removedBranches.map(item=>item.layerId)].filter(id=>id!==input.layerId))];
-        const removedStyleRules=styles.status==='authored'?['node','edge'].flatMap(kind=>styles.config[kind]?.rules?.filter(rule=>rule.match.layerId===input.layerId)??[]).length:0;
-        return {blockers,removal:{nodes:removal.removedNodeDisplays.length,relations:removal.removedRelationDisplays.length,branches:removal.removedBranches.length,transitions:removal.removedTransitions.length,affectedLayers,removedStyleRules}};
-      }
-      if(blockers.length)throw Error(blockers.join('；'));
-      return {move:plan.movePreviews?.[0]??previewNodeDisplayMove(view,decoded.snapshot,operation)};
-    });
+    return this.#preview(sessionId,clientId,input,previewViewAction,'工作区已变化，请重新预览。', 'plan');
   }
 
   async previewCanvasNode(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('画布已变化，请重新选择位置。');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'canvas node intent');
-      const plan=await planCanvasNodeAction(current,intent,undefined,input.arrangement);
-      await preparePreview(api,current,input.requestId,plan.action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'canvas-node',clientId,revision:current.revision,requestId:input.requestId,intent,action:plan.action,canCommit:true});
-      return {previewId,revision:current.revision,intent:clone(intent),record:clone(plan.record),recordId:plan.recordId,
-        displayId:plan.displayId,layerId:plan.layerId,typeId:plan.typeId};
-    });
+    return this.#preview(sessionId,clientId,input,previewCanvasNode,'画布已变化，请重新选择位置。');
   }
 
   async previewCanvasLink(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新选择两端');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'canvas link intent');
-      if(!intent||typeof intent.viewId!=='string'||typeof intent.sourceDisplayId!=='string'||typeof intent.targetDisplayId!=='string'||
-        !intent.selection||!['type','new'].includes(intent.selection.kind)||
-        intent.selection.kind==='type'&&(typeof intent.selection.id!=='string'||!intent.selection.id.trim()))throw Error('连线选择无效');
-      const decoded=projectSession(current),view=decoded.views.find(item=>item.id===intent.viewId);
-      if(!view)throw Error('当前视图已不存在');
-      const display=inspectAuthoredDisplay(view);if(display.status!=='authored')throw Error('当前视图没有可编辑图层');
-      const source=display.config.nodeDisplays.find(node=>node.id===intent.sourceDisplayId),target=display.config.nodeDisplays.find(node=>node.id===intent.targetDisplayId);
-      if(!source||!target||source.id===target.id||source.entityId===target.entityId)throw Error('请选择两个不同对象的具体显示');
-      const sourceRecord=decoded.snapshot.records.get(source.entityId),targetRecord=decoded.snapshot.records.get(target.entityId);
-      if(!sourceRecord||!targetRecord)throw Error('所选对象已不存在');
-      const existing=intent.selection.kind==='type'?decoded.schema.getRelationType(intent.selection.id):undefined;
-      if(intent.selection.kind==='type'&&!existing)throw Error('所选关系类型已不存在，请重新选择');
-      const accepts=(role,record)=>{const rule=existing?.roles[role];return !!rule&&(rule.max===undefined||rule.max>=1)&&(!rule.allowedTypes?.length||rule.allowedTypes.includes(record.typeId));};
-      if(existing&&!canCompleteCanvasLink(decoded,existing,source.entityId,target.entityId,`relation:${randomUUID()}`))
-        return {revision:current.revision,requiresDetails:true,roles:{...(accepts('source',sourceRecord)?{source:[source.entityId]}:{}),...(accepts('target',targetRecord)?{target:[target.entityId]}:{})}};
-      const typeId=existing?.id??`relation.default.${randomUUID()}`;
-      const planned=planCanvasLink(decoded,view,{sourceDisplayId:source.id,targetDisplayId:target.id,typeId,
-        relationId:`user-relation:${randomUUID()}`,displayId:`relation-display:${randomUUID()}`,sourceBranchId:`branch:${randomUUID()}`,targetBranchId:`branch:${randomUUID()}`});
-      const config=planNewLayerDisplay(decoded.snapshot,view,planned);
-      const action={kind:'edit',operations:[...planned.graphOperations,{type:'project.preference.canvas-link-type',typeId},
-        {type:'view.edit',viewId:view.id,operations:[{type:'view.setting',key:'authoredDisplay',value:config}]}]};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'canvas',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {revision:current.revision,requiresDetails:false,previewId,intent};
-    });
+    return this.#preview(sessionId,clientId,input,previewCanvasLink,'工作区已变化，请重新选择两端');
   }
 
   async previewRelationReference(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新选择关系');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent);requireJsonValue(intent,'relation reference intent');
-      if(!intent||typeof intent.viewId!=='string'||typeof intent.relationId!=='string'||typeof intent.layerId!=='string'||
-        !intent.bindings||typeof intent.bindings!=='object'||Array.isArray(intent.bindings))throw Error('关系引用选择无效');
-      const decoded=projectSession(current),view=decoded.views.find(item=>item.id===intent.viewId);
-      const inspected=view&&inspectAuthoredDisplay(view),relation=decoded.snapshot.relations.get(intent.relationId);
-      if(!view||!relation||!inspected||inspected.status!=='authored')throw Error('视图或关系已变化，请重新选择');
-      const config=inspected.config,layer=config.layers.find(item=>item.id===intent.layerId);
-      if(!layer||!intent.canvas&&!layer.visible)throw Error('目标图层已变化，请重新选择');
-      if(intent.canvas&&(!intent.canvas.sourceDisplayId||!intent.canvas.targetDisplayId))throw Error('请选择具体端点显示');
-      if(directPair(relation)&&
-        config.relationDisplays.some(item=>item.layerId===intent.layerId&&item.relationId===relation.id))
-        throw Error('这条关系已显示在当前图层，请直接选择关系查看或添加语义。');
-      // A multi-role relation may be referenced again on the same layer,
-      // including two distinct roles for the same participant. Preserve that
-      // contract instead of imposing the display-add geometry constraint.
-      const branches=relationDisplayBindings(config,relation,intent).map(({role,participantId,nodeDisplayId})=>{
-        if(!nodeDisplayId)throw Error('请选择每个参与者的具体显示');
-        return {id:`branch:${randomUUID()}`,role,participantId,nodeDisplayId};
-      });
-      const display=synchronizeSemanticDisplay({id:`relation-display:${randomUUID()}`,relationId:relation.id,layerId:intent.layerId,branches},relation,relation);
-      const action={kind:'edit',operations:[{type:'view.edit',viewId:view.id,operations:[{type:'view.setting',key:'authoredDisplay',value:{...config,relationDisplays:[...config.relationDisplays,display]}}]}]};
-      await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'relation-reference',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:true});
-      return {previewId,revision:current.revision,intent};
-    });
+    return this.#preview(sessionId,clientId,input,previewRelationReference,'工作区已变化，请重新选择关系');
   }
 
   async previewFusion(sessionId,clientId,input){
-    const {session,api}=await this.#client(sessionId,clientId);
-    return this.#enqueue(session,async()=>{
-      if(session.readOnly)throw Error('项目包含尚未验证的资源，当前为只读');
-      const current=await api.loadWorkspaceSession(session.manifest.projectId);
-      if(current.revision!==input.expectedRevision)throw Error('工作区已变化，请重新比较');
-      if(typeof input.requestId!=='string'||!input.requestId.trim())throw Error('请求身份无效');
-      const intent=clone(input.intent),plan=await previewRecordFusion(current.workspace,intent);
-      let appearance;
-      if(plan.canCommit){
-        const decoded=await decodeWorkspaceV3(JSON.stringify(plan.candidate)),view=decoded.views.find(item=>item.id===intent.viewId);
-        if(view){const styles=prepareAuthoredStyles(view,decoded.editor.snapshot,{schema:decoded.editor.schema.toJSON()});
-          if(styles.status==='ready'){const resolved=styles.resolveNode({nodeDisplayId:intent.keepDisplayId,stage:'overview'});
-            if(resolved.status==='resolved')appearance={...(resolved.style.shape!==undefined?{shape:resolved.style.shape}:{}),...(resolved.style.fill!==undefined?{fill:resolved.style.fill}:{}),...(resolved.style.stroke!==undefined?{stroke:resolved.style.stroke}:{})};}}
-      }
-      const action={kind:'edit',operations:[{...intent,expectedPreviewSha256:plan.previewSha256}]};
-      if(plan.canCommit)await preparePreview(api,current,input.requestId,action);
-      const previewId=randomUUID();
-      registerPreview(session,previewId,{kind:'fusion',clientId,revision:current.revision,requestId:input.requestId,intent,action,canCommit:plan.canCommit});
-      return {...publicRecordFusionPreview(plan),...(appearance?{appearance}:{}),previewId,revision:current.revision,intent};
-    });
+    return this.#preview(sessionId,clientId,input,previewFusion,'工作区已变化，请重新比较');
   }
 
   // Keep the same external digest as an explicit visibility preview + commit.
@@ -1149,7 +664,7 @@ export class LocalProjectAuthority {
     if(mode==='preview'){
       preview=session.previews.get(input.previewId);
       const matches=kind==='copy'?sameValue(preview?.request,input.request):sameValue(preview?.intent,input.intent);
-      captured=preparedActions.get(preview?.action);
+      captured=preparedPreview(preview?.action);
       // A proposal is handed to another client; a private preview stays with its creator.
       const authorized=kind==='change-review'?session.reviewId===input.previewId&&preview?.clientId!==clientId:preview?.clientId===clientId;
       if(!preview||preview.kind!==kind||!authorized||preview.revision!==input.expectedRevision||preview.requestId!==input.requestId||
