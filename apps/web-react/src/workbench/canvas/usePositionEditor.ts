@@ -3,45 +3,34 @@ import {type WorkspaceViewEdit} from '../../workspace';
 import {authoredNodeHeading, authoredNodeLabel} from '../../authored-node-styles';
 import {authoredLayerLayoutMode} from '../../../../../packages/view-engine/src/index.js';
 import type {CanvasPlacement} from '../../spatial/contracts';
-import type {SelectedItems} from './useSelectedItems';
-import type {Selection} from './useSelectionState';
-import type {Viewport} from './useViewportState';
-import type {Styles} from '../layers/useStylesState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Reader} from '../reading/useReaderState';
-import type {Positions} from './usePositionsState';
-import type {Views} from '../layers/useViews';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {PersistView} from '../layers/createPersistView';
-import type {Session} from '../project/useSessionState';
-import type {History} from '../project/useHistory';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {ViewInput} from '../layers/createViewInput';
 
-type Inputs = {
-  selectedItems: SelectedItems; selection: Selection; viewport: Viewport; styles: Styles;
-  authoredScene: AuthoredScene; catalogLabels: CatalogLabels; reader: Reader; positions: Positions;
-  views: Views; transitions: Transitions; feedback: Feedback; persistView: PersistView; session: Session;
-  history: History; layers: Layers;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'selection' | 'viewport' | 'styles' | 'reader' | 'positions' | 'transitions' | 'feedback' | 'session' |
+    'layers'
+  > &
+  Pick<WorkspaceModel, 'selectedItems' | 'authoredScene' | 'catalogLabels' | 'views' | 'history'> &
+  {viewInput: ViewInput};
 
 export function usePositionEditor({
-  selectedItems: {authoredSelection},
   selection: {selectedNodeRenderId, selected},
   viewport: {latestNodeDisplay},
   styles: {nodeStyleOpen},
-  authoredScene: {authoredNodeStyles, authoredCanvas},
-  catalogLabels: {selectedName, selectedRecord},
   reader: {previewReading},
   positions: {positionDisplayId, placingPosition, setPlacingPosition},
-  views: {authoredConfig},
   transitions: {mode},
   feedback: {setNotice},
-  persistView: {persistViewChange},
   session: {ws},
-  history: {projectService, submitEdit},
   layers: {confirmPositionChange},
+  selectedItems: {authoredSelection},
+  authoredScene: {authoredNodeStyles, authoredCanvas},
+  catalogLabels: {selectedName, selectedRecord},
+  views: {authoredConfig},
+  history: {projectService, submitEdit},
+  viewInput: {persistViewChange},
 }: Inputs){
   const selectedStyleNode=authoredSelection.find(node=>node.renderId===selectedNodeRenderId);
   if(selectedStyleNode)latestNodeDisplay.current=selectedStyleNode.nodeDisplayId;

@@ -1,33 +1,24 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {resolveEditSelection} from '../../edit-display-focus';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
-import type {Deletion} from './useDeletionState';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {Selection} from './useSelectionState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Live} from '../drafts/useLiveState';
-import type {History} from '../project/useHistory';
-import type {Catalog} from '../project/useCatalogState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {LineSelection} from '../relations/useLineSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  deletion: Deletion; session: Session; views: Views; selection: Selection; authoredScene: AuthoredScene;
-  live: Live; history: History; catalog: Catalog; feedback: Feedback; lineSelection: LineSelection;
-};
+type Inputs =
+  Pick<WorkbenchState, 'deletion' | 'session' | 'selection' | 'live' | 'catalog' | 'feedback' | 'lineSelection'> &
+  Pick<WorkspaceModel, 'views' | 'authoredScene' | 'history'>;
 
 export function createRemoveSelection({
   deletion: {selectionDeleteBusy, selectionDelete, deletePrompt, setSelectionDelete},
   session: {ws, projectReadOnly, cacheKeyRef, draftSession, latestWorkspace, currentSession},
-  views: {authoredConfig},
   selection: {canvasSelectionRef, replaceSelection},
-  authoredScene: {authoredCanvas},
   live: {liveQueue, liveInputs},
-  history: {projectService, writingWorkspace, submitEdit},
   catalog: {editorData},
   feedback: {setNotice},
   lineSelection: {clearRelationSelection},
+  views: {authoredConfig},
+  authoredScene: {authoredCanvas},
+  history: {projectService, writingWorkspace, submitEdit},
 }: Inputs){
   async function previewSelectionDelete(mode:'display'|'shared'){
     if(selectionDeleteBusy.current||selectionDelete||deletePrompt||!ws||!authoredConfig||projectReadOnly)return;

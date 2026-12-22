@@ -1,68 +1,46 @@
 import {StartFromSource} from '../../SourceComparison';
 import {CanvasCreationSession, CanvasCreationHandoff} from '../../CanvasCreationSession';
-import type {EmptyState} from './createEmptyState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {Files} from '../project/useFilesState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from './useClipboardState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Records} from '../records/useRecordsState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {TopicCommands} from './useTopicCommands';
-import type {Availability} from '../project/createAvailability';
-import type {Sources} from '../sources/useSourcesState';
-import type {WriterActions} from '../writing/createWriterActions';
-import type {Navigation} from '../project/createNavigation';
-import type {SelectedItems} from './useSelectedItems';
-import type {Views} from '../layers/useViews';
-import type {Creation} from './useCreationState';
-import type {Viewport} from './useViewportState';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
-import type {NodeCreation} from './createNodeCreation';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Dock} from '../panels/useDockState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  emptyState: EmptyState; transitions: Transitions; session: Session; files: Files; layers: Layers;
-  styles: Styles; clipboard: Clipboard; modeSwitch: ModeSwitch; records: Records; catalogLabels: CatalogLabels;
-  topicCommands: TopicCommands; availability: Availability; sources: Sources; writerActions: WriterActions;
-  navigation: Navigation; selectedItems: SelectedItems; views: Views; creation: Creation; viewport: Viewport;
-  live: Live; drafts: Drafts; history: History; nodeCreation: NodeCreation; draftActions: DraftActions;
-  dock: Dock;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'session' | 'files' | 'layers' | 'styles' | 'clipboard' | 'records' | 'sources' |
+    'creation' | 'viewport' | 'live' | 'drafts' | 'dock'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'selectedItems' | 'views' | 'history'> &
+  Pick<EditOperations, 'modeSwitch' | 'nodeCreation' | 'draftActions'> &
+  Pick<WorkspaceActions, 'topicCommands' | 'availability' | 'writerActions' | 'navigation'>;
 
 export function CanvasCreation({
-  emptyState: {empty, emptyTitle},
   transitions: {mode},
   session: {projectReadOnly, draftSession, ws},
   files: {projectPreparing},
   layers: {layerHistoryDraft},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen},
-  modeSwitch: {changeMode, editTypes},
   records: {firstNodeName},
-  catalogLabels: {types, workspaceCitations, referenceSourceNames},
-  topicCommands: {topicTools},
-  availability: {layerToolsDisabled},
   sources: {sourceComposer, editingSource, newSourceOpen},
-  writerActions: {extract},
-  navigation: {chooseImport},
-  selectedItems: {semanticConfig},
-  views: {viewScopeId},
   creation: {
     creationHandoff, canvasCreateDraft, creationSession, canvasCreateConfirmed, setCanvasCreateConfirmed
   },
   viewport: {spatialControls},
   live: {canvasInputs},
   drafts: {touchEditorDraft},
+  dock: {setTopicHost},
+  catalogLabels: {empty, emptyTitle, types, workspaceCitations, referenceSourceNames},
+  selectedItems: {semanticConfig},
+  views: {viewScopeId},
   history: {historyOutcome, projectService},
+  modeSwitch: {changeMode, editTypes},
   nodeCreation: {commitCanvasNode},
   draftActions: {setCanvasCreateDraft},
-  dock: {setTopicHost},
+  topicCommands: {topicTools},
+  availability: {layerToolsDisabled},
+  writerActions: {extract},
+  navigation: {chooseImport},
 }: Inputs){
   return <>
     {empty?<section className="empty-workspace" aria-label={emptyTitle}>

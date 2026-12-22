@@ -3,25 +3,16 @@ import {SourceSearch} from '../../SourceSearch';
 import {EditButton} from '../../EditButton';
 import {SourceTextInput} from '../../SourceTextInput';
 import {SourceVersionEditor} from '../../SourceVersionEditor';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Sources} from './useSourcesState';
-import type {Session} from '../project/useSessionState';
-import type {SourceEditor} from './createSourceEditor';
-import type {Fields} from '../drafts/useFields';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Catalog} from '../project/useCatalogState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {SourceIndex} from './useSourceIndex';
-import type {WriterActions} from '../writing/createWriterActions';
-import type {Citations} from '../project/useCitations';
-import type {Navigation} from '../project/createNavigation';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  transitions: Transitions; sources: Sources; session: Session; sourceEditor: SourceEditor; fields: Fields;
-  live: Live; drafts: Drafts; catalog: Catalog; catalogLabels: CatalogLabels; sourceIndex: SourceIndex;
-  writerActions: WriterActions; citations: Citations; navigation: Navigation;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'sources' | 'session' | 'live' | 'drafts' | 'catalog'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'sourceIndex'> &
+  Pick<EditOperations, 'sourceEditor' | 'fields' | 'citations'> &
+  Pick<WorkspaceActions, 'writerActions' | 'navigation'>;
 
 export function SourceForm({
   transitions: {mode},
@@ -30,15 +21,15 @@ export function SourceForm({
     sourceText, sourceFileRead, setSourceFile, setSourceText, createSourceButton, catalogEntry, sourceImport
   },
   session: {projectReadOnly, ws},
-  sourceEditor: {createSourceOnEnter, selectSourceText, saveSource, loadSource},
-  fields: {beginSourceField, liveSourceGroup, queueSourceField},
   live: {liveInputs},
   drafts: {markEditorDraft, editorDraftDirty},
   catalog: {snapshot},
   catalogLabels: {workspaceCitations, referenceSourceNames, referenceRecordNames},
   sourceIndex: {sourceCatalog, catalogTarget, catalogVersions},
-  writerActions: {extract},
+  sourceEditor: {createSourceOnEnter, selectSourceText, saveSource, loadSource},
+  fields: {beginSourceField, liveSourceGroup, queueSourceField},
   citations: {savingCitation, commitCitation},
+  writerActions: {extract},
   navigation: {importSources},
 }: Inputs){
   return <>

@@ -1,87 +1,57 @@
 import {SpatialWorkspace} from '../../spatial/SpatialWorkspace';
-import type {Session} from '../project/useSessionState';
-import type {Scene} from './useScene';
-import type {EmptyState} from './createEmptyState';
-import type {Tools} from './useTools';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Views} from '../layers/useViews';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Viewport} from './useViewportState';
-import type {Research} from '../context/useResearchState';
-import type {ContextProjection} from '../context/useContextProjection';
-import type {Reader} from '../reading/useReaderState';
-import type {Panels} from '../panels/usePanels';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Layers} from '../layers/useLayersState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {Selection} from './useSelectionState';
-import type {SelectNode} from './useSelectNode';
-import type {Dock} from '../panels/useDockState';
-import type {Finder} from '../search/useFinder';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Catalog} from '../project/useCatalogState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {ReadingActions} from '../reading/useReadingActions';
-import type {PositionEditor} from './usePositionEditor';
-import type {NodeCreation} from './createNodeCreation';
-import type {Drag} from './createDrag';
-import type {Creation} from './useCreationState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Relations} from '../relations/useRelationsState';
-import type {History} from '../project/useHistory';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {ZoomTravel} from '../reading/createZoomTravel';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  session: Session; scene: Scene; emptyState: EmptyState; tools: Tools; authoredScene: AuthoredScene;
-  transitions: Transitions; views: Views; searchForm: SearchForm; viewport: Viewport; research: Research;
-  contextProjection: ContextProjection; reader: Reader; panels: Panels; catalogLabels: CatalogLabels;
-  layers: Layers; readingSelection: ReadingSelection; selection: Selection; selectNode: SelectNode; dock: Dock;
-  finder: Finder; readingPlan: ReadingPlan; catalog: Catalog; lineSelection: LineSelection;
-  readingActions: ReadingActions; positionEditor: PositionEditor; nodeCreation: NodeCreation; drag: Drag;
-  creation: Creation; drafts: Drafts; relations: Relations; history: History; inspectLine: InspectLine;
-  readingRoutesModel: ReadingRoutesModel; zoomTravel: ZoomTravel;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'transitions' | 'searchForm' | 'viewport' | 'research' | 'reader' | 'layers' | 'selection' |
+    'dock' | 'catalog' | 'lineSelection' | 'creation' | 'drafts' | 'relations'
+  > &
+  Pick<WorkspaceModel,
+    'scene' | 'catalogLabels' | 'tools' | 'authoredScene' | 'views' | 'contextProjection' | 'readingSelection' |
+    'readingPlan' | 'history' | 'travel'
+  > &
+  Pick<EditOperations, 'positionEditor' | 'nodeCreation' | 'drag' | 'inspectLine'> &
+  Pick<WorkspaceActions, 'panels' | 'selectNode' | 'finder' | 'readingActions' | 'zoomTravel'>;
 
 export function WorkspaceScene({
   session: {ws, workspaceCacheKey, startupError},
+  transitions: {mode},
+  searchForm: {reveal},
+  viewport: {spatialControls, setSpatialReady, zoom},
+  research: {context, entryAnchor},
+  reader: {detailsOpen, previewReading, showReadingDock},
+  layers: {layerWorkspaceMode, focusContextRenderIds, layerEditorOpen, layerHistoryDraft},
+  selection: {selectedNodeRenderId, selected, canvasSelection},
+  dock: {setInspectorPlace, narrow, reducedMotion},
+  catalog: {wsSnapshot},
+  lineSelection: {selectedRelationId, selectedRelationRenderId},
+  creation: {canvasCreateDraft},
+  drafts: {pendingDraftAction},
+  relations: {savingRelation},
   scene: {projection, renderView},
-  emptyState: {empty},
+  catalogLabels: {empty, contentRecordIds, relationsList, canvasRoleName, relationTypeName},
   tools: {canvasCreateMode, dragQueue, canvasLinkMode},
   authoredScene: {
     spatialProjectionPending, currentSpatialProjection, authoredCanvas, versionedCanvas, authoredNodeStyles,
     focusedNodeRenderId, selectedCanvasRenderIds, canvasLayerId
   },
-  transitions: {mode},
   views: {viewScopeId, appearances},
-  searchForm: {reveal},
-  viewport: {spatialControls, setSpatialReady, zoom},
-  research: {context, entryAnchor},
   contextProjection: {contextMacroTarget, onSpatialZoom},
-  reader: {detailsOpen, previewReading, showReadingDock},
-  panels: {panelPlace, replacingPanel},
-  catalogLabels: {contentRecordIds, relationsList, canvasRoleName, relationTypeName},
-  layers: {layerWorkspaceMode, focusContextRenderIds, layerEditorOpen, layerHistoryDraft},
   readingSelection: {inspection, observation},
-  selection: {selectedNodeRenderId, selected, canvasSelection},
-  selectNode: {selectCanvasRecord, pickingRelationRole},
-  dock: {setInspectorPlace, narrow, reducedMotion},
-  finder: {searchMatchRenderIds, searchSceneIds},
   readingPlan: {wholeEditingLayerId, temporaryLayers, activePick, editAttention, readingContext},
-  catalog: {wsSnapshot},
-  lineSelection: {selectedRelationId, selectedRelationRenderId},
-  readingActions: {compareWith, canvasContext, previewTarget, inspectRoute},
+  history: {historyOutcome},
+  travel: {layerNavigationAllowed, canTravelLayer},
   positionEditor: {placement},
   nodeCreation: {blankCreation},
   drag: {canvasNodeDrag},
-  creation: {canvasCreateDraft},
-  drafts: {pendingDraftAction},
-  relations: {savingRelation},
-  history: {historyOutcome},
   inspectLine: {inspectRelation, selectCanvasRelation},
-  readingRoutesModel: {layerNavigationAllowed, canTravelLayer},
+  panels: {panelPlace, replacingPanel},
+  selectNode: {selectCanvasRecord, pickingRelationRole},
+  finder: {searchMatchRenderIds, searchSceneIds},
+  readingActions: {compareWith, canvasContext, previewTarget, inspectRoute},
   zoomTravel: {handleSpatialLayerZoomInput},
 }: Inputs){
   return <>

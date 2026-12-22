@@ -2,13 +2,12 @@ import type {SearchBatchGroup} from '../../edit-request';
 import {type Workspace} from '../../workspace';
 import {type LiveInputReceipt} from '../../live-input-coordinator';
 import {type FieldIntent} from '../../project-service';
-import type {Session} from '../project/useSessionState';
-import type {Live} from './useLiveState';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  session: Session; live: Live; history: History;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'live'> &
+  Pick<WorkspaceModel, 'history'>;
 
 export function createPublishInput({
   session: {latestWorkspace, currentSession},

@@ -1,25 +1,18 @@
 import {useReadingInspection} from '../../useReadingInspection';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
 import type {Views} from '../layers/useViews';
 import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
+import type {Travel} from './useTravel';
 
-type Inputs = {
-  catalogLabels: CatalogLabels; transitions: Transitions; layers: Layers; clipboard: Clipboard;
-  lineSelection: LineSelection; searchForm: SearchForm; selection: Selection; session: Session;
-  catalog: Catalog; views: Views; selectedItems: SelectedItems; readingRoutesModel: ReadingRoutesModel;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'layers' | 'clipboard' | 'lineSelection' | 'searchForm' | 'selection' | 'session' |
+    'catalog'
+  > &
+  {catalogLabels: CatalogLabels; views: Views; selectedItems: SelectedItems; travel: Travel};
 
 export function useReadingSelection({
-  catalogLabels: {selectedRecord, selectedRelation},
   transitions: {mode},
   layers: {layerEditorOpen, layerWorkspaceMode},
   clipboard: {copyPanelOpen},
@@ -28,9 +21,10 @@ export function useReadingSelection({
   selection: {canvasSelection, selected, selectedNodeRenderId},
   session: {projectReadOnly, ws},
   catalog: {snapshot},
+  catalogLabels: {selectedRecord, selectedRelation},
   views: {viewScopeId},
   selectedItems: {selectedNodeDisplay},
-  readingRoutesModel: {routeOptions},
+  travel: {routeOptions},
 }: Inputs){
   const readingRecord=!!selectedRecord&&mode==='explore'&&!layerEditorOpen&&!copyPanelOpen&&!selectedRelation&&!relationLineChoices.length&&!reveal;
   const singleReader=readingRecord&&(canvasSelection.length<=1||projectReadOnly||layerWorkspaceMode==='preview')&&!!ws&&!!snapshot;

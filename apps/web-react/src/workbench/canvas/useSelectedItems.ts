@@ -1,33 +1,27 @@
 import {useEffect} from 'react';
 import {type SemanticConfig} from '../../../../../packages/projection-engine/src/semantic.js';
 import {liveDisplaySelection} from '../../edit-display-focus';
-import type {Clipboard} from './useClipboardState';
-import type {Session} from '../project/useSessionState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {History} from '../project/useHistory';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Selection} from './useSelectionState';
 import type {Views} from '../layers/useViews';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Viewport} from './useViewportState';
 import type {AuthoredScene} from './useAuthoredScene';
 
-type Inputs = {
-  clipboard: Clipboard; session: Session; history: History; feedback: Feedback; selection: Selection;
-  views: Views; searchForm: SearchForm; viewport: Viewport; authoredScene: AuthoredScene;
-};
+type Inputs =
+  Pick<WorkbenchState, 'clipboard' | 'session' | 'feedback' | 'selection' | 'searchForm' | 'viewport'> &
+  {history: History; views: Views; authoredScene: AuthoredScene};
 
 export function useSelectedItems({
   clipboard: {cutPanelOpen, cutMark, cutPreviewView, cutPreviewSelection, setCutPanelOpen},
   session: {ws, revision},
-  history: {projectService},
   feedback: {setNotice},
   selection: {
     canvasSelectionScope, replaceSelection, canvasSelectionRef, canvasSelection, linkPick, selected,
     selectedNodeRenderId
   },
-  views: {viewScopeId, authoredConfig},
   searchForm: {setSearchPicked},
   viewport: {latestNodeDisplay},
+  history: {projectService},
+  views: {viewScopeId, authoredConfig},
   authoredScene: {authoredCanvas},
 }: Inputs){
   useEffect(()=>{

@@ -8,29 +8,23 @@ import {recordHasReadableContent} from '../../RecordReading';
 import {readWorkspaceCitations} from '../../citation-workspace';
 import {getName} from '../../record-labels';
 import {buildFieldReferenceOptions} from './reference-options';
-import type {Catalog} from '../project/useCatalogState';
-import type {Session} from '../project/useSessionState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {LineSelection} from '../relations/useLineSelectionState';
 import type {Views} from '../layers/useViews';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Records} from './useRecordsState';
-import type {Relations} from '../relations/useRelationsState';
 
-type Inputs = {
-  catalog: Catalog; session: Session; authoredScene: AuthoredScene; lineSelection: LineSelection; views: Views;
-  selection: Selection; records: Records; relations: Relations;
-};
+type Inputs =
+  Pick<WorkbenchState, 'catalog' | 'session' | 'lineSelection' | 'selection' | 'records' | 'relations'> &
+  {authoredScene: AuthoredScene; views: Views};
 
 export function useCatalogLabels({
   catalog: {snapshot, panelData, wsSnapshot},
   session: {ws},
-  authoredScene: {canvasSchema},
   lineSelection: {selectedRelationId},
-  views: {appearances, authoredConfig},
   selection: {selected},
   records: {typeId, recordDraftTarget},
   relations: {relationType, editingRelation},
+  authoredScene: {canvasSchema},
+  views: {appearances, authoredConfig},
 }: Inputs){
   const workspaceCitations=useMemo(()=>snapshot?readWorkspaceCitations(ws?.exchangeState,snapshot):undefined,[ws?.exchangeState,snapshot]);
   const contentRecordIds=useMemo(()=>{
@@ -69,6 +63,9 @@ export function useCatalogLabels({
     if(field.dataType==='source-reference-list')return fieldReferences['source-reference'];
     if(field.dataType==='source-reference'||field.dataType==='record-reference')return fieldReferences[field.dataType];
   }
+  const empty=!!snapshot&&!snapshot.records.size;
+  const emptyTitle=snapshot?.sources.size?'空白画布':'空工作区';
+  const firstNodeForm=empty&&!types.length&&!recordDraftTarget;
   const editedRecord=recordDraftTarget?snapshot?.records.get(recordDraftTarget.record.id):undefined;
   const literature=useMemo(()=>!chosenType||editedRecord?.mailuoFieldSources===undefined?emptyFieldSources():
     readFieldSources(editedRecord.mailuoFieldSources,chosenType.fields),[editedRecord,chosenType]);
@@ -77,7 +74,7 @@ export function useCatalogLabels({
     workspaceCitations, contentRecordIds, types, relationTypes, typeOptions, relationTypeOptions,
     relationsList, relationTypeName, canvasRoleName, selectedRelation, selectedAppearances, selectedRecord,
     selectedName, chosenType, chosenRelation, relationDraftType, fieldReferences, referenceRecordNames,
-    referenceSourceNames, referencesFor, editedRecord, literature
+    referenceSourceNames, referencesFor, empty, emptyTitle, firstNodeForm, editedRecord, literature
   };
 }
 

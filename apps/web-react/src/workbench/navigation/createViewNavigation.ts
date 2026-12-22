@@ -7,68 +7,40 @@ import {type ReadingSearchTarget} from '../../search-displays';
 import {readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, type ReadingScope} from '../../preview-reading';
 import {workspaceViewScope} from '../project/view-scope';
-import type {Views} from '../layers/useViews';
-import type {Session} from '../project/useSessionState';
-import type {Reader} from '../reading/useReaderState';
-import type {Catalog} from '../project/useCatalogState';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Viewport} from '../canvas/useViewportState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Visits} from '../reading/createVisits';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Dock} from '../panels/useDockState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {Research} from '../context/useResearchState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Transitions} from './useTransitionsState';
-import type {Live} from '../drafts/useLiveState';
-import type {History} from '../project/useHistory';
-import type {Tools} from '../canvas/useTools';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {PositionInput} from '../canvas/createPositionInput';
-import type {PositionScope} from '../canvas/usePositionScope';
-import type {Records} from '../records/useRecordsState';
-import type {ModeSwitch} from './createModeSwitch';
-import type {ViewEntry} from './createViewEntry';
 
-type Inputs = {
-  views: Views; session: Session; reader: Reader; catalog: Catalog; readingPlan: ReadingPlan;
-  viewport: Viewport; authoredScene: AuthoredScene; readingRoutesModel: ReadingRoutesModel; layers: Layers;
-  visits: Visits; selection: Selection; searchForm: SearchForm; dock: Dock; lineSelection: LineSelection;
-  deletion: Deletion; readingSelection: ReadingSelection; research: Research; feedback: Feedback;
-  transitions: Transitions; live: Live; history: History; tools: Tools; drafts: Drafts; positions: Positions;
-  positionInput: PositionInput; positionScope: PositionScope; records: Records; modeSwitch: ModeSwitch;
-  viewEntry: ViewEntry;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'reader' | 'catalog' | 'viewport' | 'layers' | 'selection' | 'searchForm' | 'dock' |
+    'lineSelection' | 'deletion' | 'research' | 'feedback' | 'transitions' | 'live' | 'drafts' | 'positions' |
+    'records'
+  > &
+  Pick<WorkspaceModel,
+    'views' | 'readingPlan' | 'authoredScene' | 'travel' | 'readingSelection' | 'history' | 'tools' |
+    'positionScope'
+  > &
+  Pick<EditOperations, 'positionInput' | 'modeSwitch' | 'viewEntry'> &
+  {visits: Visits};
 
 export function createViewNavigation({
-  views: {readerViews, authoredConfig, viewScopeId},
   session: {
     ws, workspaceCacheKey, projectSessionId, setWorkspace, currentSession, draftSession, latestWorkspace
   },
   reader: {previewReading, setExpandedSummary, setPick, setPreviewReading, showReadingDock},
   catalog: {snapshot},
-  readingPlan: {previewReadingPlan, readingSelectedDisplay},
   viewport: {spatialControls, spatialReady},
-  authoredScene: {spatialProjectionPending},
-  readingRoutesModel: {canTravelLayer},
   layers: {
     pendingLayerFocus, pendingLayerReturn, pendingAuthoringLayerFocus, setAuthoringLayerId, setEditingReveal,
     setRouteReveal, setFocusContextRenderIds, layerWorkspaceMode
   },
-  visits: {visitFrame, rememberVisit},
   selection: {canvasSelectionScope, replaceSelection, selectedRecordRef, canvasSelectionRef},
   searchForm: {setSearch, setSearchPicked},
   dock: {setDockTab},
   lineSelection: {clearRelationSelection},
   deletion: {setDeletePrompt},
-  readingSelection: {inspection},
   research: {
     restoringContext, contextRestoreTarget, setQueuedRestoreChoice, queuedRestoreChoice,
     contextContentDirtyRef, contextDraftTarget, contextId, contextHistoryDraft, contextDraftDirtyRef
@@ -76,15 +48,21 @@ export function createViewNavigation({
   feedback: {setNotice},
   transitions: {transitionIntent, changeWorkspaceViewRef, modeRef, mode, setMode},
   live: {livePendingRef, liveQueue, liveInputs},
-  history: {writingWorkspace, submitEdit},
-  tools: {referenceActivity},
   drafts: {editorDraftDirtyRef, draftClock, requestDraftAction},
   positions: {positionHistoryDraft, setPositionHistoryDraft},
-  positionInput: {hasActiveCoordinateInput},
-  positionScope: {positionOwner},
   records: {recordDraftTarget, recordDraftTargetRef},
+  views: {readerViews, authoredConfig, viewScopeId},
+  readingPlan: {previewReadingPlan, readingSelectedDisplay},
+  authoredScene: {spatialProjectionPending},
+  travel: {canTravelLayer},
+  readingSelection: {inspection},
+  history: {writingWorkspace, submitEdit},
+  tools: {referenceActivity},
+  positionScope: {positionOwner},
+  positionInput: {hasActiveCoordinateInput},
   modeSwitch: {discardEditorDraft},
   viewEntry: {enterEditorView},
+  visits: {visitFrame, rememberVisit},
 }: Inputs){
   function readInView(id:string,displayId?:string){
     const destination=readerViews.find(view=>view.id===id);

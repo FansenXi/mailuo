@@ -6,63 +6,47 @@ import {pushVisit, takeVisits, visitAt, filterVisits} from '../../visit-stack';
 import type {CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
 import {type LayerCamera, type VisitFrame, type LayerVisit} from './visit-types';
 import {workspaceViewScope} from '../project/view-scope';
-import type {Selection} from '../canvas/useSelectionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Dock} from '../panels/useDockState';
-import type {Reader} from './useReaderState';
-import type {Session} from '../project/useSessionState';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Views} from '../layers/useViews';
-import type {ReadingPlan} from './useReadingPlan';
-import type {Layers} from '../layers/useLayersState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
-import type {LayerFocus} from '../layers/createLayerFocus';
-import type {Catalog} from '../project/useCatalogState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Availability} from '../project/createAvailability';
-import type {OpenProject} from '../project/useOpenProject';
 
-type Inputs = {
-  selection: Selection; authoredScene: AuthoredScene; searchForm: SearchForm; dock: Dock; reader: Reader;
-  session: Session; selectedItems: SelectedItems; views: Views; readingPlan: ReadingPlan; layers: Layers;
-  viewport: Viewport; readingRoutesModel: ReadingRoutesModel; layerFocus: LayerFocus; catalog: Catalog;
-  feedback: Feedback; lineSelection: LineSelection; deletion: Deletion; availability: Availability;
-  openProject: OpenProject;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'selection' | 'searchForm' | 'dock' | 'reader' | 'session' | 'layers' | 'viewport' | 'catalog' |
+    'feedback' | 'lineSelection' | 'deletion'
+  > &
+  Pick<WorkspaceModel, 'authoredScene' | 'selectedItems' | 'views' | 'readingPlan' | 'travel'> &
+  Pick<EditOperations, 'layerFocus' | 'openProject'> &
+  {availability: Availability};
 
 export function createVisits({
   selection: {canvasSelectionRef, selectedNodeRenderId, selected, canvasSelectionScope, replaceSelection},
-  authoredScene: {authoredCanvas, spatialProjectionPending},
   searchForm: {lookupOrigin, search, searchPicked, setPendingSearchEnter, setSearch, setSearchPicked},
   dock: {dockTab, setDockTab},
-  reader: {
-    previewReading, expandedSummary, showReadingDock, setPick, setPreviewReading, setExpandedSummary
-  },
+  reader: {previewReading, expandedSummary, showReadingDock, setPick, setPreviewReading, setExpandedSummary},
   session: {ws, workspaceCacheKey, projectSessionId, setWorkspace},
-  selectedItems: {selectedNodeDisplay},
-  views: {authoringLayer, viewScopeId},
-  readingPlan: {
-    wholeEditingLayerId, revealedRouteLayer, readingSelectedDisplay, heldReadingFocus, returnDisplayId,
-    heldPlane, activePick
-  },
   layers: {
     layerWorkspaceMode, focusContextRenderIds, setLayerVisits, setFocusContextRenderIds, pendingLayerFocus,
     pendingLayerReturn, pendingAuthoringLayerFocus, skipAuthoringFocus, setAuthoringLayerId, setEditingReveal,
     setRouteReveal, layerVisits
   },
   viewport: {spatialControls, spatialReady},
-  readingRoutesModel: {canTravelLayer, nextNode},
-  layerFocus: {focusLayerForTarget, enterPreviewReadingLayer},
   catalog: {snapshot},
   feedback: {setNotice},
   lineSelection: {clearRelationSelection},
   deletion: {setDeletePrompt},
-  availability: {canReturn},
+  authoredScene: {authoredCanvas, spatialProjectionPending},
+  selectedItems: {selectedNodeDisplay},
+  views: {authoringLayer, viewScopeId},
+  readingPlan: {
+    wholeEditingLayerId, revealedRouteLayer, readingSelectedDisplay, heldReadingFocus, returnDisplayId,
+    heldPlane, activePick
+  },
+  travel: {canTravelLayer, nextNode},
+  layerFocus: {focusLayerForTarget, enterPreviewReadingLayer},
   openProject: {restoreReadingPick},
+  availability: {canReturn},
 }: Inputs){
   function routeContextIds(sourceRenderId:string|undefined){
     const ids=new Set<string>();

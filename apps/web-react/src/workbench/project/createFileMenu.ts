@@ -1,34 +1,25 @@
 import {downloadCanvasPng} from '../../spatial/canvas-png';
-import type {Session} from './useSessionState';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Files} from './useFilesState';
-import type {Feedback} from './useFeedbackState';
-import type {Layers} from '../layers/useLayersState';
-import type {Research} from '../context/useResearchState';
-import type {History} from './useHistory';
-import type {Creation} from '../canvas/useCreationState';
-import type {Clipboard} from '../canvas/useClipboardState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  session: Session; emptyState: EmptyState; viewport: Viewport; authoredScene: AuthoredScene; files: Files;
-  feedback: Feedback; layers: Layers; research: Research; history: History; creation: Creation;
-  clipboard: Clipboard;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'viewport' | 'files' | 'feedback' | 'layers' | 'research' | 'creation' | 'clipboard'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'authoredScene' | 'history'>;
 
 export function createFileMenu({
   session: {ws, projectReadOnly},
-  emptyState: {empty},
   viewport: {spatialReady, spatialControls},
-  authoredScene: {spatialProjectionPending},
   files: {projectPreparing, setProjectPanelOpen},
   feedback: {setNotice},
   layers: {layerWorkspaceMode},
   research: {restoreWriting},
-  history: {historyDraftBlocked, canPanelUndo, canPanelRedo, projectService},
   creation: {canvasCreateDraft},
   clipboard: {copyPanelOpen},
+  catalogLabels: {empty},
+  authoredScene: {spatialProjectionPending},
+  history: {historyDraftBlocked, canPanelUndo, canPanelRedo, projectService},
 }: Inputs){
   const exportDisabled=!ws||empty||!spatialReady||spatialProjectionPending||projectPreparing;
   function exportCanvas(framing:'viewport'|'content'){

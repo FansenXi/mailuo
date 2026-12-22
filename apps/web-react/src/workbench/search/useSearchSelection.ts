@@ -4,46 +4,24 @@ import {sameValue} from '../../../../../packages/workspace-commands/src/value-eq
 import {workspaceRecord, workspaceHas} from '../../workspace';
 import {layerAfterTemporaryExit} from '../../AuthoringLayerListState';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
-import type {SearchForm} from './useSearchFormState';
-import type {Reader} from '../reading/useReaderState';
-import type {Dock} from '../panels/useDockState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Finder} from './useFinder';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {PositionInput} from '../canvas/createPositionInput';
-import type {PositionScope} from '../canvas/usePositionScope';
 import type {ContextNavigation} from '../context/useContextNavigation';
-import type {Viewport} from '../canvas/useViewportState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Research} from '../context/useResearchState';
-import type {Tools} from '../canvas/useTools';
-import type {History} from '../project/useHistory';
-import type {Creation} from '../canvas/useCreationState';
-import type {Layers} from '../layers/useLayersState';
 import type {SelectNode} from '../canvas/useSelectNode';
-import type {LayerFocus} from '../layers/createLayerFocus';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Scene} from '../canvas/useScene';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Catalog} from '../project/useCatalogState';
 
-type Inputs = {
-  searchForm: SearchForm; reader: Reader; dock: Dock; transitions: Transitions; views: Views; finder: Finder;
-  catalogLabels: CatalogLabels; feedback: Feedback; live: Live; session: Session; selection: Selection;
-  drafts: Drafts; positions: Positions; positionInput: PositionInput; positionScope: PositionScope;
-  contextNavigation: ContextNavigation; viewport: Viewport; authoredScene: AuthoredScene;
-  lineSelection: LineSelection; research: Research; tools: Tools; history: History; creation: Creation;
-  layers: Layers; selectNode: SelectNode; layerFocus: LayerFocus; readingPlan: ReadingPlan; scene: Scene;
-  inspectLine: InspectLine; catalog: Catalog;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'searchForm' | 'reader' | 'dock' | 'transitions' | 'feedback' | 'live' | 'session' | 'selection' |
+    'drafts' | 'positions' | 'viewport' | 'lineSelection' | 'research' | 'creation' | 'layers' | 'catalog'
+  > &
+  Pick<WorkspaceModel,
+    'views' | 'catalogLabels' | 'positionScope' | 'authoredScene' | 'tools' | 'history' | 'readingPlan' |
+    'scene'
+  > &
+  Pick<EditOperations, 'positionInput' | 'layerFocus' | 'inspectLine'> &
+  {finder: Finder; contextNavigation: ContextNavigation; selectNode: SelectNode};
 
 export function useSearchSelection({
   searchForm: {
@@ -54,23 +32,13 @@ export function useSearchSelection({
   reader: {hierarchyOpen, previewReading, showReadingDock},
   dock: {dockTab, setDockTab, editorHierarchy, setHierarchyPlace},
   transitions: {transitionIntent, modeRef, chooseSearchResultRef, mode, setMode, chooseSearchDisplayRef},
-  views: {authoredConfig, viewScopeId},
-  finder: {
-    searchDisplayHits, searchIndex, searchVisibility, searchAdapters, canLocateDisplay, foldedDisplays,
-    searchMatches
-  },
-  catalogLabels: {referenceRecordNames},
   feedback: {setNotice},
   live: {livePending, liveQueue},
   session: {draftSession, ws, latestWorkspace, currentSession},
   selection: {selectedRecordRef, canvasSelectionRef, selected, selectRecordId, selectedNodeRenderId},
   drafts: {literatureDraftsRef, draftClock, requestDraftAction, clearLiteratureDrafts},
   positions: {positionHistoryDraft, setPositionHistoryDraft},
-  positionInput: {hasActiveCoordinateInput},
-  positionScope: {positionOwner},
-  contextNavigation: {focusContextRecord},
   viewport: {spatialReady, spatialControls, zoom, setZoom},
-  authoredScene: {authoredCanvas},
   lineSelection: {
     selectedRelationId, selectedRelationRenderId, relationPanelSide, clearRelationSelection,
     setRelationPanelSide
@@ -79,16 +47,26 @@ export function useSearchSelection({
     contextId, contextView, unitScope, unitTrail, entryAnchor, setContextId, setContextView, setUnitScope,
     setUnitTrail, setEntryAnchor
   },
-  tools: {canvasLinkMode, targetActivity, canvasTypeLocked},
-  history: {writingWorkspace},
   creation: {canvasCreateDraftRef},
   layers: {authoringLayerRef, layerWorkspaceMode, setAuthoringLayerId},
-  selectNode: {pickingRelationRole, selectCanvasRecord},
-  layerFocus: {focusLayerForTarget},
+  catalog: {snapshot},
+  views: {authoredConfig, viewScopeId},
+  catalogLabels: {referenceRecordNames},
+  positionScope: {positionOwner},
+  authoredScene: {authoredCanvas},
+  tools: {canvasLinkMode, targetActivity, canvasTypeLocked},
+  history: {writingWorkspace},
   readingPlan: {wholeEditingLayerId, lastVisibleLayer},
   scene: {projection, renderView},
+  positionInput: {hasActiveCoordinateInput},
+  layerFocus: {focusLayerForTarget},
   inspectLine: {openRelationLine},
-  catalog: {snapshot},
+  finder: {
+    searchDisplayHits, searchIndex, searchVisibility, searchAdapters, canLocateDisplay, foldedDisplays,
+    searchMatches
+  },
+  contextNavigation: {focusContextRecord},
+  selectNode: {pickingRelationRole, selectCanvasRecord},
 }: Inputs){
   useLayoutEffect(()=>{
     if(!focusSearchOnOpen.current)return;

@@ -1,28 +1,16 @@
 import {InspectPanel} from '../../InspectPanel';
 import {AuthoredEdgeStylePanel} from '../../AuthoredEdgeStylePanel';
 import {AuthoredNodeStylePanel} from '../../AuthoredNodeStylePanel';
-import type {Styles} from './useStylesState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {ViewInput} from './createViewInput';
-import type {ConnectionStyle} from './useConnectionStyle';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {History} from '../project/useHistory';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Live} from '../drafts/useLiveState';
-import type {ProjectBinding} from '../project/createProjectBinding';
-import type {Dock} from '../panels/useDockState';
-import type {ReadingActions} from '../reading/useReadingActions';
-import type {Viewport} from '../canvas/useViewportState';
-import type {PositionEditor} from '../canvas/usePositionEditor';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  styles: Styles; session: Session; catalog: Catalog; viewInput: ViewInput; connectionStyle: ConnectionStyle;
-  lineSelection: LineSelection; history: History; catalogLabels: CatalogLabels; inspectLine: InspectLine;
-  live: Live; projectBinding: ProjectBinding; dock: Dock; readingActions: ReadingActions; viewport: Viewport;
-  positionEditor: PositionEditor;
-};
+type Inputs =
+  Pick<WorkbenchState, 'styles' | 'session' | 'catalog' | 'lineSelection' | 'live' | 'dock' | 'viewport'> &
+  Pick<WorkspaceModel, 'history' | 'catalogLabels'> &
+  Pick<EditOperations, 'viewInput' | 'inspectLine' | 'projectBinding' | 'positionEditor'> &
+  Pick<WorkspaceActions, 'connectionStyle' | 'readingActions'>;
 
 export function StyleDialogs({
   styles: {
@@ -31,18 +19,18 @@ export function StyleDialogs({
   },
   session: {ws, draftSession},
   catalog: {snapshot, panelData},
-  viewInput: {styleDraftView, styleRawDrafts, queueStyleEdit, queueStyleRaw},
-  connectionStyle: {lineStyleTarget},
   lineSelection: {latestLine},
+  live: {liveInputs},
+  dock: {inspectOpen, setInspectOpen},
+  viewport: {spatialControls, latestNodeDisplay},
   history: {historyOutcome, canPanelUndo, canPanelRedo},
   catalogLabels: {referenceRecordNames, canvasRoleName, relationTypes, referenceSourceNames},
+  viewInput: {styleDraftView, styleRawDrafts, queueStyleEdit, queueStyleRaw},
   inspectLine: {relationName},
-  live: {liveInputs},
   projectBinding: {styleHistoryReady, applyStyleHistory},
-  dock: {inspectOpen, setInspectOpen},
-  readingActions: {inspectSelection},
-  viewport: {spatialControls, latestNodeDisplay},
   positionEditor: {selectedStyleNode},
+  connectionStyle: {lineStyleTarget},
+  readingActions: {inspectSelection},
 }: Inputs){
   return <>
     {stylePanelOpen&&ws&&snapshot&&<AuthoredEdgeStylePanel view={styleDraftView(ws.view)} snapshot={snapshot}

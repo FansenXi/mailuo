@@ -1,69 +1,31 @@
 import {AuthoringLayerList} from '../../AuthoringLayerList';
 import {nodeDisplayRenderId} from '../../preview-reading';
-import type {ContextProjection} from '../context/useContextProjection';
-import type {Viewport} from '../canvas/useViewportState';
-import type {ContextNavigation} from '../context/useContextNavigation';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Views} from './useViews';
-import type {Layers} from './useLayersState';
-import type {Contents} from './useContents';
-import type {ConnectionStyle} from './useConnectionStyle';
-import type {Session} from '../project/useSessionState';
-import type {Reader} from '../reading/useReaderState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {ReadingActions} from '../reading/useReadingActions';
-import type {LayerFocus} from './createLayerFocus';
-import type {SelectNode} from '../canvas/useSelectNode';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Files} from '../project/useFilesState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Styles} from './useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {ActiveLayer} from './useActiveLayer';
-import type {ViewNavigation} from '../navigation/createViewNavigation';
-import type {Visibility} from './createVisibility';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Availability} from '../project/createAvailability';
-import type {LayerChanges} from './createLayerChanges';
-import type {EmptyState} from '../canvas/createEmptyState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  contextProjection: ContextProjection; viewport: Viewport; contextNavigation: ContextNavigation;
-  selectedItems: SelectedItems; selection: Selection; views: Views; layers: Layers; contents: Contents;
-  connectionStyle: ConnectionStyle; session: Session; reader: Reader; readingSelection: ReadingSelection;
-  readingActions: ReadingActions; layerFocus: LayerFocus; selectNode: SelectNode;
-  readingRoutesModel: ReadingRoutesModel; authoredScene: AuthoredScene; files: Files; creation: Creation;
-  transitions: Transitions; styles: Styles; clipboard: Clipboard; searchForm: SearchForm; relations: Relations;
-  drafts: Drafts; positions: Positions; activeLayer: ActiveLayer; viewNavigation: ViewNavigation;
-  visibility: Visibility; readingPlan: ReadingPlan; availability: Availability; layerChanges: LayerChanges;
-  emptyState: EmptyState;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'viewport' | 'selection' | 'layers' | 'session' | 'reader' | 'files' | 'creation' | 'transitions' |
+    'styles' | 'clipboard' | 'searchForm' | 'relations' | 'drafts' | 'positions'
+  > &
+  Pick<WorkspaceModel,
+    'contextProjection' | 'selectedItems' | 'views' | 'readingSelection' | 'travel' | 'authoredScene' |
+    'readingPlan' | 'catalogLabels'
+  > &
+  Pick<EditOperations, 'layerFocus' | 'activeLayer'> &
+  Pick<WorkspaceActions,
+    'contextNavigation' | 'contents' | 'connectionStyle' | 'readingActions' | 'selectNode' | 'viewNavigation' |
+    'visibility' | 'availability' | 'layerChanges'
+  >;
 
 export function LayersAndTopics({
-  contextProjection: {entryContexts, anchorDisplayResolved},
   viewport: {spatialReady},
-  contextNavigation: {openContextFromAnchor},
-  selectedItems: {semanticConfig},
   selection: {selected, selectRecordId, canvasSelection},
-  views: {authoredConfig, viewScopeId, authoringLayer},
   layers: {layerActivity, layerEditorOpen, layerWorkspaceMode},
-  contents: {layerContents, layerSelectionCounts},
-  connectionStyle: {activeLine, selectedWholeDisplay},
   session: {ws, projectReadOnly},
   reader: {previewReading},
-  readingSelection: {observation, inspection},
-  readingActions: {compareWith, openDirectoryRelation},
-  layerFocus: {focusLayerForTarget},
-  selectNode: {selectCanvasRecord},
-  readingRoutesModel: {canTravelLayer},
-  authoredScene: {spatialProjectionPending},
   files: {projectPreparing},
   creation: {canvasCreateDraft},
   transitions: {mode},
@@ -73,13 +35,25 @@ export function LayersAndTopics({
   relations: {savingRelation},
   drafts: {editorDraftDirty, pendingDraftAction},
   positions: {positionHistoryDraft},
+  contextProjection: {entryContexts, anchorDisplayResolved},
+  selectedItems: {semanticConfig},
+  views: {authoredConfig, viewScopeId, authoringLayer},
+  readingSelection: {observation, inspection},
+  travel: {canTravelLayer},
+  authoredScene: {spatialProjectionPending},
+  readingPlan: {revealedEditingLayer, scopedDisplays, temporaryLayers},
+  catalogLabels: {empty},
+  layerFocus: {focusLayerForTarget},
   activeLayer: {selectAuthoringLayer},
+  contextNavigation: {openContextFromAnchor},
+  contents: {layerContents, layerSelectionCounts},
+  connectionStyle: {activeLine, selectedWholeDisplay},
+  readingActions: {compareWith, openDirectoryRelation},
+  selectNode: {selectCanvasRecord},
   viewNavigation: {readLayer},
   visibility: {setLayerVisibility, exitTemporaryLayer, reorderAuthoringLayer},
-  readingPlan: {revealedEditingLayer, scopedDisplays, temporaryLayers},
   availability: {canExitTemporary, layerToolsDisabled},
   layerChanges: {openLayerEditor, createRecordOnLayer},
-  emptyState: {empty},
 }: Inputs){
   return <>
     <div className="dock-topics" role="region" aria-label="研究专题">

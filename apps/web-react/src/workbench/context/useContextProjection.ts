@@ -1,18 +1,12 @@
 import {useEffect} from 'react';
 import {projectContextAtScale, resolveMacroRegion, type ResearchContextDocument} from '../../../../../packages/context-engine/src/index.js';
-import type {Research} from './useResearchState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Selection} from '../canvas/useSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
 import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Viewport} from '../canvas/useViewportState';
 
-type Inputs = {
-  research: Research; transitions: Transitions; session: Session; catalog: Catalog; selection: Selection;
-  views: Views; authoredScene: AuthoredScene; viewport: Viewport;
-};
+type Inputs =
+  Pick<WorkbenchState, 'research' | 'transitions' | 'session' | 'catalog' | 'selection' | 'viewport'> &
+  {views: Views; authoredScene: AuthoredScene};
 
 export function useContextProjection({
   research: {contextPolicy, setContextEntry, context, contextEntry, entryAnchor, contextView, contextId},
@@ -20,9 +14,9 @@ export function useContextProjection({
   session: {ws},
   catalog: {snapshot},
   selection: {selected, selectedNodeRenderId},
+  viewport: {setZoom, zoom},
   views: {authoredConfig, viewScopeId},
   authoredScene: {authoredCanvas},
-  viewport: {setZoom, zoom},
 }: Inputs){
   const overviewLevel=contextPolicy?.levels.find(level=>level.contextVisible&&level.sections==='headers')
     ??contextPolicy?.levels.find(level=>level.contextVisible&&level.sections!=='none');

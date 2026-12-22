@@ -5,51 +5,39 @@ import {type CanvasLinkPending} from '../../useCanvasTools';
 import {isBlankCanvasLink} from '../../relation-semantic-form';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {readAuthoredDisplay, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
-import type {Tools} from '../canvas/useTools';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Relations} from './useRelationsState';
-import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {ChoicePrompt} from './createChoicePrompt';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  tools: Tools; modeSwitch: ModeSwitch; selection: Selection; selectedItems: SelectedItems; session: Session;
-  views: Views; catalogLabels: CatalogLabels; relations: Relations; history: History; live: Live;
-  drafts: Drafts; transitions: Transitions; feedback: Feedback; choicePrompt: ChoicePrompt;
-};
+type Inputs =
+  Pick<WorkbenchState, 'selection' | 'session' | 'relations' | 'live' | 'drafts' | 'transitions' | 'feedback'> &
+  Pick<WorkspaceModel, 'tools' | 'selectedItems' | 'views' | 'catalogLabels' | 'history'> &
+  Pick<EditOperations, 'modeSwitch' | 'choicePrompt'>;
 
 export function createLinkDrawing({
+  selection: {setLinkPick, canvasSelectionRef, canvasSelection, canvasSelectionScope},
+  session: {
+    ws, revisionClock, revision, draftSession, latestWorkspace, currentSession, projectReadOnly,
+    projectWriteContext
+  },
+  relations: {
+    setSemanticDraft, setRelationType, setEditingRelation, setRelRoles, setRelationValues,
+    setRelationDisplayChoices
+  },
+  live: {liveInputs},
+  drafts: {draftClock},
+  transitions: {modeRef, setMode},
+  feedback: {setNotice},
   tools: {
     canvasLinkMode, selectTool, resetCanvasLink, setCanvasLinkStart, relationChoiceGeneration,
     canvasLinkStartRef, setCanvasTypeChoice, setCanvasLinkCompletion, leaveTool, setCanvasCommitPending,
     setCanvasLinkReveal, typeActivity, targetActivity, setCanvasLinkRetry, canvasLinkRetry, canvasLinkStart
   },
-  modeSwitch: {changeMode},
-  selection: {setLinkPick, canvasSelectionRef, canvasSelection, canvasSelectionScope},
   selectedItems: {pickedOrigin},
-  session: {
-    ws, revisionClock, revision, draftSession, latestWorkspace, currentSession, projectReadOnly,
-    projectWriteContext
-  },
   views: {viewScopeId},
   catalogLabels: {referenceRecordNames},
-  relations: {
-    setSemanticDraft, setRelationType, setEditingRelation, setRelRoles, setRelationValues,
-    setRelationDisplayChoices
-  },
   history: {projectService, writingWorkspace, submitEdit},
-  live: {liveInputs},
-  drafts: {draftClock},
-  transitions: {modeRef, setMode},
-  feedback: {setNotice},
+  modeSwitch: {changeMode},
   choicePrompt: {offerRelationChoice},
 }: Inputs){
   function startCanvasLink(){

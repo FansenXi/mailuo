@@ -8,26 +8,20 @@ import {relationDisplayBindings} from '../../../../../packages/view-engine/src/r
 import {directPair, samePair} from '../../relation-semantic-form';
 import {type SemanticLocation} from '../../semantic-visibility';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
-import type {Session} from '../project/useSessionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Tools} from '../canvas/useTools';
-import type {History} from '../project/useHistory';
-import type {Relations} from './useRelationsState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  session: Session; drafts: Drafts; layers: Layers; tools: Tools; history: History; relations: Relations;
-  views: Views;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'drafts' | 'layers' | 'relations'> &
+  Pick<WorkspaceModel, 'tools' | 'history' | 'views'>;
 
 export function createChoicePrompt({
   session: {cacheKeyRef, latestWorkspace, ws, projectReadOnly},
   drafts: {draftClock},
   layers: {authoringLayerRef, layerWorkspaceMode},
+  relations: {relationDisplayChoices, setSemanticDraft},
   tools: {relationChoiceGeneration, setRelationChoice, relationChoice},
   history: {projectService, writingWorkspace},
-  relations: {relationDisplayChoices, setSemanticDraft},
   views: {authoredConfig, layerName},
 }: Inputs){
   async function offerRelationChoice(current:Workspace,layerId:string,candidates:RelationEntity[],detail:Pick<RelationChoiceState,'canvas'|'form'>,verified?:Readonly<Record<string,unknown>>){

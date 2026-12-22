@@ -4,30 +4,27 @@ import {roleLabel} from '../../../../../packages/presentation-engine/src/role-la
 import {deletionCitationSummary} from '../../record-labels';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {DisplayRemovalSummary, RecordTopicImpact, RecordRelationImpact} from '../../DisplayRemovalSummary';
-import type {Deletion} from './useDeletionState';
-import type {RemoveSelection} from './createRemoveSelection';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Views} from '../layers/useViews';
-import type {Catalog} from '../project/useCatalogState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Session} from '../project/useSessionState';
-import type {Removal} from '../records/createRemoval';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  deletion: Deletion; removeSelection: RemoveSelection; catalogLabels: CatalogLabels; views: Views;
-  catalog: Catalog; inspectLine: InspectLine; session: Session; removal: Removal;
-};
+type Inputs =
+  Pick<WorkbenchState, 'deletion' | 'catalog' | 'session'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'views'> &
+  Pick<EditOperations, 'removeSelection' | 'inspectLine'> &
+  Pick<WorkspaceActions, 'removal'>;
 
 export function DeletionDialogs({
   deletion: {
     selectionDelete, selectionConfirmation, deletePrompt, deletionConfirmation, deleteBusy, setDeletePrompt
   },
-  removeSelection: {cancelSelectionDelete, confirmSelectionDelete},
+  catalog: {wsSnapshot, snapshot, panelData},
+  session: {ws},
   catalogLabels: {referenceRecordNames, relationTypeName, canvasRoleName, referenceSourceNames},
   views: {layerName, authoredConfig, availableViews},
-  catalog: {wsSnapshot, snapshot, panelData},
+  removeSelection: {cancelSelectionDelete, confirmSelectionDelete},
   inspectLine: {isGrouped, relationName},
-  session: {ws},
   removal: {confirmDeletion},
 }: Inputs){
   return <>

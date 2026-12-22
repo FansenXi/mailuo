@@ -3,81 +3,60 @@ import {roleLabel} from '../../../../../packages/presentation-engine/src/role-la
 import {roleAction} from '../../RelationRolePicker';
 import {getName} from '../../record-labels';
 import {hasReadingStack} from '../../preview-reading';
-import type {Views} from '../layers/useViews';
-import type {Layers} from '../layers/useLayersState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Tools} from './useTools';
-import type {Session} from '../project/useSessionState';
-import type {Files} from '../project/useFilesState';
-import type {Creation} from './useCreationState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from './useClipboardState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Research} from '../context/useResearchState';
-import type {SelectedItems} from './useSelectedItems';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LinkDrawing} from '../relations/createLinkDrawing';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Relations} from '../relations/useRelationsState';
-import type {Preview} from '../reading/usePreview';
-import type {Visits} from '../reading/createVisits';
-import type {Viewport} from './useViewportState';
-import type {CanvasCommands} from './useCanvasCommands';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 import type {ReadingControls} from '../reading/createReadingControls';
-import type {Availability} from '../project/createAvailability';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {NodeCreation} from './createNodeCreation';
-import type {Feedback} from '../project/useFeedbackState';
-import type {SelectNode} from './useSelectNode';
-import type {Catalog} from '../project/useCatalogState';
-import type {SearchSelection} from '../search/useSearchSelection';
 
-type Inputs = {
-  views: Views; layers: Layers; transitions: Transitions; tools: Tools; session: Session; files: Files;
-  creation: Creation; styles: Styles; clipboard: Clipboard; searchForm: SearchForm; modeSwitch: ModeSwitch;
-  research: Research; selectedItems: SelectedItems; catalogLabels: CatalogLabels; linkDrawing: LinkDrawing;
-  readingPlan: ReadingPlan; relations: Relations; preview: Preview; visits: Visits; viewport: Viewport;
-  canvasCommands: CanvasCommands; readingControls: ReadingControls; availability: Availability;
-  readingSelection: ReadingSelection; readingRoutesModel: ReadingRoutesModel; nodeCreation: NodeCreation;
-  feedback: Feedback; selectNode: SelectNode; catalog: Catalog; searchSelection: SearchSelection;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'layers' | 'transitions' | 'session' | 'files' | 'creation' | 'styles' | 'clipboard' | 'searchForm' |
+    'research' | 'relations' | 'viewport' | 'feedback' | 'catalog'
+  > &
+  Pick<WorkspaceModel,
+    'views' | 'tools' | 'selectedItems' | 'catalogLabels' | 'readingPlan' | 'readingSelection' | 'travel'
+  > &
+  Pick<EditOperations, 'modeSwitch' | 'preview' | 'nodeCreation'> &
+  Pick<WorkspaceActions,
+    'linkDrawing' | 'visits' | 'canvasCommands' | 'availability' | 'selectNode' | 'searchSelection'
+  > &
+  {readingControls: ReadingControls};
 
 export function CanvasToolbar({
-  views: {authoredConfig, autoCanvasCreation},
   layers: {layerWorkspaceMode, layerEditorOpen},
   transitions: {mode},
-  tools: {
-    canvasMoveMode, canvasLinkMode, canvasCreateMode, canvasCommitPending, selectTool, canvasLinkStart,
-    exitCanvasCreation
-  },
   session: {ws, projectReadOnly, latestWorkspace},
   files: {projectPreparing},
   creation: {canvasCreateDraft},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen},
   searchForm: {reveal},
-  modeSwitch: {changeMode},
   research: {restoreWriting},
+  relations: {savingRelation, activeRelationRole, relRoles, setActiveRelationRole},
+  viewport: {spatialReady, topicCanvas},
+  feedback: {setNotice},
+  catalog: {snapshot},
+  views: {authoredConfig, autoCanvasCreation},
+  tools: {
+    canvasMoveMode, canvasLinkMode, canvasCreateMode, canvasCommitPending, selectTool, canvasLinkStart,
+    exitCanvasCreation
+  },
   selectedItems: {pickedOrigin},
   catalogLabels: {referenceRecordNames},
-  linkDrawing: {startCanvasLink},
   readingPlan: {previewReadingPlan},
-  relations: {savingRelation, activeRelationRole, relRoles, setActiveRelationRole},
-  preview: {setPreviewMode},
-  visits: {chooseReadingScope, returnToPreviousLayerVisit, followLayerRoute},
-  viewport: {spatialReady, topicCanvas},
-  canvasCommands: {fitView},
-  readingControls: {layeredSteps, returnDestination, nextDestination},
-  availability: {canReturn, previewTools},
   readingSelection: {inspection},
-  readingRoutesModel: {nextNode, layerNavigationAllowed},
+  travel: {nextNode, layerNavigationAllowed},
+  modeSwitch: {changeMode},
+  preview: {setPreviewMode},
   nodeCreation: {canvasCreationTarget},
-  feedback: {setNotice},
+  linkDrawing: {startCanvasLink},
+  visits: {chooseReadingScope, returnToPreviousLayerVisit, followLayerRoute},
+  canvasCommands: {fitView},
+  availability: {canReturn, previewTools},
   selectNode: {relationRolePick},
-  catalog: {snapshot},
   searchSelection: {endReveal},
+  readingControls: {layeredSteps, returnDestination, nextDestination},
 }: Inputs){
   return <>
     <div className="canvas-toolbar">

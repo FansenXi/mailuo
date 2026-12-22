@@ -4,32 +4,16 @@ import {ReferenceSelect} from '../../ReferenceSelect';
 import {RelationRolePicker} from '../../RelationRolePicker';
 import {directPair} from '../../relation-semantic-form';
 import {FieldInput} from '../../EditorFields';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Relations} from './useRelationsState';
-import type {Tools} from '../canvas/useTools';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {RelationEditor} from './createRelationEditor';
-import type {LineOptions} from './useLineOptions';
-import type {Catalog} from '../project/useCatalogState';
-import type {LineDetails} from './createLineDetails';
-import type {LayerChanges} from '../layers/createLayerChanges';
-import type {Participants} from './createParticipants';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Views} from '../layers/useViews';
-import type {RecordEditor} from '../records/createRecordEditor';
-import type {Fields} from '../drafts/useFields';
-import type {Live} from '../drafts/useLiveState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {History} from '../project/useHistory';
-import type {Session} from '../project/useSessionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  transitions: Transitions; relations: Relations; tools: Tools; catalogLabels: CatalogLabels;
-  relationEditor: RelationEditor; lineOptions: LineOptions; catalog: Catalog; lineDetails: LineDetails;
-  layerChanges: LayerChanges; participants: Participants; drafts: Drafts; views: Views;
-  recordEditor: RecordEditor; fields: Fields; live: Live; modeSwitch: ModeSwitch; history: History;
-  session: Session;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'relations' | 'catalog' | 'drafts' | 'live' | 'session'> &
+  Pick<WorkspaceModel, 'tools' | 'catalogLabels' | 'views' | 'history'> &
+  Pick<EditOperations, 'fields' | 'modeSwitch'> &
+  Pick<WorkspaceActions, 'relationEditor' | 'lineOptions' | 'lineDetails' | 'layerChanges' | 'recordEditor'>;
 
 export function RelationForm({
   transitions: {mode},
@@ -39,25 +23,24 @@ export function RelationForm({
     activeRelationRole, setRelationError, setRelationParticipantNotice, relationDisplayChoices, relationValues,
     relationError
   },
+  catalog: {snapshot},
+  drafts: {markEditorDraft, editorDraftDirty},
+  live: {liveInputs},
+  session: {draftSession},
   tools: {canvasLinkCompletion},
   catalogLabels: {
     referenceRecordNames, relationTypeOptions, relationDraftType, fieldReferences, chosenRelation,
     referencesFor
   },
-  relationEditor: {showRelation, loadRelationDraft, createRelation},
+  views: {authoredConfig, authoringLayer},
+  history: {historyOutcome},
+  fields: {beginRelationField, liveRelationGroup, queueRelationField},
+  modeSwitch: {changeMode},
+  relationEditor: {showRelation, addRelationParticipant, loadRelationDraft, createRelation},
   lineOptions: {relationReferences},
-  catalog: {snapshot},
   lineDetails: {relationDetails},
   layerChanges: {authoringLayerSelector},
-  participants: {addRelationParticipant},
-  drafts: {markEditorDraft, editorDraftDirty},
-  views: {authoredConfig, authoringLayer},
   recordEditor: {resumeFieldOnEnter},
-  fields: {beginRelationField, liveRelationGroup, queueRelationField},
-  live: {liveInputs},
-  modeSwitch: {changeMode},
-  history: {historyOutcome},
-  session: {draftSession},
 }: Inputs){
   return <>
     {mode==='relation'&&<div className="form relation-editor">

@@ -3,42 +3,34 @@ import {roleLabel} from '../../../../../packages/presentation-engine/src/role-la
 import {referenceBindingsFor} from '../../relation-form-bindings';
 import {SemanticEditor, RelationChoiceDialog} from '../../SemanticEditor';
 import {applyFieldDraft, FieldInput} from '../../EditorFields';
-import type {Tools} from '../canvas/useTools';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LinkDrawing} from './createLinkDrawing';
-import type {Relations} from './useRelationsState';
-import type {Catalog} from '../project/useCatalogState';
-import type {ChoicePrompt} from './createChoicePrompt';
-import type {LineDetails} from './createLineDetails';
-import type {Semantics} from './createSemantics';
-import type {InspectLine} from './useInspectLine';
-import type {Views} from '../layers/useViews';
-import type {AcceptChoice} from './createAcceptChoice';
-import type {RelationEditor} from './createRelationEditor';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  tools: Tools; catalogLabels: CatalogLabels; linkDrawing: LinkDrawing; relations: Relations; catalog: Catalog;
-  choicePrompt: ChoicePrompt; lineDetails: LineDetails; semantics: Semantics; inspectLine: InspectLine;
-  views: Views; acceptChoice: AcceptChoice; relationEditor: RelationEditor;
-};
+type Inputs =
+  Pick<WorkbenchState, 'relations' | 'catalog'> &
+  Pick<WorkspaceModel, 'tools' | 'catalogLabels' | 'views'> &
+  Pick<EditOperations, 'choicePrompt' | 'inspectLine'> &
+  Pick<WorkspaceActions, 'linkDrawing' | 'lineDetails' | 'semantics' | 'acceptChoice' | 'relationEditor'>;
 
 export function RelationDialogs({
+  relations: {semanticDraft, relationDisplayChoices, participantReview, setParticipantReview},
+  catalog: {snapshot},
   tools: {
     canvasTypeChoice, canvasTypeBusy, setCanvasTypeChoice, setCanvasLinkReveal, resetCanvasLink,
     relationChoice, relationChoiceBusy, setRelationChoice, invalidateRelationChoice
   },
   catalogLabels: {relationTypeOptions, relationTypes, referenceRecordNames, referencesFor, relationDraftType},
-  linkDrawing: {runCanvasTyped},
-  relations: {semanticDraft, relationDisplayChoices, participantReview, setParticipantReview},
-  catalog: {snapshot},
+  views: {layerName},
   choicePrompt: {
     relationLocations, referenceBindings, choiceTarget, alreadyShown, referenceUnready, referenceCandidate,
     directChoices, editCandidate
   },
+  inspectLine: {relationName},
+  linkDrawing: {runCanvasTyped},
   lineDetails: {candidateMeanings},
   semantics: {cancelSemantic, saveSemantic},
-  inspectLine: {relationName},
-  views: {layerName},
   acceptChoice: {acceptRelationChoice},
   relationEditor: {confirmParticipantEdit},
 }: Inputs){

@@ -7,20 +7,14 @@ import {resolveSelectedDisplay} from '../../canvas-selection-resolver';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
 import {type Point} from './coordinates';
-import type {Positions} from './usePositionsState';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from './useSelectionState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Live} from '../drafts/useLiveState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';
-import type {Layers} from '../layers/useLayersState';
 
-type Inputs = {
-  positions: Positions; session: Session; selection: Selection; authoredScene: AuthoredScene; live: Live;
-  feedback: Feedback; history: History; publishInput: PublishInput; layers: Layers;
-};
+type Inputs =
+  Pick<WorkbenchState, 'positions' | 'session' | 'selection' | 'live' | 'feedback' | 'layers'> &
+  Pick<WorkspaceModel, 'authoredScene' | 'history'> &
+  {publishInput: PublishInput};
 
 export function createBatchPosition({
   positions: {
@@ -29,12 +23,12 @@ export function createBatchPosition({
   },
   session: {currentSession, latestWorkspace, ws, draftSession},
   selection: {canvasSelectionRef},
-  authoredScene: {authoredCanvas},
   live: {batchPositionDrafts, livePending, liveInputs, scheduleInput},
   feedback: {setNotice},
+  layers: {confirmPositionChange},
+  authoredScene: {authoredCanvas},
   history: {projectService, submitEdit},
   publishInput: {publishingInput},
-  layers: {confirmPositionChange},
 }: Inputs){
   function setBatchPositionText(axis:'x'|'y',value:string){if(axis==='x')setBatchOffsetX(value);else setBatchOffsetY(value);}
   function batchPositionStillCurrent(group:BatchPositionGroup){

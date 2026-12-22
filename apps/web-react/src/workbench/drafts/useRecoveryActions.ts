@@ -9,42 +9,23 @@ import {recoverViewInput} from '../../live-view-input';
 import {fieldText} from '../../EditorFields';
 import {AUTHORED_DISPLAY_KEY, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {relationDisplayRenderId} from '../../preview-reading';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Live} from './useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {History} from '../project/useHistory';
-import type {Positions} from '../canvas/usePositionsState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Research} from '../context/useResearchState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Records} from '../records/useRecordsState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Sources} from '../sources/useSourcesState';
-import type {DraftActions} from './createDraftActions';
-import type {Fields} from './useFields';
-import type {ContextInput} from '../context/createContextInput';
-import type {Drafts} from './useDraftsState';
-import type {Tools} from '../canvas/useTools';
-import type {PositionInput} from '../canvas/createPositionInput';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Transitions} from '../navigation/useTransitionsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {ViewNavigation} from '../navigation/createViewNavigation';
-import type {Viewport} from '../canvas/useViewportState';
-import type {LineSelection} from '../relations/useLineSelectionState';
 import type {RelationEditor} from '../relations/createRelationEditor';
-import type {SourceEditor} from '../sources/createSourceEditor';
 
-type Inputs = {
-  feedback: Feedback; live: Live; session: Session; history: History; positions: Positions;
-  selection: Selection; searchForm: SearchForm; research: Research; creation: Creation; records: Records;
-  relations: Relations; sources: Sources; draftActions: DraftActions; fields: Fields;
-  contextInput: ContextInput; drafts: Drafts; tools: Tools; positionInput: PositionInput; layers: Layers;
-  styles: Styles; modeSwitch: ModeSwitch; transitions: Transitions; viewNavigation: ViewNavigation;
-  viewport: Viewport; lineSelection: LineSelection; relationEditor: RelationEditor; sourceEditor: SourceEditor;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'feedback' | 'live' | 'session' | 'positions' | 'selection' | 'searchForm' | 'research' | 'creation' |
+    'records' | 'relations' | 'sources' | 'drafts' | 'layers' | 'styles' | 'transitions' | 'viewport' |
+    'lineSelection'
+  > &
+  Pick<WorkspaceModel, 'history' | 'tools'> &
+  Pick<EditOperations,
+    'draftActions' | 'fields' | 'contextInput' | 'positionInput' | 'modeSwitch' | 'sourceEditor'
+  > &
+  {viewNavigation: ViewNavigation; relationEditor: RelationEditor};
 
 export function useRecoveryActions({
   feedback: {setNotice},
@@ -56,7 +37,6 @@ export function useRecoveryActions({
     draftSession, latestWorkspace, currentSession, setExternalRevision, setServiceUnavailable, revisionClock,
     workspace, ws
   },
-  history: {recovery, currentDraft, recoveryOtherDraftRef, projectService, publish, resetOutcome},
   positions: {
     blockedPositionGroups, recoveredPositionGroups, batchPositionGroup, livePositionGroups,
     positionHistoryDraft, setBatchPositionOpen, setBatchPositionDraftRevision
@@ -74,24 +54,25 @@ export function useRecoveryActions({
   records: {preserveRecoveredRecordDraft, setRecordDraftTarget, setTypeId, setValues, recordDraftTargetRef},
   relations: {setEditingRelation, setRelationType, editingRelationRef, setRelationValues},
   sources: {setEditingSource, editingSourceRef, setSourceTitle, setSourceUri},
-  draftActions: {clearEditorDraft},
-  fields: {liveRecordGroup, liveRelationGroup, liveSourceGroup},
-  contextInput: {contextChangedPaths},
   drafts: {setConfirmedLiterature, editorDraftDirtyRef, requestDraftAction},
+  layers: {layerUntrackedDraft, setLayerEditor, setFocusContextRenderIds, setAuthoringLayerId},
+  styles: {nodeHistoryDraft, edgeHistoryDraft, setStylePanelOpen, setNodeStyleOpen, setRequestedStyle},
+  transitions: {setMode},
+  viewport: {latestNodeDisplay},
+  lineSelection: {latestLine, setRelationSelection},
+  history: {recovery, currentDraft, recoveryOtherDraftRef, projectService, publish, resetOutcome},
   tools: {
     invalidateRelationChoice, setCanvasTypeChoice, setCanvasLinkCompletion, setCanvasLinkStart,
     setCanvasLinkRetry, setCanvasLinkReveal
   },
+  draftActions: {clearEditorDraft},
+  fields: {liveRecordGroup, liveRelationGroup, liveSourceGroup},
+  contextInput: {contextChangedPaths},
   positionInput: {hasActiveCoordinateInput},
-  layers: {layerUntrackedDraft, setLayerEditor, setFocusContextRenderIds, setAuthoringLayerId},
-  styles: {nodeHistoryDraft, edgeHistoryDraft, setStylePanelOpen, setNodeStyleOpen, setRequestedStyle},
   modeSwitch: {discardEditorDraft},
-  transitions: {setMode},
-  viewNavigation: {changeWorkspaceView},
-  viewport: {latestNodeDisplay},
-  lineSelection: {latestLine, setRelationSelection},
-  relationEditor: {loadRelationDraft},
   sourceEditor: {loadSource},
+  viewNavigation: {changeWorkspaceView},
+  relationEditor: {loadRelationDraft},
 }: Inputs){
   async function recoverHistoryOutcome(fail:(message:string)=>void=setNotice){
     if(livePendingRef.current){fail('请等待当前输入处理完成。');return;}

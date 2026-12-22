@@ -1,27 +1,17 @@
 import {ProjectEditOutcomeError} from '../../project-service';
-import type {History} from './useHistory';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Session} from './useSessionState';
-import type {Dock} from '../panels/useDockState';
-import type {Live} from '../drafts/useLiveState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {Research} from '../context/useResearchState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {Fusion} from '../records/useFusionState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Selection} from '../canvas/useSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {OpenProject} from './useOpenProject';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
 
-type Inputs = {
-  history: History; drafts: Drafts; session: Session; dock: Dock; live: Live; positions: Positions;
-  research: Research; layers: Layers; styles: Styles; fusion: Fusion; creation: Creation; selection: Selection;
-  openProject: OpenProject; authoredScene: AuthoredScene;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'drafts' | 'session' | 'dock' | 'live' | 'positions' | 'research' | 'layers' | 'styles' | 'fusion' |
+    'creation' | 'selection'
+  > &
+  Pick<WorkspaceModel, 'history' | 'authoredScene'> &
+  {openProject: OpenProject};
 
 export function createProjectBinding({
-  history: {serviceHost, setHistoryOutcome, historyOutcome, projectService, submitEdit},
   drafts: {draftClock, editorDraftDirty},
   session: {
     workspaceCacheKey, projectSessionId, projectReadOnly, currentSession, ws, latestWorkspace, draftSession
@@ -35,8 +25,9 @@ export function createProjectBinding({
   fusion: {fusionDraftDirty},
   creation: {canvasCreateDraft},
   selection: {canvasSelectionRef},
-  openProject: {adoptRemoteProject},
+  history: {serviceHost, setHistoryOutcome, historyOutcome, projectService, submitEdit},
   authoredScene: {versionedCanvas},
+  openProject: {adoptRemoteProject},
 }: Inputs){
   serviceHost.current={draftRevision:draftClock.current,cacheKey:workspaceCacheKey,
     sessionId:projectSessionId,pendingDraft:editors.dirty||editorDraftDirty||recoveredLiveDraft||positionHistoryDraft||contextHistoryDraft||hasBatchPositionDraft||layerHistoryDraft||layerOtherHistoryDraft||layerPositionOtherDraft||layerUntrackedDraft||edgeHistoryDraft||nodeHistoryDraft||fusionDraftDirty||!!canvasCreateDraft,readOnly:projectReadOnly,

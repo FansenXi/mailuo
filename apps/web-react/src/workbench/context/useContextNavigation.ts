@@ -1,27 +1,17 @@
 import {useEffect} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {type Mode} from '../navigation/selection-types';
-import type {Research} from './useResearchState';
-import type {ContextProjection} from './useContextProjection';
-import type {Views} from '../layers/useViews';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Session} from '../project/useSessionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Scene} from '../canvas/useScene';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {SelectNode} from '../canvas/useSelectNode';
 import type {ViewNavigation} from '../navigation/createViewNavigation';
 
-type Inputs = {
-  research: Research; contextProjection: ContextProjection; views: Views; viewport: Viewport;
-  selection: Selection; session: Session; live: Live; feedback: Feedback; drafts: Drafts;
-  modeSwitch: ModeSwitch; scene: Scene; authoredScene: AuthoredScene; selectNode: SelectNode;
-  viewNavigation: ViewNavigation;
-};
+type Inputs =
+  Pick<WorkbenchState, 'research' | 'viewport' | 'selection' | 'session' | 'live' | 'feedback' | 'drafts'> &
+  Pick<WorkspaceModel, 'contextProjection' | 'views' | 'scene' | 'authoredScene'> &
+  Pick<EditOperations, 'modeSwitch'> &
+  {selectNode: SelectNode; viewNavigation: ViewNavigation};
 
 export function useContextNavigation({
   research: {
@@ -30,17 +20,17 @@ export function useContextNavigation({
     contextView, scopedSection, unitTrail, restoringContext, contextRestoreTarget, setQueuedRestoreChoice,
     queuedRestoreChoice, restoreWriting
   },
-  contextProjection: {overviewLevel, anchorDisplayResolved, hasContextAnchor, contextState},
-  views: {viewScopeId, authoredConfig},
   viewport: {spatialControls, pendingPanelFocus, zoom},
   selection: {selected, selectedNodeRenderId, canvasSelectionRef, replaceSelection, selectRecordId},
   session: {cacheKeyRef, projectWriteContext, latestWorkspace, draftSession, currentSession},
   live: {livePending, liveQueue},
   feedback: {setNotice},
   drafts: {requestDraftAction},
-  modeSwitch: {changeMode},
+  contextProjection: {overviewLevel, anchorDisplayResolved, hasContextAnchor, contextState},
+  views: {viewScopeId, authoredConfig},
   scene: {projection},
   authoredScene: {authoredCanvas},
+  modeSwitch: {changeMode},
   selectNode: {selectCanvasRecord},
   viewNavigation: {changeWorkspaceView},
 }: Inputs){

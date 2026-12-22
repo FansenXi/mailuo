@@ -1,34 +1,26 @@
 import type {ReactNode} from 'react';
-import type {Panels} from './usePanels';
-import type {Dock} from './useDockState';
-import type {Reader} from '../reading/useReaderState';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from '../canvas/useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Availability} from '../project/createAvailability';
-import type {LayerChanges} from '../layers/createLayerChanges';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  panels: Panels; dock: Dock; reader: Reader; files: Files; tools: Tools; relations: Relations; layers: Layers;
-  availability: Availability; layerChanges: LayerChanges; emptyState: EmptyState; views: Views;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState, 'dock' | 'reader' | 'files' | 'relations' | 'layers'> &
+  Pick<WorkspaceModel, 'tools' | 'catalogLabels' | 'views'> &
+  Pick<WorkspaceActions, 'panels' | 'availability' | 'layerChanges'> &
+  {children: ReactNode};
 
 export function HierarchyDock({
-  panels: {hierarchy},
   dock: {dockTab, setDockTab},
   reader: {hierarchyOpen},
   files: {projectPreparing},
-  tools: {relationChoiceBusy, canvasTypeLocked},
   relations: {participantReview},
   layers: {layerWorkspaceMode},
+  tools: {relationChoiceBusy, canvasTypeLocked},
+  catalogLabels: {empty},
+  views: {authoredConfig},
+  panels: {hierarchy},
   availability: {layerToolsDisabled},
   layerChanges: {openLayerEditor},
-  emptyState: {empty},
-  views: {authoredConfig},
   children,
 }: Inputs){
   return <>

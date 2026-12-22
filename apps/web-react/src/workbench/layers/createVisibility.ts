@@ -2,38 +2,27 @@ import {layerAfterTemporaryExit} from '../../AuthoringLayerListState';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {filterVisits} from '../../visit-stack';
 import {editFailureMessage} from '../project/failures';
-import type {Session} from '../project/useSessionState';
-import type {Views} from './useViews';
-import type {Layers} from './useLayersState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {Tools} from '../canvas/useTools';
-import type {SearchForm} from '../search/useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {ConnectionStyle} from './useConnectionStyle';
-import type {LineSelection} from '../relations/useLineSelectionState';
 import type {Availability} from '../project/createAvailability';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {SelectedItems} from '../canvas/useSelectedItems';
 import type {Visits} from '../reading/createVisits';
-import type {Feedback} from '../project/useFeedbackState';
-import type {ActiveLayer} from './useActiveLayer';
-import type {Research} from '../context/useResearchState';
 import type {LayerChanges} from './createLayerChanges';
-import type {History} from '../project/useHistory';
 
-type Inputs = {
-  session: Session; views: Views; layers: Layers; selection: Selection; viewport: Viewport;
-  positions: Positions; tools: Tools; searchForm: SearchForm; connectionStyle: ConnectionStyle;
-  lineSelection: LineSelection; availability: Availability; readingPlan: ReadingPlan;
-  readingRoutesModel: ReadingRoutesModel; selectedItems: SelectedItems; visits: Visits; feedback: Feedback;
-  activeLayer: ActiveLayer; research: Research; layerChanges: LayerChanges; history: History;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'layers' | 'selection' | 'viewport' | 'positions' | 'searchForm' | 'lineSelection' |
+    'feedback' | 'research'
+  > &
+  Pick<WorkspaceModel, 'views' | 'tools' | 'readingPlan' | 'travel' | 'selectedItems' | 'history'> &
+  Pick<EditOperations, 'activeLayer'> &
+  {
+    connectionStyle: ConnectionStyle; availability: Availability; visits: Visits; layerChanges: LayerChanges;
+  };
 
 export function createVisibility({
   session: {ws, projectReadOnly, draftSession, currentSession, latestWorkspace},
-  views: {authoredConfig, viewScopeId, authoringLayer, layerName},
   layers: {
     setEditingReveal, setRouteReveal, layerActivity, setAuthoringLayerId, setFocusContextRenderIds,
     setLayerVisits, layerSelectionCache, layerWorkspaceMode
@@ -41,20 +30,21 @@ export function createVisibility({
   selection: {canvasSelectionRef, replaceSelection},
   viewport: {latestNodeDisplay},
   positions: {setBatchPositionOpen},
-  tools: {leaveTool, canvasLinkStartRef, canvasLinkMode},
   searchForm: {setSearchPicked},
-  connectionStyle: {activeLine, selectedWholeDisplay},
   lineSelection: {clearRelationSelection},
-  availability: {canExitTemporary},
-  readingPlan: {temporaryLayers, previousLayerVisit, lastVisibleLayer},
-  readingRoutesModel: {showLayerReturn, canTravelLayer},
-  selectedItems: {selectedNodeDisplay},
-  visits: {returnToPreviousLayerVisit},
   feedback: {setNotice},
-  activeLayer: {selectAuthoringLayer},
   research: {restoreWriting},
-  layerChanges: {commitLayerAction},
+  views: {authoredConfig, viewScopeId, authoringLayer, layerName},
+  tools: {leaveTool, canvasLinkStartRef, canvasLinkMode},
+  readingPlan: {temporaryLayers, previousLayerVisit, lastVisibleLayer},
+  travel: {showLayerReturn, canTravelLayer},
+  selectedItems: {selectedNodeDisplay},
   history: {writingWorkspace, submitEdit},
+  activeLayer: {selectAuthoringLayer},
+  connectionStyle: {activeLine, selectedWholeDisplay},
+  availability: {canExitTemporary},
+  visits: {returnToPreviousLayerVisit},
+  layerChanges: {commitLayerAction},
 }: Inputs){
   function clearLayerReveal(id:string){
     if(!ws||!authoredConfig)return;

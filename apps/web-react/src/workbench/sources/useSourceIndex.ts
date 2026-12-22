@@ -1,14 +1,11 @@
 import {useMemo} from 'react';
 import type {SourceVersionEntity} from '../../../../../packages/citation-engine/src/index.js';
-import type {Sources} from './useSourcesState';
-import type {Session} from '../project/useSessionState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Catalog} from '../project/useCatalogState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {CatalogLabels} from '../records/useCatalogLabels';
 
-type Inputs = {
-  sources: Sources; session: Session; transitions: Transitions; catalog: Catalog; catalogLabels: CatalogLabels;
-};
+type Inputs =
+  Pick<WorkbenchState, 'sources' | 'session' | 'transitions' | 'catalog'> &
+  {catalogLabels: CatalogLabels};
 
 export function useSourceIndex({
   sources: {editingSource, recentSource},

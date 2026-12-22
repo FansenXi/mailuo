@@ -1,24 +1,20 @@
 import {useEffect} from 'react';
-import type {Viewport} from './useViewportState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
-import type {Layers} from '../layers/useLayersState';
 import type {AuthoredScene} from './useAuthoredScene';
-import type {Reader} from '../reading/useReaderState';
-import type {Selection} from './useSelectionState';
 import type {Scene} from './useScene';
 
-type Inputs = {
-  viewport: Viewport; views: Views; layers: Layers; authoredScene: AuthoredScene; reader: Reader;
-  selection: Selection; scene: Scene;
-};
+type Inputs =
+  Pick<WorkbenchState, 'viewport' | 'layers' | 'reader' | 'selection'> &
+  {views: Views; authoredScene: AuthoredScene; scene: Scene};
 
 export function useCamera({
   viewport: {openEditingView, spatialReady, spatialControls, pendingWorkCamera, setZoom, pendingPanelFocus},
-  views: {viewScopeId},
   layers: {layerWorkspaceMode},
-  authoredScene: {spatialProjectionPending, authoredCanvas},
   reader: {previewReading},
   selection: {selected},
+  views: {viewScopeId},
+  authoredScene: {spatialProjectionPending, authoredCanvas},
   scene: {projection},
 }: Inputs){
   useEffect(()=>{

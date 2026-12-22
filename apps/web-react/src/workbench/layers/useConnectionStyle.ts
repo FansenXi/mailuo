@@ -3,43 +3,30 @@ import {edgePaintOf, prepareAuthoredStyles} from '../../../../../packages/presen
 import {relationAtDisplay, scopeEdit} from '../../semantic-visibility';
 import {relationDisplayRenderId} from '../../preview-reading';
 import {type PreviewRelationTarget} from '../navigation/selection-types';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Session} from '../project/useSessionState';
-import type {Views} from './useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Layers} from './useLayersState';
-import type {History} from '../project/useHistory';
-import type {Reader} from '../reading/useReaderState';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Preview} from '../reading/usePreview';
-import type {Catalog} from '../project/useCatalogState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Styles} from './useStylesState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  lineSelection: LineSelection; inspectLine: InspectLine; session: Session; views: Views;
-  catalogLabels: CatalogLabels; layers: Layers; history: History; reader: Reader;
-  readingRoutesModel: ReadingRoutesModel; modeSwitch: ModeSwitch; preview: Preview; catalog: Catalog;
-  authoredScene: AuthoredScene; styles: Styles;
-};
+type Inputs =
+  Pick<WorkbenchState, 'lineSelection' | 'session' | 'layers' | 'reader' | 'catalog' | 'styles'> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'history' | 'travel' | 'authoredScene'> &
+  Pick<EditOperations, 'inspectLine' | 'modeSwitch' | 'preview'>;
 
 export function useConnectionStyle({
   lineSelection: {selectedRelationRenderId, selectedRelationId, latestLine},
-  inspectLine: {authoredBranchFor, openRelationLine},
   session: {ws, projectReadOnly, latestWorkspace},
+  layers: {layerWorkspaceMode, pendingLayerFocus, pendingLayerReturn},
+  reader: {previewReading},
+  catalog: {snapshot},
+  styles: {stylePanelOpen},
   views: {authoredConfig},
   catalogLabels: {selectedRelation},
-  layers: {layerWorkspaceMode, pendingLayerFocus, pendingLayerReturn},
   history: {submitEdit},
-  reader: {previewReading},
-  readingRoutesModel: {canTravelLayer},
+  travel: {canTravelLayer},
+  authoredScene: {canvasRegistry},
+  inspectLine: {authoredBranchFor, openRelationLine},
   modeSwitch: {changeMode},
   preview: {setPreviewMode},
-  catalog: {snapshot},
-  authoredScene: {canvasRegistry},
-  styles: {stylePanelOpen},
 }: Inputs){
   const activeLine=selectedRelationRenderId?authoredBranchFor(selectedRelationRenderId):undefined;
   const selectedWholeDisplay=selectedRelationRenderId&&!activeLine&&ws&&authoredConfig?authoredConfig.relationDisplays.find(display=>

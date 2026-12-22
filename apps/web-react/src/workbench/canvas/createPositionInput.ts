@@ -3,20 +3,14 @@ import {type LiveInputReceipt} from '../../live-input-coordinator';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {authoredLayerLayoutMode, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from './useSelectionState';
-import type {Positions} from './usePositionsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';
-import type {Layers} from '../layers/useLayersState';
 
-type Inputs = {
-  live: Live; session: Session; selection: Selection; positions: Positions; feedback: Feedback;
-  authoredScene: AuthoredScene; history: History; publishInput: PublishInput; layers: Layers;
-};
+type Inputs =
+  Pick<WorkbenchState, 'live' | 'session' | 'selection' | 'positions' | 'feedback' | 'layers'> &
+  Pick<WorkspaceModel, 'authoredScene' | 'history'> &
+  {publishInput: PublishInput};
 
 export function createPositionInput({
   live: {liveInputs, liveQueue, liveFailures, refreshLiveInputs, invalidPositionValues, scheduleInput},
@@ -24,10 +18,10 @@ export function createPositionInput({
   selection: {selectedRecordRef},
   positions: {livePositionGroups},
   feedback: {setNotice},
+  layers: {confirmPositionChange},
   authoredScene: {authoredCanvas},
   history: {projectService, submitEdit},
   publishInput: {publishingInput},
-  layers: {confirmPositionChange},
 }: Inputs){
   function hasActiveCoordinateInput(){return liveInputs.pending(draftSession).some(item=>item.target.kind==='position'&&item.target.path[0]===latestWorkspace.current?.view.id&&item.target.path[1]===selectedRecordRef.current);}
   function queuePosition(value:{x:number;y:number},groupId:string,cancel:boolean,viewId:string,recordId:string,displayId:string|undefined,axis:'x'|'y',input?:LiveInputReceipt<string>){

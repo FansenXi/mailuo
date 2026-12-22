@@ -5,29 +5,25 @@ import {useAuthoredCanvas, useVersionedAuthoredCanvas} from '../../useAuthoredCa
 import {resolveAuthoredNodePaint} from '../../authored-node-styles';
 import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {scopedReading} from '../../preview-reading';
-import type {Catalog} from '../project/useCatalogState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
-import type {Selection} from './useSelectionState';
 import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Session} from '../project/useSessionState';
-import type {Layers} from '../layers/useLayersState';
 import type {History} from '../project/useHistory';
 import type {Tools} from './useTools';
 
-type Inputs = {
-  catalog: Catalog; views: Views; selection: Selection; readingPlan: ReadingPlan; session: Session;
-  layers: Layers; history: History; tools: Tools;
-};
+type Inputs =
+  Pick<WorkbenchState, 'catalog' | 'selection' | 'session' | 'layers'> &
+  {views: Views; readingPlan: ReadingPlan; history: History; tools: Tools};
 
 export function useAuthoredScene({
   catalog: {panelData, wsSnapshot},
-  views: {authoredConfig, viewScopeId, authoringLayer},
   selection: {canvasSelection, selected, selectedNodeRenderId},
+  session: {ws, revision, projectReadOnly, workspaceCacheKey, projectSessionId},
+  layers: {layerWorkspaceMode},
+  views: {authoredConfig, viewScopeId, authoringLayer},
   readingPlan: {
     pendingReadingFocus, versionedDepth, canvasReveal, authoredSessionLayers, scopedDisplays, displayedPlan
   },
-  session: {ws, revision, projectReadOnly, workspaceCacheKey, projectSessionId},
-  layers: {layerWorkspaceMode},
   history: {historyRestores, projectService},
   tools: {dragQueue},
 }: Inputs){

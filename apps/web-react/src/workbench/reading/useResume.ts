@@ -3,42 +3,30 @@ import {captureComparison} from '../../comparison-place';
 import {rememberWorkLocation, rememberWorkCamera, maxReadingVisits, type ReadingResume} from '../../work-location';
 import {nodeDisplayRenderId} from '../../preview-reading';
 import {visitsArray} from '../../visit-stack';
-import type {Reader} from './useReaderState';
-import type {Dock} from '../panels/useDockState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {Views} from '../layers/useViews';
-import type {ReadingPlan} from './useReadingPlan';
-import type {Layers} from '../layers/useLayersState';
-import type {ReadingSelection} from './useReadingSelection';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Tools} from '../canvas/useTools';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {History} from '../project/useHistory';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Viewport} from '../canvas/useViewportState';
 
-type Inputs = {
-  reader: Reader; dock: Dock; connectionStyle: ConnectionStyle; views: Views; readingPlan: ReadingPlan;
-  layers: Layers; readingSelection: ReadingSelection; session: Session; selection: Selection; tools: Tools;
-  searchForm: SearchForm; history: History; authoredScene: AuthoredScene; viewport: Viewport;
-};
+type Inputs =
+  Pick<WorkbenchState, 'reader' | 'dock' | 'layers' | 'session' | 'selection' | 'searchForm' | 'viewport'> &
+  Pick<WorkspaceModel, 'views' | 'readingPlan' | 'readingSelection' | 'tools' | 'history' | 'authoredScene'> &
+  {connectionStyle: ConnectionStyle};
 
 export function useResume({
   reader: {previewReading, comparisonBody, detailsOpen},
   dock: {dockTab},
-  connectionStyle: {appearance, readingRelation},
-  views: {viewScopeId, authoredConfig},
-  readingPlan: {heldReadingFocus, rememberedDisplayId, activePick},
   layers: {layerVisits},
-  readingSelection: {partner},
   session: {ws, projectSessionId, projectReadOnly, startPage, workspaceCacheKey},
   selection: {canvasSelection, selected},
-  tools: {canvasLinkMode},
   searchForm: {reveal},
+  viewport: {pendingWorkCamera, spatialReady, spatialControls},
+  views: {viewScopeId, authoredConfig},
+  readingPlan: {heldReadingFocus, rememberedDisplayId, activePick},
+  readingSelection: {partner},
+  tools: {canvasLinkMode},
   history: {historyOutcome},
   authoredScene: {spatialProjectionPending, versionedCanvas},
-  viewport: {pendingWorkCamera, spatialReady, spatialControls},
+  connectionStyle: {appearance, readingRelation},
 }: Inputs){
   function currentReadingState(){
     if(!previewReading)return;

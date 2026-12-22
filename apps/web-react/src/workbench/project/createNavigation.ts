@@ -4,31 +4,19 @@ import type {ProjectPickerHandle} from '../../project-file-adapter';
 import {type ProjectDestination} from '../../ProjectExitDialog';
 import {ProjectClient} from '../../project-client';
 import {editFailureMessage} from './failures';
-import type {Sources} from '../sources/useSourcesState';
-import type {Session} from './useSessionState';
-import type {Feedback} from './useFeedbackState';
-import type {History} from './useHistory';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Files} from './useFilesState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {OpenProject} from './useOpenProject';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Resume} from '../reading/useResume';
-import type {ProjectMenu} from './useProjectMenu';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Tools} from '../canvas/useTools';
-import type {Dock} from '../panels/useDockState';
-import type {Positions} from '../canvas/usePositionsState';
-import type {Research} from '../context/useResearchState';
-import type {Fusion} from '../records/useFusionState';
 
-type Inputs = {
-  sources: Sources; session: Session; feedback: Feedback; history: History; draftActions: DraftActions;
-  files: Files; drafts: Drafts; openProject: OpenProject; live: Live; resume: Resume; projectMenu: ProjectMenu;
-  transitions: Transitions; selection: Selection; tools: Tools; dock: Dock; positions: Positions;
-  research: Research; fusion: Fusion;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'sources' | 'session' | 'feedback' | 'files' | 'drafts' | 'live' | 'transitions' | 'selection' | 'dock' |
+    'positions' | 'research' | 'fusion'
+  > &
+  Pick<WorkspaceModel, 'history' | 'projectMenu' | 'tools'> &
+  Pick<EditOperations, 'draftActions' | 'openProject'> &
+  {resume: Resume};
 
 export function createNavigation({
   sources: {sourceImport, editingSource, sourceTitle, sourceUri, sourceText},
@@ -37,24 +25,24 @@ export function createNavigation({
     projectWriteContext, setExternalRevision, setServiceUnavailable, ws
   },
   feedback: {setNotice},
-  history: {writingWorkspace, projectService, submitEdit, historyOutcome, publish},
-  draftActions: {clearEditorDraft},
   files: {
     setPendingNavigation, importChoiceRevision, importChoiceDraft, fileInput, setPendingImportFile,
     pendingImportFile, setProjectPreparing, allowNavigation, pendingNavigation
   },
   drafts: {draftClock, editorDraftDirtyRef},
-  openProject: {adoptRemoteProject, saveScopedWorkspace},
   live: {liveInputs, livePending, liveQueue, hasBatchPositionDraft},
-  resume: {saveWorkCamera},
-  projectMenu: {projectName},
   transitions: {transitionIntent, modeRef, requestNavigationRef},
   selection: {selectedRecordRef, canvasSelectionRef},
-  tools: {referenceActivity, invalidateRelationChoice, leaveTool, setCanvasLinkStart},
   dock: {editors},
   positions: {positionHistoryDraft},
   research: {contextHistoryDraft, contextDraftDirtyRef},
   fusion: {fusionDraftDirty},
+  history: {writingWorkspace, projectService, submitEdit, historyOutcome, publish},
+  projectMenu: {projectName},
+  tools: {referenceActivity, invalidateRelationChoice, leaveTool, setCanvasLinkStart},
+  draftActions: {clearEditorDraft},
+  openProject: {adoptRemoteProject, saveScopedWorkspace},
+  resume: {saveWorkCamera},
 }: Inputs){
   function importSources(){
     const input=sourceImport.current,current=latestWorkspace.current,session=draftSession;if(!input||!current||projectReadOnly)return;

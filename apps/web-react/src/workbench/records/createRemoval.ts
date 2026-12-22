@@ -3,38 +3,30 @@ import {roleLabel} from '../../../../../packages/presentation-engine/src/role-la
 import {referenceText} from '../../record-labels';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {editFailureMessage} from '../project/failures';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Session} from '../project/useSessionState';
-import type {History} from '../project/useHistory';
-import type {CatalogLabels} from './useCatalogLabels';
-import type {Catalog} from '../project/useCatalogState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Live} from '../drafts/useLiveState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {ConnectionStyle} from '../layers/useConnectionStyle';
 import type {LayerChanges} from '../layers/createLayerChanges';
 
-type Inputs = {
-  deletion: Deletion; session: Session; history: History; catalogLabels: CatalogLabels; catalog: Catalog;
-  inspectLine: InspectLine; live: Live; selection: Selection; lineSelection: LineSelection; feedback: Feedback;
-  views: Views; connectionStyle: ConnectionStyle; layerChanges: LayerChanges;
-};
+type Inputs =
+  Pick<WorkbenchState, 'deletion' | 'session' | 'catalog' | 'live' | 'selection' | 'lineSelection' | 'feedback'> &
+  Pick<WorkspaceModel, 'history' | 'catalogLabels' | 'views'> &
+  Pick<EditOperations, 'inspectLine'> &
+  {connectionStyle: ConnectionStyle; layerChanges: LayerChanges};
 
 export function createRemoval({
   deletion: {deletePrompt, deleteBusy, selectionDelete, setDeletePrompt, setDeleteBusy},
   session: {ws, cacheKeyRef, revisionClock, latestWorkspace, currentSession, draftSession},
-  history: {writingWorkspace, projectService, submitEdit},
-  catalogLabels: {referenceRecordNames},
   catalog: {editorData},
-  inspectLine: {relationName},
   live: {liveInputs},
   selection: {selected, replaceSelection},
   lineSelection: {selectedRelationId, clearRelationSelection, removingBranch},
   feedback: {setNotice},
+  history: {writingWorkspace, projectService, submitEdit},
+  catalogLabels: {referenceRecordNames},
   views: {authoredConfig},
+  inspectLine: {relationName},
   connectionStyle: {activeLine},
   layerChanges: {commitLayerAction},
 }: Inputs){

@@ -4,38 +4,30 @@ import {workspaceRelation} from '../../workspace';
 import {referenceDisplay, relationDisplayBindings} from '../../../../../packages/view-engine/src/relation-display-bindings.js';
 import {changedAppearances, type VisibilityChoice} from '../../semantic-visibility';
 import {relationDisplayRenderId} from '../../preview-reading';
-import type {Relations} from './useRelationsState';
-import type {Tools} from '../canvas/useTools';
-import type {Session} from '../project/useSessionState';
-import type {Layers} from '../layers/useLayersState';
-import type {ChoicePrompt} from './createChoicePrompt';
-import type {Views} from '../layers/useViews';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {RelationEditor} from './createRelationEditor';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {InspectLine} from './useInspectLine';
-import type {Feedback} from '../project/useFeedbackState';
 
-type Inputs = {
-  relations: Relations; tools: Tools; session: Session; layers: Layers; choicePrompt: ChoicePrompt;
-  views: Views; history: History; relationEditor: RelationEditor; draftActions: DraftActions;
-  transitions: Transitions; inspectLine: InspectLine; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'relations' | 'session' | 'layers' | 'transitions' | 'feedback'> &
+  Pick<WorkspaceModel, 'tools' | 'views' | 'history'> &
+  Pick<EditOperations, 'choicePrompt' | 'draftActions' | 'inspectLine'> &
+  {relationEditor: RelationEditor};
 
 export function createSemantics({
   relations: {semanticDraft, setSemanticDraft},
-  tools: {invalidateRelationChoice, setCanvasLinkReveal, resetCanvasLink},
   session: {projectReadOnly, latestWorkspace},
   layers: {layerWorkspaceMode},
-  choicePrompt: {checkRelationChoice, relationLocations, matchingDisplays},
+  transitions: {setMode},
+  feedback: {setNotice},
+  tools: {invalidateRelationChoice, setCanvasLinkReveal, resetCanvasLink},
   views: {authoredConfig, layerName},
   history: {submitEdit},
-  relationEditor: {showRelation},
+  choicePrompt: {checkRelationChoice, relationLocations, matchingDisplays},
   draftActions: {clearEditorDraft},
-  transitions: {setMode},
   inspectLine: {openRelationLine},
-  feedback: {setNotice},
+  relationEditor: {showRelation},
 }: Inputs){
   function cancelSemantic(){
     if(semanticDraft?.direct){

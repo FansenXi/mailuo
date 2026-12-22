@@ -2,33 +2,25 @@ import {ReadingHistory, ReadingHistoryEntry} from '../../ReadingHistoryEntry';
 import {authoredNodeDisplayName} from '../../AuthoredLayerEditor';
 import {layeredReading} from '../../preview-reading';
 import {visitsArray} from '../../visit-stack';
-import type {ReadingPlan} from './useReadingPlan';
-import type {Reader} from './useReaderState';
-import type {ReadingSelection} from './useReadingSelection';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Views} from '../layers/useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Availability} from '../project/createAvailability';
-import type {Layers} from '../layers/useLayersState';
-import type {Visits} from './createVisits';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  readingPlan: ReadingPlan; reader: Reader; readingSelection: ReadingSelection;
-  readingRoutesModel: ReadingRoutesModel; selection: Selection; views: Views; catalogLabels: CatalogLabels;
-  availability: Availability; layers: Layers; visits: Visits;
-};
+type Inputs =
+  Pick<WorkbenchState, 'reader' | 'selection' | 'layers'> &
+  Pick<WorkspaceModel, 'readingPlan' | 'readingSelection' | 'travel' | 'views' | 'catalogLabels'> &
+  Pick<WorkspaceActions, 'availability' | 'visits'>;
 
 export function createReadingControls({
-  readingPlan: {previewReadingPlan, heldPlane, previousLayerVisit, readingContext},
   reader: {previewReading, detailsOpen},
-  readingSelection: {singleReader},
-  readingRoutesModel: {nextNode, routeOptions},
   selection: {selectedNodeRenderId, selected},
+  layers: {layerVisits},
+  readingPlan: {previewReadingPlan, heldPlane, previousLayerVisit, readingContext},
+  readingSelection: {singleReader},
+  travel: {nextNode, routeOptions},
   views: {authoringLayer, authoredConfig, viewScopeId, readerViews},
   catalogLabels: {referenceRecordNames},
   availability: {canReturn},
-  layers: {layerVisits},
   visits: {returnToVisit},
 }: Inputs){
   const layeredSteps=layeredReading(previewReadingPlan?.scope);

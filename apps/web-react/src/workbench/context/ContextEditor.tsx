@@ -2,50 +2,25 @@ import {sameValue} from '../../../../../packages/workspace-commands/src/value-eq
 import {materializeWorkspace} from '../../workspace';
 import {ResearchContextPanel} from '../../ResearchContextPanel';
 import {ContextRestoreConflict, isContextRestoreConflict} from '../../context-restore-conflict';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {Reader} from '../reading/useReaderState';
-import type {Layers} from '../layers/useLayersState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Styles} from '../layers/useStylesState';
-import type {Fusion} from '../records/useFusionState';
-import type {Dock} from '../panels/useDockState';
-import type {Research} from './useResearchState';
-import type {Catalog} from '../project/useCatalogState';
-import type {ContextProjection} from './useContextProjection';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LineOptions} from '../relations/useLineOptions';
-import type {ContextNavigation} from './useContextNavigation';
-import type {History} from '../project/useHistory';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Availability} from '../project/createAvailability';
-import type {ContextInput} from './createContextInput';
-import type {Selection} from '../canvas/useSelectionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Contents} from '../layers/useContents';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {SelectNode} from '../canvas/useSelectNode';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  transitions: Transitions; session: Session; views: Views; reader: Reader; layers: Layers;
-  clipboard: Clipboard; styles: Styles; fusion: Fusion; dock: Dock; research: Research; catalog: Catalog;
-  contextProjection: ContextProjection; catalogLabels: CatalogLabels; lineOptions: LineOptions;
-  contextNavigation: ContextNavigation; history: History; draftActions: DraftActions; live: Live;
-  drafts: Drafts; availability: Availability; contextInput: ContextInput; selection: Selection;
-  authoredScene: AuthoredScene; contents: Contents; viewport: Viewport; feedback: Feedback;
-  selectNode: SelectNode;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'session' | 'reader' | 'layers' | 'clipboard' | 'styles' | 'fusion' | 'dock' | 'research' |
+    'catalog' | 'live' | 'drafts' | 'selection' | 'viewport' | 'feedback'
+  > &
+  Pick<WorkspaceModel, 'views' | 'contextProjection' | 'catalogLabels' | 'history' | 'authoredScene'> &
+  Pick<EditOperations, 'draftActions' | 'contextInput'> &
+  Pick<WorkspaceActions, 'lineOptions' | 'contextNavigation' | 'availability' | 'contents' | 'selectNode'>;
 
 export function ContextEditor({
   transitions: {mode},
   session: {
     ws, draftSession, latestWorkspace, cacheKeyRef, projectWriteContext, currentSession, revisionClock
   },
-  views: {authoredConfig, viewScopeId},
   reader: {detailsOpen, previewReading},
   layers: {layerEditorOpen},
   clipboard: {copyPanelOpen, cutPanelOpen},
@@ -59,26 +34,27 @@ export function ContextEditor({
     contextEntry
   },
   catalog: {panelData},
+  live: {
+    liveQueue, liveFailures, contextInputs, pinInputs, liveInputRevision, refreshLiveInputs, livePendingRef
+  },
+  drafts: {draftClock, touchEditorDraft, requestDraftAction},
+  selection: {selected},
+  viewport: {spatialControls},
+  feedback: {setNotice},
+  views: {authoredConfig, viewScopeId},
   contextProjection: {contextState, activeContextView},
   catalogLabels: {referenceRecordNames, fieldReferences},
+  history: {projectService, submitEdit, publish, canPanelUndo, canPanelRedo, historyOutcome, recovery},
+  authoredScene: {authoredCanvas},
+  draftActions: {clearEditorDraft},
+  contextInput: {queueContextEdit, queueContextPin},
   lineOptions: {relationReferences},
   contextNavigation: {
     chooseContext, focusContextMember, exploreContextMember, exploreSection, followSectionRecord,
     returnToPreviousSection, returnToContextEntry
   },
-  history: {projectService, submitEdit, publish, canPanelUndo, canPanelRedo, historyOutcome, recovery},
-  draftActions: {clearEditorDraft},
-  live: {
-    liveQueue, liveFailures, contextInputs, pinInputs, liveInputRevision, refreshLiveInputs, livePendingRef
-  },
-  drafts: {draftClock, touchEditorDraft, requestDraftAction},
   availability: {hasContextRestoreDraft},
-  contextInput: {queueContextEdit, queueContextPin},
-  selection: {selected},
-  authoredScene: {authoredCanvas},
   contents: {nodeLabels},
-  viewport: {spatialControls},
-  feedback: {setNotice},
   selectNode: {selectCanvasRecord},
 }: Inputs){
   return <>

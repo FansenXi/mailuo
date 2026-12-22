@@ -2,25 +2,16 @@ import {sameValue} from '../../../../../packages/workspace-commands/src/value-eq
 import {getName} from '../../record-labels';
 import {LayerCopyPanel} from '../../LayerCopyPanel';
 import {CutPastePanel} from '../../CutPastePanel';
-import type {Clipboard} from './useClipboardState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Views} from '../layers/useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {BranchTransfer} from './createBranchTransfer';
-import type {Layers} from '../layers/useLayersState';
-import type {TopicCommands} from './useTopicCommands';
-import type {History} from '../project/useHistory';
-import type {Selection} from './useSelectionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Feedback} from '../project/useFeedbackState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  clipboard: Clipboard; session: Session; catalog: Catalog; views: Views; catalogLabels: CatalogLabels;
-  inspectLine: InspectLine; branchTransfer: BranchTransfer; layers: Layers; topicCommands: TopicCommands;
-  history: History; selection: Selection; live: Live; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'clipboard' | 'session' | 'catalog' | 'layers' | 'selection' | 'live' | 'feedback'> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'history'> &
+  Pick<EditOperations, 'inspectLine'> &
+  Pick<WorkspaceActions, 'branchTransfer' | 'topicCommands'>;
 
 export function TransferDialogs({
   clipboard: {
@@ -29,16 +20,16 @@ export function TransferDialogs({
   },
   session: {ws, draftSession, currentSession, latestWorkspace},
   catalog: {snapshot},
-  views: {viewScopeId, authoredConfig, authoringLayer},
-  catalogLabels: {referenceRecordNames, canvasRoleName},
-  inspectLine: {relationName},
-  branchTransfer: {previewLayerCopy, applyLayerCopy},
   layers: {layerWorkspaceMode, confirmManualLayout},
-  topicCommands: {topicTools},
-  history: {projectService, writingWorkspace, submitEdit},
   selection: {canvasSelectionRef},
   live: {liveQueue, liveInputs},
   feedback: {setNotice},
+  views: {viewScopeId, authoredConfig, authoringLayer},
+  catalogLabels: {referenceRecordNames, canvasRoleName},
+  history: {projectService, writingWorkspace, submitEdit},
+  inspectLine: {relationName},
+  branchTransfer: {previewLayerCopy, applyLayerCopy},
+  topicCommands: {topicTools},
 }: Inputs){
   return <>
     {copyDisplayIds&&ws&&snapshot&&<LayerCopyPanel key={viewScopeId} view={ws.view} snapshot={snapshot} selectedDisplayIds={copyDisplayIds}

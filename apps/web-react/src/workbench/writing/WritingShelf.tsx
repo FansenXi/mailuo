@@ -1,29 +1,25 @@
 import {EditorShelf} from '../../WorkspacePanels';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {Dock} from '../panels/useDockState';
-import type {WriterWindows} from './useWriterWindows';
-import type {Panels} from '../panels/usePanels';
-import type {Selection} from '../canvas/useSelectionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  topicCommands: TopicCommands; dock: Dock; writerWindows: WriterWindows; panels: Panels; selection: Selection;
-  catalogLabels: CatalogLabels; inspectLine: InspectLine; connectionStyle: ConnectionStyle; layers: Layers;
-};
+type Inputs =
+  Pick<WorkbenchState, 'dock' | 'selection' | 'layers'> &
+  Pick<WorkspaceModel, 'catalogLabels'> &
+  Pick<EditOperations, 'inspectLine'> &
+  Pick<WorkspaceActions, 'topicCommands' | 'writerWindows' | 'panels' | 'connectionStyle'>;
 
 export function WritingShelf({
-  topicCommands: {topicTools},
   dock: {editors},
-  writerWindows: {renderWriter},
-  panels: {shelfOpen, visibleDock, editorTitle},
   selection: {canvasSelection},
+  layers: {layoutDialog},
   catalogLabels: {selectedRelation, selectedName},
   inspectLine: {relationName},
+  topicCommands: {topicTools},
+  writerWindows: {renderWriter},
+  panels: {shelfOpen, visibleDock, editorTitle},
   connectionStyle: {pinned},
-  layers: {layoutDialog},
 }: Inputs){
   return <>
     {topicTools.prompt}

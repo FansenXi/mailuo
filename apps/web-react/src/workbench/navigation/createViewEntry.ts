@@ -1,21 +1,15 @@
 import {type Workspace} from '../../workspace';
-import type {Tools} from '../canvas/useTools';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Transitions} from './useTransitionsState';
-import type {Research} from '../context/useResearchState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Session} from '../project/useSessionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  tools: Tools; selection: Selection; searchForm: SearchForm; deletion: Deletion; transitions: Transitions;
-  research: Research; lineSelection: LineSelection; viewport: Viewport; session: Session;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'selection' | 'searchForm' | 'deletion' | 'transitions' | 'research' | 'lineSelection' | 'viewport' |
+    'session'
+  > &
+  Pick<WorkspaceModel, 'tools'>;
 
 export function createViewEntry({
-  tools: {invalidateRelationChoice},
   selection: {replaceSelection},
   searchForm: {setSearchPicked, setActiveBatch, setBatchFieldKeys, searchBatchGroup},
   deletion: {setDeletePrompt},
@@ -24,6 +18,7 @@ export function createViewEntry({
   lineSelection: {clearRelationSelection},
   viewport: {setZoom},
   session: {setWorkspace},
+  tools: {invalidateRelationChoice},
 }: Inputs){
   function enterEditorView(next:Workspace){
     invalidateRelationChoice();

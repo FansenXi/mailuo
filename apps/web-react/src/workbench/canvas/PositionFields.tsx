@@ -1,31 +1,23 @@
 import {RecordPositionPanel} from '../../RecordPositionPanel';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {PositionEditor} from './usePositionEditor';
-import type {Views} from '../layers/useViews';
-import type {Positions} from './usePositionsState';
-import type {History} from '../project/useHistory';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Live} from '../drafts/useLiveState';
-import type {PositionInput} from './createPositionInput';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  transitions: Transitions; session: Session; catalogLabels: CatalogLabels; positionEditor: PositionEditor;
-  views: Views; positions: Positions; history: History; drafts: Drafts; live: Live;
-  positionInput: PositionInput;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'session' | 'positions' | 'drafts' | 'live'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'views' | 'history'> &
+  Pick<EditOperations, 'positionEditor' | 'positionInput'>;
 
 export function PositionFields({
   transitions: {mode},
   session: {ws, draftSession},
-  catalogLabels: {selectedRecord, selectedName},
-  positionEditor: {positionDisplay, placement, positionRenderId, effectivePosition, changeNodePosition},
-  views: {layerName, viewScopeId},
   positions: {setPlacingPosition, positionDisplayId, setPositionHistoryDraft},
-  history: {canPanelUndo, canPanelRedo, historyOutcome},
   drafts: {editorDraftDirty, touchEditorDraft},
   live: {invalidPositionValues, liveInputRevision},
+  catalogLabels: {selectedRecord, selectedName},
+  views: {layerName, viewScopeId},
+  history: {canPanelUndo, canPanelRedo, historyOutcome},
+  positionEditor: {positionDisplay, placement, positionRenderId, effectivePosition, changeNodePosition},
   positionInput: {queuePosition},
 }: Inputs){
   return <>

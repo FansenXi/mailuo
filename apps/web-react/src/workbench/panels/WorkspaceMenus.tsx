@@ -3,59 +3,25 @@ import {WindowMenu} from '../../WorkspacePanels';
 import {EditMenu} from '../../EditMenu';
 import {WorkbenchMenu} from '../../WorkbenchMenu';
 import {ProjectMenus} from '../../ProjectMenus';
-import type {Session} from '../project/useSessionState';
-import type {Files} from '../project/useFilesState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Research} from '../context/useResearchState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Tools} from '../canvas/useTools';
-import type {Reader} from '../reading/useReaderState';
-import type {Live} from '../drafts/useLiveState';
-import type {CanvasCommands} from '../canvas/useCanvasCommands';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 import type {FileMenu} from '../project/createFileMenu';
-import type {Dock} from './useDockState';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Views} from '../layers/useViews';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {LayerChanges} from '../layers/createLayerChanges';
-import type {Availability} from '../project/createAvailability';
-import type {Catalog} from '../project/useCatalogState';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {RecordEditor} from '../records/createRecordEditor';
-import type {SearchSelection} from '../search/useSearchSelection';
-import type {SchemaForm} from '../schema/useSchemaFormState';
-import type {RelationEditor} from '../relations/createRelationEditor';
-import type {LineOptions} from '../relations/useLineOptions';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {SourceEditor} from '../sources/createSourceEditor';
-import type {ContextNavigation} from '../context/useContextNavigation';
-import type {Viewport} from '../canvas/useViewportState';
-import type {History} from '../project/useHistory';
-import type {Fusion} from '../records/useFusionState';
-import type {Panels} from './usePanels';
-import type {WriterActions} from '../writing/createWriterActions';
-import type {ReadingSelection} from '../reading/useReadingSelection';
 
-type Inputs = {
-  session: Session; files: Files; creation: Creation; layers: Layers; styles: Styles; clipboard: Clipboard;
-  relations: Relations; research: Research; searchForm: SearchForm; tools: Tools; reader: Reader; live: Live;
-  canvasCommands: CanvasCommands; fileMenu: FileMenu; dock: Dock; topicCommands: TopicCommands;
-  selection: Selection; views: Views; authoredScene: AuthoredScene; transitions: Transitions;
-  layerChanges: LayerChanges; availability: Availability; catalog: Catalog; emptyState: EmptyState;
-  modeSwitch: ModeSwitch; recordEditor: RecordEditor; searchSelection: SearchSelection; schemaForm: SchemaForm;
-  relationEditor: RelationEditor; lineOptions: LineOptions; inspectLine: InspectLine;
-  catalogLabels: CatalogLabels; sourceEditor: SourceEditor; contextNavigation: ContextNavigation;
-  viewport: Viewport; history: History; fusion: Fusion; panels: Panels; writerActions: WriterActions;
-  readingSelection: ReadingSelection;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'files' | 'creation' | 'layers' | 'styles' | 'clipboard' | 'relations' | 'research' |
+    'searchForm' | 'reader' | 'live' | 'dock' | 'selection' | 'transitions' | 'catalog' | 'schemaForm' |
+    'viewport' | 'fusion'
+  > &
+  Pick<WorkspaceModel, 'tools' | 'views' | 'authoredScene' | 'catalogLabels' | 'history' | 'readingSelection'> &
+  Pick<EditOperations, 'modeSwitch' | 'inspectLine' | 'sourceEditor'> &
+  Pick<WorkspaceActions,
+    'canvasCommands' | 'topicCommands' | 'layerChanges' | 'availability' | 'recordEditor' | 'searchSelection' |
+    'relationEditor' | 'lineOptions' | 'contextNavigation' | 'panels' | 'writerActions'
+  > &
+  {fileMenu: FileMenu};
 
 export function WorkspaceMenus({
   session: {ws, projectReadOnly},
@@ -67,40 +33,39 @@ export function WorkspaceMenus({
   relations: {savingRelation, participantReview},
   research: {restoreWriting},
   searchForm: {reveal},
+  reader: {previewReading},
+  live: {livePending},
+  dock: {shortcuts, editors},
+  selection: {canvasSelection},
+  transitions: {mode},
+  catalog: {snapshot},
+  schemaForm: {typeTarget},
+  viewport: {spatialReady},
+  fusion: {fusionSelection},
   tools: {
     canvasTypeLocked, relationChoiceBusy, setCanvasLinkCompletion, canvasLinkMode, canvasMoveMode,
     canvasCreateMode
   },
-  reader: {previewReading},
-  live: {livePending},
-  canvasCommands: {canvasEdits, currentLayerSelection, fitView},
-  fileMenu: {historyCommands, exportDisabled, exportCanvas},
-  dock: {shortcuts, editors},
-  topicCommands: {focusTopicCanvas, topicTools},
-  selection: {canvasSelection},
   views: {authoredConfig, authoringLayer, setManageViews},
   authoredScene: {canvasLayerId},
-  transitions: {mode},
+  catalogLabels: {firstNodeForm, empty, fieldReferences, selectedRecord, selectedName},
+  history: {historyDraftBlocked, historyOutcome},
+  readingSelection: {singleReader},
+  modeSwitch: {changeMode, editTypes},
+  inspectLine: {openRelationLine},
+  sourceEditor: {loadSource},
+  canvasCommands: {canvasEdits, currentLayerSelection, fitView},
+  topicCommands: {focusTopicCanvas, topicTools},
   layerChanges: {openLayerEditor},
   availability: {layerToolsDisabled},
-  catalog: {snapshot},
-  emptyState: {firstNodeForm, empty},
-  modeSwitch: {changeMode, editTypes},
   recordEditor: {resetRecordForm},
   searchSelection: {openKnowledgeSearch},
-  schemaForm: {typeTarget},
   relationEditor: {loadRelationDraft},
   lineOptions: {relationReferences},
-  inspectLine: {openRelationLine},
-  catalogLabels: {fieldReferences, selectedRecord, selectedName},
-  sourceEditor: {loadSource},
   contextNavigation: {chooseContext},
-  viewport: {spatialReady},
-  history: {historyDraftBlocked, historyOutcome},
-  fusion: {fusionSelection},
   panels: {hierarchy, inspector, editorTitle, revealWindow, resetPanels},
   writerActions: {writer},
-  readingSelection: {singleReader},
+  fileMenu: {historyCommands, exportDisabled, exportCanvas},
 }: Inputs){
   const editMenuDisabled=!ws||projectPreparing||!!canvasCreateDraft||projectReadOnly||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||savingRelation;
   const resourceDisabled=!!restoreWriting||cutPanelOpen||!!reveal||!!participantReview||canvasTypeLocked||relationChoiceBusy;

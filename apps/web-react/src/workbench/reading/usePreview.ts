@@ -7,31 +7,18 @@ import {overviewReading, hasReadingStack, nodeDisplayRenderId, type ReadingScope
 import {emptyVisits} from '../../visit-stack';
 import {type PreviewEditTarget} from '../navigation/selection-types';
 import {workspaceViewScope} from '../project/view-scope';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Layers} from '../layers/useLayersState';
-import type {Reader} from './useReaderState';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
-import type {Tools} from '../canvas/useTools';
-import type {Research} from '../context/useResearchState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {SearchForm} from '../search/useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {ViewEntry} from '../navigation/createViewEntry';
-import type {Views} from '../layers/useViews';
 import type {LayerFocus} from '../layers/createLayerFocus';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Dock} from '../panels/useDockState';
-import type {ReadingPlan} from './useReadingPlan';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
 
-type Inputs = {
-  session: Session; selection: Selection; viewport: Viewport; layers: Layers; reader: Reader;
-  readingRoutesModel: ReadingRoutesModel; tools: Tools; research: Research; transitions: Transitions;
-  searchForm: SearchForm; viewEntry: ViewEntry; views: Views; layerFocus: LayerFocus; clipboard: Clipboard;
-  dock: Dock; readingPlan: ReadingPlan; lineSelection: LineSelection; authoredScene: AuthoredScene;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'selection' | 'viewport' | 'layers' | 'reader' | 'research' | 'transitions' | 'searchForm' |
+    'clipboard' | 'dock' | 'lineSelection'
+  > &
+  Pick<WorkspaceModel, 'travel' | 'tools' | 'views' | 'readingPlan' | 'authoredScene'> &
+  {viewEntry: ViewEntry; layerFocus: LayerFocus};
 
 export function usePreview({
   session: {workspaceCacheKey, projectSessionId, ws, latestWorkspace, setWorkspace},
@@ -46,19 +33,19 @@ export function usePreview({
     layerVisits, focusContextRenderIds, setLayerWorkspaceMode
   },
   reader: {setPick, previewEditSnapshot, setPreviewReading, previewReading, setExpandedSummary},
-  readingRoutesModel: {canTravelLayer},
-  tools: {referenceActivity},
   research: {restoringContext},
   transitions: {transitionIntent},
   searchForm: {lookupOrigin, setPendingSearchEnter, setSearchPicked, search, searchPicked, setSearch},
-  viewEntry: {enterEditorView},
-  views: {authoringLayer, viewScopeId, authoredConfig},
-  layerFocus: {focusLayerForTarget},
   clipboard: {cutPanelOpen},
   dock: {dockTab, editorHierarchy, setDockTab, inspectorPlace, setInspectorPlace, editors},
-  readingPlan: {readingSelectedDisplay, readingContext},
   lineSelection: {setRelationSelection},
+  travel: {canTravelLayer},
+  tools: {referenceActivity},
+  views: {authoringLayer, viewScopeId, authoredConfig},
+  readingPlan: {readingSelectedDisplay, readingContext},
   authoredScene: {spatialProjectionPending, authoredCanvas},
+  viewEntry: {enterEditorView},
+  layerFocus: {focusLayerForTarget},
 }: Inputs){
   function selectEditingDisplay(target:Workspace,node:AuthoredViewNodeDisplay|undefined,locate=false){
     const scope=workspaceViewScope(workspaceCacheKey,projectSessionId,target);

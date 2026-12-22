@@ -3,42 +3,31 @@ import {type LiveStyleOperation} from '../../../../../packages/workspace-command
 import {type LiveContextPin} from '../../live-context-pin';
 import {getName, referenceText} from '../../record-labels';
 import {CanvasRenameDialog} from '../../CanvasRenameDialog';
-import type {Selection} from '../canvas/useSelectionState';
-import type {CanvasCommands} from '../canvas/useCanvasCommands';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {History} from './useHistory';
-import type {Session} from './useSessionState';
-import type {RecoveryActions} from '../drafts/useRecoveryActions';
-import type {Live} from '../drafts/useLiveState';
-import type {SessionSync} from './useSessionSync';
-import type {Availability} from './createAvailability';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {ProjectMenu} from './useProjectMenu';
-import type {Feedback} from './useFeedbackState';
-import type {Catalog} from './useCatalogState';
-import type {Navigation} from './createNavigation';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  selection: Selection; canvasCommands: CanvasCommands; topicCommands: TopicCommands; history: History;
-  session: Session; recoveryActions: RecoveryActions; live: Live; sessionSync: SessionSync;
-  availability: Availability; drafts: Drafts; projectMenu: ProjectMenu; feedback: Feedback; catalog: Catalog;
-  navigation: Navigation;
-};
+type Inputs =
+  Pick<WorkbenchState, 'selection' | 'session' | 'live' | 'drafts' | 'feedback' | 'catalog'> &
+  Pick<WorkspaceModel, 'history' | 'projectMenu'> &
+  Pick<WorkspaceActions,
+    'canvasCommands' | 'topicCommands' | 'recoveryActions' | 'sessionSync' | 'availability' | 'navigation'
+  >;
 
 export function WorkspaceStatus({
   selection: {canvasRename, setCanvasRename},
-  canvasCommands: {commitCanvasRename, topicDialogOpen},
-  topicCommands: {focusTopicCanvas},
-  history: {historyOutcome, projectService, historyPending, submitEdit, historyError, setHistoryRetry},
   session: {draftSession, serviceUnavailable, ws, projectReadOnly, externalRevision, latestWorkspace},
-  recoveryActions: {recoverHistoryOutcome, showPendingEntity, discardPendingEntity},
   live: {livePending, pendingBannerItems, liveInputs, trackResume},
-  sessionSync: {reviewId, setReviewId},
-  availability: {canRefreshSession},
   drafts: {editorDraftDirty},
-  projectMenu: {projectName},
   feedback: {setNotice},
   catalog: {snapshot, panelData},
+  history: {historyOutcome, projectService, historyPending, submitEdit, historyError, setHistoryRetry},
+  projectMenu: {projectName},
+  canvasCommands: {commitCanvasRename, topicDialogOpen},
+  topicCommands: {focusTopicCanvas},
+  recoveryActions: {recoverHistoryOutcome, showPendingEntity, discardPendingEntity},
+  sessionSync: {reviewId, setReviewId},
+  availability: {canRefreshSession},
   navigation: {returnToWorkspaceStart},
 }: Inputs){
   return <>

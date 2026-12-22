@@ -4,39 +4,35 @@ import type {GraphProjection, ViewDefinition} from '../../../../../packages/core
 import {legacyPresentation} from '../../presentation';
 import {projectContextAtScale} from '../../../../../packages/context-engine/src/index.js';
 import {adjacencyProjection} from '../../../../../packages/projection-engine/src/index.js';
-import type {Session} from '../project/useSessionState';
-import type {SearchForm} from '../search/useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {ContextProjection} from '../context/useContextProjection';
-import type {Catalog} from '../project/useCatalogState';
-import type {Viewport} from './useViewportState';
-import type {Selection} from './useSelectionState';
 import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Research} from '../context/useResearchState';
-import type {Layers} from '../layers/useLayersState';
 import type {Views} from '../layers/useViews';
 import type {History} from '../project/useHistory';
-import type {Feedback} from '../project/useFeedbackState';
 import type {AuthoredScene} from './useAuthoredScene';
 
-type Inputs = {
-  session: Session; searchForm: SearchForm; contextProjection: ContextProjection; catalog: Catalog;
-  viewport: Viewport; selection: Selection; catalogLabels: CatalogLabels; research: Research; layers: Layers;
-  views: Views; history: History; feedback: Feedback; authoredScene: AuthoredScene;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'searchForm' | 'catalog' | 'viewport' | 'selection' | 'research' | 'layers' | 'feedback'
+  > &
+  {
+    contextProjection: ContextProjection; catalogLabels: CatalogLabels; views: Views; history: History;
+    authoredScene: AuthoredScene;
+  };
 
 export function useScene({
   session: {ws, latestWorkspace},
   searchForm: {reveal},
-  contextProjection: {sceneGraph, activeContextView},
   catalog: {snapshot},
   viewport: {zoom},
   selection: {selected},
-  catalogLabels: {relationsList},
   research: {context, contextPolicy, scopedSection},
   layers: {layerEditorOpen, setInitialLayerPreview, setLayerEditor},
+  feedback: {setNotice},
+  contextProjection: {sceneGraph, activeContextView},
+  catalogLabels: {relationsList},
   views: {authoredView, viewScopeId, authoredConfig},
   history: {projectService},
-  feedback: {setNotice},
   authoredScene: {projectRevision},
 }: Inputs){
   const semanticTier=ws?.presentation.fieldRoles.tier,semanticScope=ws?.presentation.fieldRoles.scope;

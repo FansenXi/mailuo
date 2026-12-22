@@ -1,29 +1,24 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {parseFieldValue, FieldInput} from '../../EditorFields';
 import {RecordFusionPanel} from '../../RecordFusionPanel';
-import type {Fusion} from './useFusionState';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Availability} from '../project/createAvailability';
-import type {History} from '../project/useHistory';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Feedback} from '../project/useFeedbackState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  fusion: Fusion; session: Session; selection: Selection; live: Live; availability: Availability;
-  history: History; searchForm: SearchForm; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'fusion' | 'session' | 'selection' | 'live' | 'searchForm' | 'feedback'> &
+  Pick<WorkspaceModel, 'history'> &
+  Pick<WorkspaceActions, 'availability'>;
 
 export function FusionDialog({
   fusion: {fusionSelection, setFusionSelection, setFusionDraftDirty},
   session: {currentSession, latestWorkspace, revisionClock},
   selection: {canvasSelectionRef, replaceSelection},
   live: {liveQueue, liveInputs},
-  availability: {hasContextRestoreDraft},
-  history: {projectService, writingWorkspace, submitEdit},
   searchForm: {setSearchPicked, setActiveBatch, setBatchFieldKeys},
   feedback: {setNotice},
+  history: {projectService, writingWorkspace, submitEdit},
+  availability: {hasContextRestoreDraft},
 }: Inputs){
   return <>
     {fusionSelection&&(()=>{

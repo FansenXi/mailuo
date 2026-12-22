@@ -10,37 +10,30 @@ import {selectedLayers} from '../../edit-display-focus';
 import {similarRecordNames} from '../../record-similarity';
 import {readRecordSeparation} from '../../../../../packages/workspace-commands/src/record-separation.js';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
-import type {Views} from './useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Catalog} from '../project/useCatalogState';
-import type {Reader} from '../reading/useReaderState';
-import type {Session} from '../project/useSessionState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {ContextProjection} from '../context/useContextProjection';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Availability} from '../project/createAvailability';
-import type {Feedback} from '../project/useFeedbackState';
 import type {Compare} from '../records/createCompare';
 
-type Inputs = {
-  views: Views; catalogLabels: CatalogLabels; catalog: Catalog; reader: Reader; session: Session;
-  inspectLine: InspectLine; contextProjection: ContextProjection; selection: Selection; live: Live;
-  availability: Availability; feedback: Feedback; compare: Compare;
-};
+type Inputs =
+  Pick<WorkbenchState, 'catalog' | 'reader' | 'session' | 'selection' | 'live' | 'feedback'> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'contextProjection'> &
+  Pick<EditOperations, 'inspectLine'> &
+  {availability: Availability; compare: Compare};
 
 export function useContents({
-  views: {authoredConfig, authoringLayer},
-  catalogLabels: {referenceRecordNames, relationTypes},
   catalog: {snapshot},
   reader: {previewReading},
   session: {ws, draftSession, latestWorkspace, currentSession},
-  inspectLine: {relationName},
-  contextProjection: {sceneGraph},
   selection: {canvasSelection, canvasSelectionRef, replaceSelection},
   live: {liveQueue},
-  availability: {hasContextRestoreDraft},
   feedback: {setNotice},
+  views: {authoredConfig, authoringLayer},
+  catalogLabels: {referenceRecordNames, relationTypes},
+  contextProjection: {sceneGraph},
+  inspectLine: {relationName},
+  availability: {hasContextRestoreDraft},
   compare: {captureFusionSelection},
 }: Inputs){
   const nodeLabels=useMemo(()=>displayLabels(authoredConfig?.nodeDisplays??[],

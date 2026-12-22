@@ -5,37 +5,18 @@ import type {CanvasNodeDrag} from '../../spatial/contracts';
 import {editFailureMessage} from '../project/failures';
 import {workspaceViewScope} from '../project/view-scope';
 import {type Point} from './coordinates';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Selection} from './useSelectionState';
-import type {Views} from '../layers/useViews';
-import type {History} from '../project/useHistory';
-import type {Tools} from './useTools';
-import type {Session} from '../project/useSessionState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Layers} from '../layers/useLayersState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Files} from '../project/useFilesState';
-import type {Research} from '../context/useResearchState';
-import type {Creation} from './useCreationState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from './useClipboardState';
-import type {Fusion} from '../records/useFusionState';
-import type {Live} from '../drafts/useLiveState';
-import type {SearchForm} from '../search/useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  authoredScene: AuthoredScene; selection: Selection; views: Views; history: History; tools: Tools;
-  session: Session; feedback: Feedback; layers: Layers; transitions: Transitions; files: Files;
-  research: Research; creation: Creation; styles: Styles; clipboard: Clipboard; fusion: Fusion; live: Live;
-  searchForm: SearchForm;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'selection' | 'session' | 'feedback' | 'layers' | 'transitions' | 'files' | 'research' | 'creation' |
+    'styles' | 'clipboard' | 'fusion' | 'live' | 'searchForm'
+  > &
+  Pick<WorkspaceModel, 'authoredScene' | 'views' | 'history' | 'tools'>;
 
 export function createDrag({
-  authoredScene: {authoredCanvas, renderIdForSelection, projectRevision},
   selection: {canvasSelectionRef, replaceSelection},
-  views: {viewScopeId, authoredConfig},
-  history: {writingWorkspace, projectService, submitEdit},
-  tools: {dragQueue, canvasLinkMode, canvasCreateMode, canvasMoveMode},
   session: {ws, latestWorkspace, cacheKeyRef, projectWriteContext, projectReadOnly},
   feedback: {setNotice},
   layers: {confirmPositionChange, layerWorkspaceMode, layerEditorOpen},
@@ -48,6 +29,10 @@ export function createDrag({
   fusion: {fusionSelection},
   live: {hasBatchPositionDraft},
   searchForm: {reveal},
+  authoredScene: {authoredCanvas, renderIdForSelection, projectRevision},
+  views: {viewScopeId, authoredConfig},
+  history: {writingWorkspace, projectService, submitEdit},
+  tools: {dragQueue, canvasLinkMode, canvasCreateMode, canvasMoveMode},
 }: Inputs){
   function canvasDragTargets(recordId:string,renderId:string){
     if(!authoredCanvas.scene)throw Error('画布尚未准备完成。');

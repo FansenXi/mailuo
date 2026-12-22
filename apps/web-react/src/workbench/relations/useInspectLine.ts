@@ -5,32 +5,24 @@ import {relationAtDisplay} from '../../semantic-visibility';
 import {type VisibleRelationChoice} from '../../VisibleRelationFinder';
 import {sharedDirectHit, type RelationLineHit} from '../../network-display';
 import {relationDisplayRenderId} from '../../preview-reading';
-import type {Reader} from '../reading/useReaderState';
-import type {Dock} from '../panels/useDockState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {LineSelection} from './useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Scene} from '../canvas/useScene';
 import type {LayerFocus} from '../layers/createLayerFocus';
-import type {Catalog} from '../project/useCatalogState';
-import type {Session} from '../project/useSessionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
 
-type Inputs = {
-  reader: Reader; dock: Dock; transitions: Transitions; layers: Layers; modeSwitch: ModeSwitch;
-  lineSelection: LineSelection; deletion: Deletion; selection: Selection; scene: Scene; layerFocus: LayerFocus;
-  catalog: Catalog; session: Session; catalogLabels: CatalogLabels;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'reader' | 'dock' | 'transitions' | 'layers' | 'lineSelection' | 'deletion' | 'selection' | 'catalog' |
+    'session'
+  > &
+  Pick<WorkspaceModel, 'scene' | 'catalogLabels'> &
+  {modeSwitch: ModeSwitch; layerFocus: LayerFocus};
 
 export function useInspectLine({
   reader: {previewReading, showReadingDock},
   dock: {inspectorPlace, setInspectorPlace, editors},
   transitions: {mode},
   layers: {layerEditorOpen, layerWorkspaceMode},
-  modeSwitch: {changeMode},
   lineSelection: {
     relationFinderSelection, setRelationPanelSide, clearRelationSelection, selectedRelationId,
     relationInspector, selectedRelationRenderId, latestLine, setRelationSelection, setRelationLineChoices,
@@ -38,11 +30,12 @@ export function useInspectLine({
   },
   deletion: {setDeletePrompt},
   selection: {selected},
-  scene: {projection},
-  layerFocus: {adoptCanvasLayer},
   catalog: {snapshot},
   session: {ws},
+  scene: {projection},
   catalogLabels: {relationTypes},
+  modeSwitch: {changeMode},
+  layerFocus: {adoptCanvasLayer},
 }: Inputs){
   // Resolve the destination only after the previous editor has released it.
   // A cancelled transition must not publish a hidden relation selection.

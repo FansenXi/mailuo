@@ -1,11 +1,9 @@
 import type {ReactNode} from 'react';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
 
-type Inputs = {
-  transitions: Transitions; layers: Layers;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'layers'> &
+  {children: ReactNode};
 
 export function SelectionPanel({
   transitions: {mode},

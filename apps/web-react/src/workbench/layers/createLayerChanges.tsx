@@ -4,35 +4,17 @@ import {type LayerEditorAction} from '../../AuthoredLayerEditor';
 import {reviewAutomaticLayer} from '../../automatic-layer-review';
 import {automaticLayerConfirmation, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {type LayerEditorIntent} from '../navigation/selection-types';
-import type {Session} from '../project/useSessionState';
-import type {Layers} from './useLayersState';
-import type {PersistView} from './createPersistView';
-import type {Live} from '../drafts/useLiveState';
-import type {Catalog} from '../project/useCatalogState';
-import type {History} from '../project/useHistory';
-import type {Feedback} from '../project/useFeedbackState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {RecordSelection} from '../records/createRecordSelection';
-import type {Views} from './useViews';
-import type {ActiveLayer} from './useActiveLayer';
-import type {Relations} from '../relations/useRelationsState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Creation} from '../canvas/useCreationState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Records} from '../records/useRecordsState';
-import type {DraftActions} from '../drafts/createDraftActions';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  session: Session; layers: Layers; persistView: PersistView; live: Live; catalog: Catalog; history: History;
-  feedback: Feedback; authoredScene: AuthoredScene; lineSelection: LineSelection;
-  recordSelection: RecordSelection; views: Views; activeLayer: ActiveLayer; relations: Relations;
-  modeSwitch: ModeSwitch; transitions: Transitions; readingPlan: ReadingPlan; creation: Creation;
-  selection: Selection; searchForm: SearchForm; records: Records; draftActions: DraftActions;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'layers' | 'live' | 'catalog' | 'feedback' | 'lineSelection' | 'relations' | 'transitions' |
+    'creation' | 'selection' | 'searchForm' | 'records'
+  > &
+  Pick<WorkspaceModel, 'history' | 'authoredScene' | 'views' | 'readingPlan'> &
+  Pick<EditOperations, 'viewInput' | 'recordSelection' | 'activeLayer' | 'modeSwitch' | 'draftActions'>;
 
 export function createLayerChanges({
   session: {ws, latestWorkspace, currentSession, cacheKeyRef, projectWriteContext, draftSession},
@@ -40,24 +22,24 @@ export function createLayerChanges({
     layerEditorOpen, layerHistoryDraft, layerActivity, initialLayerPreview, confirmManualLayout,
     setLayerEditor, setFocusContextRenderIds, setAuthoringLayerId, setEditingReveal, setRouteReveal
   },
-  persistView: {persistViewChange},
   live: {liveQueue, liveInputs},
   catalog: {editorData},
-  history: {projectService, writingWorkspace, submitEdit},
   feedback: {setNotice},
-  authoredScene: {versionedCanvas},
   lineSelection: {clearRelationSelection},
-  recordSelection: {selectAuthoredDisplay},
-  views: {viewScopeId, authoredConfig, authoringLayer},
-  activeLayer: {applyAuthoringLayer, selectAuthoringLayer},
   relations: {setRelationDisplayChoices},
-  modeSwitch: {changeMode},
   transitions: {modeRef, setMode},
-  readingPlan: {revealedEditingLayer},
   creation: {setRecordCreationLayer},
   selection: {replaceSelection},
   searchForm: {setSearchPicked},
   records: {setRecordDraftTarget, setValues},
+  history: {projectService, writingWorkspace, submitEdit},
+  authoredScene: {versionedCanvas},
+  views: {viewScopeId, authoredConfig, authoringLayer},
+  readingPlan: {revealedEditingLayer},
+  viewInput: {persistViewChange},
+  recordSelection: {selectAuthoredDisplay},
+  activeLayer: {applyAuthoringLayer, selectAuthoringLayer},
+  modeSwitch: {changeMode},
   draftActions: {clearEditorDraft},
 }: Inputs){
   async function restoreLayerHistory(direction:'undo'|'redo'){

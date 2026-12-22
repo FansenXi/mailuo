@@ -1,23 +1,18 @@
 import {useCanvasTools} from '../../useCanvasTools';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {History} from '../project/useHistory';
-import type {Creation} from './useCreationState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Selection} from './useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Feedback} from '../project/useFeedbackState';
 
-type Inputs = {
-  history: History; creation: Creation; relations: Relations; selection: Selection; searchForm: SearchForm;
-  feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'creation' | 'relations' | 'selection' | 'searchForm' | 'feedback'> &
+  {history: History};
 
 export function useTools({
-  history: {writingWorkspace},
   creation: {canvasCreateDraft},
   relations: {semanticDraft},
   selection: {replaceSelection},
   searchForm: {setSearchPicked},
   feedback: {setNotice},
+  history: {writingWorkspace},
 }: Inputs){
   const {canvasLinkMode,canvasMoveMode,canvasCreateMode,selectTool,leaveTool,resetTools,dragQueue,
     canvasLinkStart,canvasLinkStartRef,setCanvasLinkStart,canvasLinkRetry,setCanvasLinkRetry,canvasLinkReveal,setCanvasLinkReveal,

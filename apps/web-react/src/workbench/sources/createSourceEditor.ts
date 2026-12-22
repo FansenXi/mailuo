@@ -2,21 +2,15 @@ import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {workspaceSource} from '../../workspace';
 import {isSubmitEnter} from '../../keyboard-submit';
 import {editFailureMessage} from '../project/failures';
-import type {Sources} from './useSourcesState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Session} from '../project/useSessionState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
 import type {Fields} from '../drafts/useFields';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {History} from '../project/useHistory';
-import type {Dock} from '../panels/useDockState';
 
-type Inputs = {
-  sources: Sources; drafts: Drafts; session: Session; feedback: Feedback; live: Live;
-  draftActions: DraftActions; fields: Fields; transitions: Transitions; history: History; dock: Dock;
-};
+type Inputs =
+  Pick<WorkbenchState, 'sources' | 'drafts' | 'session' | 'feedback' | 'live' | 'transitions' | 'dock'> &
+  Pick<WorkspaceModel, 'history'> &
+  {draftActions: DraftActions; fields: Fields};
 
 export function createSourceEditor({
   sources: {
@@ -28,11 +22,11 @@ export function createSourceEditor({
   session: {draftSession, currentSession, latestWorkspace, projectReadOnly},
   feedback: {setNotice},
   live: {livePending, liveQueue, invalidSourceValues, liveInputs},
+  transitions: {modeRef},
+  dock: {composingInput},
+  history: {submitEdit, projectService},
   draftActions: {clearEditorDraft},
   fields: {liveSourceGroup, queueSourceField},
-  transitions: {modeRef},
-  history: {submitEdit, projectService},
-  dock: {composingInput},
 }: Inputs){
   function loadSource(id:string,afterLive=false,discardDraft=false){
     if(!discardDraft&&!editingSourceRef.current&&editorDraftDirtyRef.current){

@@ -4,40 +4,21 @@ import {ViewManager} from '../../ViewManager';
 import {ProjectExitDialog} from '../../ProjectExitDialog';
 import {ProjectFileControls} from '../../ProjectFileControls';
 import {getName} from '../../record-labels';
-import type {Files} from './useFilesState';
-import type {Session} from './useSessionState';
-import type {Catalog} from './useCatalogState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 import type {FileMenu} from './createFileMenu';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Live} from '../drafts/useLiveState';
-import type {ViewNavigation} from '../navigation/createViewNavigation';
-import type {Research} from '../context/useResearchState';
-import type {Feedback} from './useFeedbackState';
-import type {Layers} from '../layers/useLayersState';
-import type {History} from './useHistory';
-import type {Navigation} from './createNavigation';
-import type {Dock} from '../panels/useDockState';
-import type {Fusion} from '../records/useFusionState';
-import type {ProjectMenu} from './useProjectMenu';
-import type {Creation} from '../canvas/useCreationState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Reader} from '../reading/useReaderState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Positions} from '../canvas/usePositionsState';
 
-type Inputs = {
-  files: Files; session: Session; catalog: Catalog; views: Views; fileMenu: FileMenu;
-  catalogLabels: CatalogLabels; live: Live; viewNavigation: ViewNavigation; research: Research;
-  feedback: Feedback; layers: Layers; history: History; navigation: Navigation; dock: Dock; fusion: Fusion;
-  projectMenu: ProjectMenu; creation: Creation; styles: Styles; clipboard: Clipboard; drafts: Drafts;
-  reader: Reader; searchForm: SearchForm; transitions: Transitions; modeSwitch: ModeSwitch;
-  positions: Positions;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'files' | 'session' | 'catalog' | 'live' | 'research' | 'feedback' | 'layers' | 'dock' | 'fusion' |
+    'creation' | 'styles' | 'clipboard' | 'drafts' | 'reader' | 'searchForm' | 'transitions' | 'positions'
+  > &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'history' | 'projectMenu'> &
+  Pick<EditOperations, 'modeSwitch'> &
+  Pick<WorkspaceActions, 'viewNavigation' | 'navigation'> &
+  {fileMenu: FileMenu};
 
 export function ProjectDialogs({
   files: {
@@ -50,22 +31,12 @@ export function ProjectDialogs({
     projectSessionId, setReadonlyCheckpointNotice
   },
   catalog: {snapshot},
-  views: {authoredConfig, manageViews, viewScopeId, availableViews, setManageViews},
-  fileMenu: {projectFile, exportDisabled, exportCanvas, requestedCopy},
-  catalogLabels: {relationTypes},
   live: {livePending, recoveredLiveDraft, hasBatchPositionDraft},
-  viewNavigation: {applyViewOperation},
   research: {restoreWriting, queuedRestoreChoice, setQueuedRestoreChoice, contextHistoryDraft},
   feedback: {notice},
   layers: {layerActivity, layerHistoryDraft, layerEditorOpen},
-  history: {projectService, writingWorkspace, historyDraftBlocked, historyOutcome},
-  navigation: {
-    refreshProjectFromService, requestNavigation, chooseImport, selectImportFile, importFile,
-    continueNavigation
-  },
   dock: {editors, shortcuts, saveHost, setCheckpointHost},
   fusion: {fusionDraftDirty},
-  projectMenu: {projectName},
   creation: {canvasCreateDraft},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen},
@@ -73,8 +44,18 @@ export function ProjectDialogs({
   reader: {previewReading},
   searchForm: {reveal},
   transitions: {mode},
-  modeSwitch: {discardEditorDraft},
   positions: {positionHistoryDraft},
+  views: {authoredConfig, manageViews, viewScopeId, availableViews, setManageViews},
+  catalogLabels: {relationTypes},
+  history: {projectService, writingWorkspace, historyDraftBlocked, historyOutcome},
+  projectMenu: {projectName},
+  modeSwitch: {discardEditorDraft},
+  viewNavigation: {applyViewOperation},
+  navigation: {
+    refreshProjectFromService, requestNavigation, chooseImport, selectImportFile, importFile,
+    continueNavigation
+  },
+  fileMenu: {projectFile, exportDisabled, exportCanvas, requestedCopy},
 }: Inputs){
   return <>
     {sharing&&ws&&snapshot&&authoredConfig&&sharing.session===draftSession&&<ShareDialog

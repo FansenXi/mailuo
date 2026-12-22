@@ -1,27 +1,15 @@
 import {useLayoutEffect} from 'react';
 import {useWorkspacePanel} from '../../WorkspacePanels';
 import {type WritingWindow} from '../../useWritingWindows';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Fusion} from '../records/useFusionState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Tools} from '../canvas/useTools';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {PositionScope} from '../canvas/usePositionScope';
-import type {Relations} from '../relations/useRelationsState';
-import type {History} from '../project/useHistory';
-import type {Dock} from './useDockState';
-import type {Reader} from '../reading/useReaderState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  styles: Styles; clipboard: Clipboard; fusion: Fusion; transitions: Transitions; layers: Layers;
-  deletion: Deletion; drafts: Drafts; tools: Tools; searchForm: SearchForm; positionScope: PositionScope;
-  relations: Relations; history: History; dock: Dock; reader: Reader; catalogLabels: CatalogLabels;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'styles' | 'clipboard' | 'fusion' | 'transitions' | 'layers' | 'deletion' | 'drafts' | 'searchForm' |
+    'relations' | 'dock' | 'reader'
+  > &
+  Pick<WorkspaceModel, 'tools' | 'positionScope' | 'history' | 'catalogLabels'>;
 
 export function usePanels({
   styles: {stylePanelOpen, nodeStyleOpen},
@@ -31,13 +19,13 @@ export function usePanels({
   layers: {layerEditorOpen},
   deletion: {selectionDelete, deletePrompt},
   drafts: {pendingDraftAction},
-  tools: {canvasLinkMode, canvasCreateMode},
   searchForm: {reveal},
-  positionScope: {batchPositionOpen},
   relations: {activeRelationRole},
-  history: {historyDraftBlocked},
   dock: {editors, layout, hierarchyPlace, inspectorPlace, setInspectorPlace},
   reader: {previewReading},
+  tools: {canvasLinkMode, canvasCreateMode},
+  positionScope: {batchPositionOpen},
+  history: {historyDraftBlocked},
   catalogLabels: {referenceRecordNames},
 }: Inputs){
   // A placement preference cannot cover an editing tool or a confirmation.

@@ -1,19 +1,12 @@
 import {batchPositionDraftKey} from '../../edit-recovery';
 import {useEffect} from 'react';
 import {type EditorDraftOwner} from '../../editor-draft-coordinator';
-import type {Session} from '../project/useSessionState';
-import type {Positions} from './usePositionsState';
-import type {Selection} from './useSelectionState';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Clipboard} from './useClipboardState';
 
-type Inputs = {
-  session: Session; positions: Positions; selection: Selection; live: Live; views: Views;
-  transitions: Transitions; layers: Layers; clipboard: Clipboard;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'positions' | 'selection' | 'live' | 'transitions' | 'layers' | 'clipboard'> &
+  {views: Views};
 
 export function usePositionScope({
   session: {draftSession, ws, projectReadOnly},
@@ -23,10 +16,10 @@ export function usePositionScope({
   },
   selection: {selected, canvasSelection},
   live: {batchPositionDrafts},
-  views: {authoredConfig},
   transitions: {mode},
   layers: {layerEditorOpen},
   clipboard: {copyPanelOpen},
+  views: {authoredConfig},
 }: Inputs){
   const positionOwner:EditorDraftOwner={kind:'position',session:draftSession,viewId:ws?.view.id??'',displayId:positionDisplayId,recordId:selected};
   const batchPositionScope=JSON.stringify([draftSession,ws?.view.id,canvasSelection.map(item=>[item.recordId,item.nodeDisplayId,item.renderId])]);

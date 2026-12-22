@@ -1,27 +1,23 @@
 import {useState} from 'react';
 import type {CitationActions} from '../../CitationComposer';
 import {type CitationEdit} from '../../citation-workspace';
-import type {Session} from './useSessionState';
-import type {Live} from '../drafts/useLiveState';
-import type {History} from './useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
-import type {Feedback} from './useFeedbackState';
-import type {Layers} from '../layers/useLayersState';
-import type {Files} from './useFilesState';
 
-type Inputs = {
-  session: Session; live: Live; history: History; draftActions: DraftActions; feedback: Feedback;
-  layers: Layers; files: Files;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'live' | 'feedback' | 'layers' | 'files'> &
+  Pick<WorkspaceModel, 'history'> &
+  {draftActions: DraftActions};
 
 export function useCitations({
   session: {draftSession, latestWorkspace, currentSession, projectReadOnly},
   live: {liveQueue},
-  history: {writingWorkspace, submitEdit, historyPending},
-  draftActions: {clearEditorDraft},
   feedback: {setNotice},
   layers: {layerWorkspaceMode},
   files: {projectPreparing},
+  history: {writingWorkspace, submitEdit, historyPending},
+  draftActions: {clearEditorDraft},
 }: Inputs){
   const [savingCitation,setSavingCitation]=useState(false);
   async function commitCitation(edit:CitationEdit){

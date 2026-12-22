@@ -1,4 +1,5 @@
 import {parseLiveField, ownField} from '../../useFieldEdits';
+import {GuardedButton} from '../../EditButton';
 import {useLayoutEffect} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {workspaceRecord} from '../../workspace';
@@ -6,86 +7,61 @@ import {type FieldIntent} from '../../project-service';
 import {projectedLayerSelection} from '../../edit-display-focus';
 import {type CanvasEdits} from '../../canvas-edit-shortcuts';
 import {hasVisibleDialog} from '../../useCanvasDialogFocus';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from './useTools';
-import type {Creation} from './useCreationState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from './useClipboardState';
-import type {Fusion} from '../records/useFusionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {Relations} from '../relations/useRelationsState';
-import type {Deletion} from './useDeletionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Research} from '../context/useResearchState';
-import type {Selection} from './useSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {TopicCommands} from './useTopicCommands';
-import type {Viewport} from './useViewportState';
-import type {LayerFocus} from '../layers/createLayerFocus';
-import type {Reader} from '../reading/useReaderState';
 import type {BranchTransfer} from './createBranchTransfer';
-import type {RemoveSelection} from './createRemoveSelection';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Catalog} from '../project/useCatalogState';
 
-type Inputs = {
-  session: Session; views: Views; transitions: Transitions; layers: Layers; files: Files; tools: Tools;
-  creation: Creation; searchForm: SearchForm; styles: Styles; clipboard: Clipboard; fusion: Fusion;
-  catalogLabels: CatalogLabels; lineSelection: LineSelection; readingSelection: ReadingSelection;
-  relations: Relations; deletion: Deletion; drafts: Drafts; history: History; live: Live;
-  authoredScene: AuthoredScene; research: Research; selection: Selection; topicCommands: TopicCommands;
-  viewport: Viewport; layerFocus: LayerFocus; reader: Reader; branchTransfer: BranchTransfer;
-  removeSelection: RemoveSelection; feedback: Feedback; catalog: Catalog;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'transitions' | 'layers' | 'files' | 'creation' | 'searchForm' | 'styles' | 'clipboard' |
+    'fusion' | 'lineSelection' | 'relations' | 'deletion' | 'drafts' | 'live' | 'research' | 'selection' |
+    'viewport' | 'reader' | 'feedback' | 'catalog'
+  > &
+  Pick<WorkspaceModel, 'views' | 'tools' | 'catalogLabels' | 'readingSelection' | 'history' | 'authoredScene'> &
+  Pick<EditOperations, 'layerFocus' | 'removeSelection'> &
+  {topicCommands: TopicCommands; branchTransfer: BranchTransfer};
 
 export function useCanvasCommands({
   session: {
     ws, projectReadOnly, externalRevision, draftSession, latestWorkspace, projectWriteContext, currentSession,
     pendingResumeFocus, resumeFocusGuard, startPage, projectSessionId
   },
-  views: {authoredConfig, appearances, viewScopeId},
   transitions: {mode, transitionIntent},
   layers: {layerWorkspaceMode, layerEditorOpen, layerActivity, authoringLayerId},
   files: {projectPreparing},
-  tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode, relationChoiceBusy, canvasTypeLocked},
   creation: {canvasCreateDraft},
   searchForm: {reveal, setSearchPicked},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen, cutMark, branchActivity},
   fusion: {fusionSelection, fusionDraftDirty},
-  catalogLabels: {selectedRelation},
   lineSelection: {relationLineChoices, clearRelationSelection},
-  readingSelection: {activeRoute},
   relations: {activeRelationRole, participantReview},
   deletion: {deletePrompt, selectionDelete},
   drafts: {pendingDraftAction},
-  history: {
-    historyOutcome, historyPending, historyDraftBlocked, writingWorkspace, submitEdit, projectService
-  },
   live: {recoveredLiveDraft, hasBatchPositionDraft, livePending},
-  authoredScene: {spatialProjectionPending, authoredCanvas, canvasLayerId},
   research: {restoreWriting},
   selection: {
     canvasRename, selectedNodeRenderId, setLinkPick, replaceSelection, canvasSelection, canvasSelectionRef,
     setCanvasRename
   },
-  topicCommands: {topicTools, leaveRecordForTopic},
   viewport: {spatialControls, latestNodeDisplay, spatialReady, topicCanvas, displayReveal},
-  layerFocus: {adoptCanvasLayer},
   reader: {setPick, previewReading},
-  branchTransfer: {openCutPaste, markSelectionForCut},
-  removeSelection: {previewSelectionDelete},
   feedback: {setNotice},
   catalog: {editorData},
+  views: {authoredConfig, appearances, viewScopeId},
+  tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode, relationChoiceBusy, canvasTypeLocked},
+  catalogLabels: {selectedRelation},
+  readingSelection: {activeRoute},
+  history: {
+    historyOutcome, historyPending, historyDraftBlocked, writingWorkspace, submitEdit, projectService
+  },
+  authoredScene: {spatialProjectionPending, authoredCanvas, canvasLayerId},
+  layerFocus: {adoptCanvasLayer},
+  removeSelection: {previewSelectionDelete},
+  topicCommands: {topicTools, leaveRecordForTopic},
+  branchTransfer: {openCutPaste, markSelectionForCut},
 }: Inputs){
   // An expanded position section is not an edit. Its live write, draft or
   // unresolved outcome below owns the selection only while there is work to finish.
@@ -198,8 +174,13 @@ export function useCanvasCommands({
     const canvas=topicCanvas.current?.querySelector('canvas');
     if(canvas){canvas.tabIndex=0;canvas.focus({preventScroll:true});}
   },[topicDialogOpen,historyPending,projectPreparing,viewScopeId,mode,layerWorkspaceMode,spatialReady,spatialProjectionPending,authoredCanvas.scene,authoredCanvas.error,selectedNodeRenderId]);
+  const removeDisplay=authoredConfig&&<GuardedButton blockedBy={branchActivity} type="button" className="zoom-chip destructive-action"
+      title="移除选中显示（Delete / Backspace）" aria-keyshortcuts="Delete Backspace"
+      disabled={!canvasEdits.remove} onClick={canvasEdits.remove}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8h6"/></svg>移除选中显示
+    </GuardedButton>;
 
-  return {currentLayerSelection, fitView, canvasEdits, commitCanvasRename, topicDialogOpen};
+  return {currentLayerSelection, fitView, canvasEdits, commitCanvasRename, topicDialogOpen, removeDisplay};
 }
 
 export type CanvasCommands = ReturnType<typeof useCanvasCommands>;

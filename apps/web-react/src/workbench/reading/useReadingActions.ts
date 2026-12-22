@@ -5,43 +5,37 @@ import {collectRelationEvidence} from '../../RelationDetails';
 import {restoreComparison} from '../../comparison-place';
 import {type InspectSelection} from '../../InspectPanel';
 import {canvasReading, nodeDisplayRenderId, relationDisplayRenderId} from '../../preview-reading';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Scene} from '../canvas/useScene';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {Selection} from '../canvas/useSelectionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Research} from '../context/useResearchState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {History} from '../project/useHistory';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Reader} from './useReaderState';
-import type {ReadingSelection} from './useReadingSelection';
-import type {ReadingPlan} from './useReadingPlan';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Layers} from '../layers/useLayersState';
 import type {SelectNode} from '../canvas/useSelectNode';
-import type {Feedback} from '../project/useFeedbackState';
 import type {SearchSelection} from '../search/useSearchSelection';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Dock} from '../panels/useDockState';
 
-type Inputs = {
-  session: Session; catalog: Catalog; scene: Scene; catalogLabels: CatalogLabels; selectedItems: SelectedItems;
-  views: Views; connectionStyle: ConnectionStyle; selection: Selection; authoredScene: AuthoredScene;
-  research: Research; inspectLine: InspectLine; history: History; viewport: Viewport; reader: Reader;
-  readingSelection: ReadingSelection; readingPlan: ReadingPlan; readingRoutesModel: ReadingRoutesModel;
-  lineSelection: LineSelection; layers: Layers; selectNode: SelectNode; feedback: Feedback;
-  searchSelection: SearchSelection; searchForm: SearchForm; dock: Dock;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'catalog' | 'selection' | 'research' | 'viewport' | 'reader' | 'lineSelection' | 'layers' |
+    'feedback' | 'searchForm' | 'dock'
+  > &
+  Pick<WorkspaceModel,
+    'scene' | 'catalogLabels' | 'selectedItems' | 'views' | 'authoredScene' | 'history' | 'readingSelection' |
+    'readingPlan' | 'travel'
+  > &
+  Pick<EditOperations, 'inspectLine'> &
+  {connectionStyle: ConnectionStyle; selectNode: SelectNode; searchSelection: SearchSelection};
 
 export function useReadingActions({
   session: {ws},
   catalog: {snapshot},
+  selection: {selectedNodeRenderId, selected},
+  research: {context, contextId},
+  viewport: {zoom},
+  reader: {pendingComparison, previewReading, detailsOpen, comparisonBody, showReadingDock},
+  lineSelection: {clearRelationSelection},
+  layers: {pendingLayerFocus, pendingLayerReturn},
+  feedback: {setNotice},
+  searchForm: {setSearch},
+  dock: {setDockTab},
   scene: {projection, renderView},
   catalogLabels: {
     selectedRecord, selectedRelation, relationsList, workspaceCitations, selectedName, referenceRecordNames,
@@ -49,24 +43,15 @@ export function useReadingActions({
   },
   selectedItems: {selectedNodeDisplay},
   views: {authoredConfig, layerName, viewScopeId},
-  connectionStyle: {activeLine},
-  selection: {selectedNodeRenderId, selected},
   authoredScene: {authoredCanvas, versionedCanvas},
-  research: {context, contextId},
-  inspectLine: {relationName, openRelationLine},
   history: {projectService},
-  viewport: {zoom},
-  reader: {pendingComparison, previewReading, detailsOpen, comparisonBody, showReadingDock},
   readingSelection: {singleReader, partner, inspection, activeRoute, panel},
   readingPlan: {readingContext, heldPlane, readingSelectedDisplay},
-  readingRoutesModel: {canTravelLayer, routeOptions},
-  lineSelection: {clearRelationSelection},
-  layers: {pendingLayerFocus, pendingLayerReturn},
+  travel: {canTravelLayer, routeOptions},
+  inspectLine: {relationName, openRelationLine},
+  connectionStyle: {activeLine},
   selectNode: {selectCanvasRecord},
-  feedback: {setNotice},
   searchSelection: {rememberLookupOrigin, chooseSearchDisplay, chooseSearchResult},
-  searchForm: {setSearch},
-  dock: {setDockTab},
 }: Inputs){
   function inspectSelection():InspectSelection|undefined{
     if(!ws||!snapshot||!projection||!selectedRecord&&!selectedRelation)return;

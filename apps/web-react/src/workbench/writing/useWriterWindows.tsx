@@ -9,47 +9,39 @@ import type {WritingSession} from '../../topic-writing';
 import {fieldText, FieldInput} from '../../EditorFields';
 import {AUTHORED_DISPLAY_KEY} from '../../../../../packages/view-engine/src/index.js';
 import {workspaceViewScope} from '../project/view-scope';
-import type {Views} from '../layers/useViews';
-import type {Layers} from '../layers/useLayersState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Selection} from '../canvas/useSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {Dock} from '../panels/useDockState';
 import type {WriterActions} from './createWriterActions';
 import type {Panels} from '../panels/usePanels';
-import type {Catalog} from '../project/useCatalogState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
 import type {RecoveryActions} from '../drafts/useRecoveryActions';
 
-type Inputs = {
-  views: Views; layers: Layers; transitions: Transitions; session: Session; catalogLabels: CatalogLabels;
-  selectedItems: SelectedItems; selection: Selection; topicCommands: TopicCommands; dock: Dock;
-  writerActions: WriterActions; panels: Panels; catalog: Catalog; drafts: Drafts; history: History;
-  recoveryActions: RecoveryActions;
-};
+type Inputs =
+  Pick<WorkbenchState, 'layers' | 'transitions' | 'session' | 'selection' | 'dock' | 'catalog' | 'drafts'> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'selectedItems' | 'history'> &
+  {
+    topicCommands: TopicCommands; writerActions: WriterActions; panels: Panels;
+    recoveryActions: RecoveryActions;
+  };
 
 export function useWriterWindows({
-  views: {viewScopeId, authoredConfig},
   layers: {layerWorkspaceMode},
   transitions: {mode},
   session: {
     projectReadOnly, ws, revision, externalRevision, draftSession, latestWorkspace, cacheKeyRef,
     projectWriteContext
   },
-  catalogLabels: {selectedRecord, workspaceCitations, referenceRecordNames, referenceSourceNames, referencesFor},
-  selectedItems: {selectedNodeDisplay},
   selection: {canvasSelection},
-  topicCommands: {focusTopicCanvas},
   dock: {editors},
-  writerActions: {writingRecord, noteWritingBlocked, writingBlocked, saveWriting, finishWriting},
-  panels: {editorTitle, visibleDock},
   catalog: {panelData, snapshot},
   drafts: {draftClock},
+  views: {viewScopeId, authoredConfig},
+  catalogLabels: {selectedRecord, workspaceCitations, referenceRecordNames, referenceSourceNames, referencesFor},
+  selectedItems: {selectedNodeDisplay},
   history: {historyOutcome},
+  topicCommands: {focusTopicCanvas},
+  writerActions: {writingRecord, noteWritingBlocked, writingBlocked, saveWriting, finishWriting},
+  panels: {editorTitle, visibleDock},
   recoveryActions: {recoverHistoryOutcome},
 }: Inputs){
   // Native dialog.close() restores the launcher. After writing on the

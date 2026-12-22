@@ -5,58 +5,68 @@ import {workspaceRelation, type Workspace} from '../../workspace';
 import {roleLabel} from '../../../../../packages/presentation-engine/src/role-label.js';
 import {formBindings} from '../../relation-form-bindings';
 import {fieldText, applyFieldDraft} from '../../EditorFields';
+import {getName} from '../../record-labels';
 import {type ProjectParticipantPreview} from '../../project-service';
 import {relationFailureMessage} from '../project/failures';
-import type {Relations} from './useRelationsState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Fields} from '../drafts/useFields';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Catalog} from '../project/useCatalogState';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Tools} from '../canvas/useTools';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {LinkDrawing} from './createLinkDrawing';
-import type {Views} from '../layers/useViews';
-import type {NodeCreation} from '../canvas/createNodeCreation';
-import type {History} from '../project/useHistory';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {ChoicePrompt} from './createChoicePrompt';
 
-type Inputs = {
-  relations: Relations; catalogLabels: CatalogLabels; live: Live; session: Session; fields: Fields;
-  drafts: Drafts; catalog: Catalog; draftActions: DraftActions; tools: Tools; linkDrawing: LinkDrawing;
-  views: Views; nodeCreation: NodeCreation; history: History; transitions: Transitions; feedback: Feedback;
-  choicePrompt: ChoicePrompt;
-};
+type Inputs =
+  Pick<WorkbenchState, 'catalog' | 'feedback' | 'session' | 'relations' | 'drafts' | 'live' | 'transitions'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'tools' | 'views' | 'history'> &
+  Pick<EditOperations, 'fields' | 'draftActions' | 'nodeCreation' | 'choicePrompt'> &
+  {linkDrawing: LinkDrawing};
 
 export function createRelationEditor({
+  catalog: {snapshot},
+  feedback: {setNotice},
+  session: {ws, draftSession, currentSession, latestWorkspace, cacheKeyRef},
   relations: {
-    setEditingRelation, setParticipantReview, setRelationError, setRelationParticipantNotice,
-    setActiveRelationRole, setRelRoles, setRelationDisplayChoices, setRelationValues, setRelationType,
-    editingRelation, relRoles, relationValues, relationDisplayChoices, relationTypeRef, participantReview,
+    relRoles, setRelRoles, setRelationError, setRelationParticipantNotice, setEditingRelation,
+    setParticipantReview, setActiveRelationRole, setRelationDisplayChoices, setRelationValues, setRelationType,
+    editingRelation, relationValues, relationDisplayChoices, relationTypeRef, participantReview,
     activeParticipantReview, savingRelationRef, setSavingRelation, relationType
   },
-  catalogLabels: {relationTypes, chosenRelation},
+  drafts: {markEditorDraft, editorDraftDirtyRef, requestDraftAction, draftClock},
   live: {invalidRelationValues, livePending, liveQueue, liveInputs},
-  session: {draftSession, currentSession, latestWorkspace, cacheKeyRef, ws},
-  fields: {liveRelationGroup},
-  drafts: {editorDraftDirtyRef, requestDraftAction, draftClock},
-  catalog: {snapshot},
-  draftActions: {clearEditorDraft},
+  transitions: {setMode},
+  catalogLabels: {relationDraftType, relationTypes, chosenRelation},
   tools: {
     canvasLinkCompletion, relationChoiceGeneration, setCanvasLinkCompletion, setCanvasLinkStart,
     setCanvasLinkReveal, selectTool
   },
-  linkDrawing: {checkCanvasPending, nameNewLink, canvasRelationNotice},
   views: {authoredConfig},
-  nodeCreation: {layerForCreation},
   history: {projectService, submitEdit, writingWorkspace, historyOutcome},
-  transitions: {setMode},
-  feedback: {setNotice},
+  fields: {liveRelationGroup},
+  draftActions: {clearEditorDraft},
+  nodeCreation: {layerForCreation},
   choicePrompt: {offerRelationChoice},
+  linkDrawing: {checkCanvasPending, nameNewLink, canvasRelationNotice},
 }: Inputs){
+  function addRelationParticipant(role:string,id:string){
+    const rule=relationDraftType?.roles[role];
+    const record=snapshot?.records.get(id);
+    if(!record||!rule){
+      setNotice('请选择一个知识记录作为关系端点');
+      return;
+    }
+    const label=getName(record,ws?.presentation)||id;
+    if(rule.allowedTypes?.length&&!rule.allowedTypes.includes(record.typeId)){
+      setNotice(`「${label}」的类型不符合「${roleLabel(role,rule.label)}」角色要求`);
+      return;
+    }
+    const ids=relRoles[role]??[];
+    if(ids.includes(id))return;
+    if(rule.max!==undefined&&ids.length>=rule.max&&rule.max!==1){
+      setNotice(`「${roleLabel(role,rule.label)}」角色最多可选 ${rule.max} 个记录`);
+      return;
+    }
+    setRelRoles(previous=>({...previous,[role]:rule.max===1?[id]:[...ids,id]}));
+    markEditorDraft();setRelationError('');setNotice('');
+    setRelationParticipantNotice(`已为「${roleLabel(role,rule.label)}」选择「${label}」`);
+  }
   function loadRelationDraft(relation:RelationEntity|undefined){
     setEditingRelation(relation);
     setParticipantReview(undefined);
@@ -173,7 +183,10 @@ export function createRelationEditor({
     finally{savingRelationRef.current=false;setSavingRelation(false);}
   };
 
-  return {loadRelationDraft, showRelation, commitNewRelation, confirmParticipantEdit, createRelation};
+  return {
+    addRelationParticipant, loadRelationDraft, showRelation, commitNewRelation, confirmParticipantEdit,
+    createRelation
+  };
 }
 
 export type RelationEditor = ReturnType<typeof createRelationEditor>;

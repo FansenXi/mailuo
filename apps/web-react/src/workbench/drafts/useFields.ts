@@ -1,36 +1,32 @@
 import {useFieldEdits} from '../../useFieldEdits';
 import {useEffect} from 'react';
+import {workspaceRecord} from '../../workspace';
 import {fieldText} from '../../EditorFields';
-import type {Live} from './useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {History} from '../project/useHistory';
+import {ProjectEditOutcomeError} from '../../project-service';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from './createPublishInput';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Drafts} from './useDraftsState';
-import type {Records} from '../records/useRecordsState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Sources} from '../sources/useSourcesState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
 import type {DraftActions} from './createDraftActions';
-import type {Selection} from '../canvas/useSelectionState';
 
-type Inputs = {
-  live: Live; session: Session; catalog: Catalog; history: History; publishInput: PublishInput;
-  feedback: Feedback; drafts: Drafts; records: Records; relations: Relations; sources: Sources;
-  transitions: Transitions; catalogLabels: CatalogLabels; draftActions: DraftActions; selection: Selection;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'live' | 'session' | 'catalog' | 'feedback' | 'drafts' | 'records' | 'relations' | 'sources' |
+    'transitions' | 'selection'
+  > &
+  Pick<WorkspaceModel, 'history' | 'catalogLabels'> &
+  {publishInput: PublishInput; draftActions: DraftActions};
 
 export function useFields({
-  live: {edits, invalidSourceValues, invalidRecordValues, livePending, invalidRelationValues},
-  session: {draftSession, currentSession, latestWorkspace},
+  live: {
+    edits, invalidSourceValues, invalidRecordValues, livePending, invalidRelationValues, liveQueue,
+    trackPublication
+  },
+  session: {draftSession, currentSession, latestWorkspace, projectWriteContext},
   catalog: {editorData, snapshot},
-  history: {projectService, submitEdit},
-  publishInput: {publishFieldInput},
   feedback: {setNotice},
   drafts: {
-    touchEditorDraft, markEditorDraft, editorDraftDirtyBaseRef, editorDraftRevision, editorDraftDirty
+    touchEditorDraft, markEditorDraft, editorDraftDirtyBaseRef, editorDraftRevision, editorDraftDirty,
+    changeLiteratureDraft
   },
   records: {
     recordDraftTarget, setValues, focusDraftCache, focusDraftKey, setRecordDraftTarget, setTypeId,
@@ -39,9 +35,11 @@ export function useFields({
   relations: {editingRelation, setRelationValues, setEditingRelation, setRelRoles},
   sources: {editingSource, setSourceTitle, setSourceUri},
   transitions: {mode},
+  selection: {selected, selectedRecordRef},
+  history: {projectService, submitEdit, recovery},
   catalogLabels: {selectedRecord, types, relationTypes},
+  publishInput: {publishFieldInput},
   draftActions: {clearEditorDraft},
-  selection: {selected},
 }: Inputs){
   const {liveRecordGroup,liveRelationGroup,liveSourceGroup,beginRecordField,beginRelationField,beginSourceField,
     queueRecordField,queueRelationField,queueSourceField}=useFieldEdits({
@@ -100,10 +98,31 @@ export function useFields({
     for(const field of relationTypes.find(type=>type.id===relation.typeId)?.fields??[]){const pending=invalidRelationValues.get(JSON.stringify([draftSession,relation.id,field.id]));if(pending!==undefined)loaded[field.id]=pending;}
     setEditingRelation(structuredClone(relation));setRelationValues(loaded);setRelRoles(structuredClone(relation.roles));
   },[mode,editingRelation?.id,snapshot,livePending,editorDraftDirty,draftSession]);
+  async function editFieldLiterature(recordId:string,fieldId:string,action:{kind:'add'|'remove';sourceId:string}|{kind:'create';title:string}){
+    const session=draftSession;
+    let createdSourceId:string|undefined;
+    const pending=liveQueue.current.then(async()=>{
+    const current=latestWorkspace.current;
+    if(!current||session!==currentSession()||selectedRecordRef.current!==recordId)throw Error('项目或选中对象已变化，请重新操作');
+    if(projectWriteContext.current.readOnly)throw Error('当前项目不可编辑');
+    const record=workspaceRecord(current,recordId);
+    if(!record)throw Error('资料已变化，请重新操作');
+    const plan=await projectService.previewSourceAuthoring({kind:'field-literature',value:{recordId,fieldId,action}});
+    if(action.kind==='create')createdSourceId=plan.summary.sourceId;
+    liveRecordGroup.current=undefined;
+    await submitEdit(current,{
+      commit:()=>projectService.commitSourceAuthoring(plan),
+      origin:{kind:'record',id:recordId,typeId:record.typeId,fieldIds:[fieldId]}
+    });
+    if(action.kind==='create')changeLiteratureDraft(JSON.stringify([session,recordId,fieldId]),'');
+    });
+    trackPublication(pending);
+    try{await pending;}catch(error){if(error instanceof ProjectEditOutcomeError&&error.originating&&action.kind==='create'&&createdSourceId&&(!recovery.current.literature||recovery.current.literature.session!==session)&&session===currentSession())recovery.current.literature={session,recordId,fieldId,sourceId:createdSourceId,title:action.title.trim()};throw error;}
+  }
 
   return {
     liveRecordGroup, liveRelationGroup, liveSourceGroup, beginRecordField, beginRelationField,
-    beginSourceField, queueRecordField, queueRelationField, queueSourceField
+    beginSourceField, queueRecordField, queueRelationField, queueSourceField, editFieldLiterature
   };
 }
 

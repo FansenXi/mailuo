@@ -3,30 +3,17 @@ import type {AuthoredDisplayConfig} from '../../../../../packages/core-model/src
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {planAuthoringLayerFocus} from '../../authoring-layer-focus';
 import {filterVisits} from '../../visit-stack';
-import type {Layers} from './useLayersState';
-import type {Tools} from '../canvas/useTools';
-import type {Views} from './useViews';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Viewport} from '../canvas/useViewportState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {ReadingPlan} from '../reading/useReadingPlan';
 
-type Inputs = {
-  layers: Layers; tools: Tools; views: Views; selection: Selection; searchForm: SearchForm; viewport: Viewport;
-  draftActions: DraftActions; lineSelection: LineSelection; deletion: Deletion; transitions: Transitions;
-  live: Live; session: Session; creation: Creation; feedback: Feedback; drafts: Drafts;
-  authoredScene: AuthoredScene; readingPlan: ReadingPlan;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'layers' | 'selection' | 'searchForm' | 'viewport' | 'lineSelection' | 'deletion' | 'transitions' | 'live' |
+    'session' | 'creation' | 'feedback' | 'drafts'
+  > &
+  Pick<WorkspaceModel, 'tools' | 'views' | 'authoredScene' | 'readingPlan'> &
+  {draftActions: DraftActions};
 
 export function useActiveLayer({
   layers: {
@@ -34,12 +21,9 @@ export function useActiveLayer({
     setEditingReveal, setRouteReveal, setFocusContextRenderIds, skipAuthoringFocus, layerWorkspaceMode,
     authoringLayerRef
   },
-  tools: {canvasLinkMode, invalidateRelationChoice, selectTool, referenceActivity},
-  views: {authoringLayer, viewScopeId, authoredConfig},
   selection: {canvasSelectionRef, replaceSelection, selectedRecordRef, selected},
   searchForm: {searchPicked, setSearchPicked},
   viewport: {spatialControls, spatialReady, latestNodeDisplay},
-  draftActions: {setCanvasCreateDraft},
   lineSelection: {clearRelationSelection},
   deletion: {setDeletePrompt},
   transitions: {transitionIntent, modeRef, selectAuthoringLayerRef, mode},
@@ -48,8 +32,11 @@ export function useActiveLayer({
   creation: {canvasCreateDraftRef},
   feedback: {setNotice},
   drafts: {literatureDraftsRef, draftClock, requestDraftAction, clearLiteratureDrafts},
+  tools: {canvasLinkMode, invalidateRelationChoice, selectTool, referenceActivity},
+  views: {authoringLayer, viewScopeId, authoredConfig},
   authoredScene: {authoredCanvas},
   readingPlan: {versionedDepth},
+  draftActions: {setCanvasCreateDraft},
 }: Inputs){
   // Creating a layer and switching through the layer list share one editing
   // context. Save the outgoing selection before changing the active layer.

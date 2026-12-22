@@ -1,54 +1,42 @@
 import {directPair} from '../../relation-semantic-form';
 import {DisplaySemantics} from '../../DisplaySemantics';
 import {CitationEvidence} from '../../CitationEvidence';
-import type {LineSelection} from './useLineSelectionState';
-import type {LineOptions} from './useLineOptions';
-import type {InspectLine} from './useInspectLine';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Styles} from '../layers/useStylesState';
-import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {Views} from '../layers/useViews';
-import type {Reader} from '../reading/useReaderState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Layers} from '../layers/useLayersState';
-import type {Relations} from './useRelationsState';
-import type {LineDetails} from './createLineDetails';
-import type {Dock} from '../panels/useDockState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Removal} from '../records/createRemoval';
-import type {Citations} from '../project/useCitations';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  lineSelection: LineSelection; lineOptions: LineOptions; inspectLine: InspectLine; session: Session;
-  catalog: Catalog; catalogLabels: CatalogLabels; styles: Styles; connectionStyle: ConnectionStyle;
-  views: Views; reader: Reader; searchForm: SearchForm; layers: Layers; relations: Relations;
-  lineDetails: LineDetails; dock: Dock; transitions: Transitions; removal: Removal; citations: Citations;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'lineSelection' | 'session' | 'catalog' | 'styles' | 'reader' | 'searchForm' | 'layers' | 'relations' |
+    'dock' | 'transitions'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'views'> &
+  Pick<EditOperations, 'inspectLine' | 'citations'> &
+  Pick<WorkspaceActions, 'lineOptions' | 'connectionStyle' | 'lineDetails' | 'removal'>;
 
 export function RelationInspector({
   lineSelection: {
     relationLineChoices, relationPanelSide, clearRelationSelection, relationInspector, setRemovingBranch,
     removingBranch
   },
-  lineOptions: {describedChoices, nameOfRole},
-  inspectLine: {openRelationLine, closeRelationDetails, isGrouped, relationName},
   session: {ws, projectReadOnly},
   catalog: {snapshot},
-  catalogLabels: {selectedRelation, referenceRecordNames, relationTypes, workspaceCitations, referenceSourceNames},
   styles: {stylePanelOpen, nodeStyleOpen, setStylePanelOpen},
-  connectionStyle: {activeLine, selectedWholeDisplay, appearance, saveAppearance, lineStyleTarget},
-  views: {layerName, viewScopeId},
   reader: {previewReading},
   searchForm: {reveal},
   layers: {layerWorkspaceMode, layerEditorOpen},
   relations: {savingRelation},
-  lineDetails: {relationDetails, relationEvidenceSummary},
   dock: {semanticEditHost},
   transitions: {mode},
-  removal: {optionallyDelete, removeSelectedBranch},
+  catalogLabels: {selectedRelation, referenceRecordNames, relationTypes, workspaceCitations, referenceSourceNames},
+  views: {layerName, viewScopeId},
+  inspectLine: {openRelationLine, closeRelationDetails, isGrouped, relationName},
   citations: {citationActions},
+  lineOptions: {describedChoices, nameOfRole},
+  connectionStyle: {activeLine, selectedWholeDisplay, appearance, saveAppearance, lineStyleTarget},
+  lineDetails: {relationDetails, relationEvidenceSummary},
+  removal: {optionallyDelete, removeSelectedBranch},
 }: Inputs){
   return <>
     {relationLineChoices.length>0&&<section className="canvas-relation-inspector" data-side={relationPanelSide} aria-label="选择关系线">

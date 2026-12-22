@@ -2,50 +2,45 @@ import type {RelationEntity} from '../../../../../packages/core-model/src/index.
 import {roleLabel} from '../../../../../packages/presentation-engine/src/role-label.js';
 import {directPair} from '../../relation-semantic-form';
 import {SemanticDetails, collectRelationEvidence} from '../../RelationDetails';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Styles} from '../layers/useStylesState';
-import type {Relations} from './useRelationsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {Views} from '../layers/useViews';
-import type {Reader} from '../reading/useReaderState';
 import type {ReadingActions} from '../reading/useReadingActions';
 import type {ContextNavigation} from '../context/useContextNavigation';
 import type {RelationEditor} from './createRelationEditor';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
 
-type Inputs = {
-  transitions: Transitions; layers: Layers; catalogLabels: CatalogLabels; session: Session; catalog: Catalog;
-  searchForm: SearchForm; styles: Styles; relations: Relations; connectionStyle: ConnectionStyle;
-  readingRoutesModel: ReadingRoutesModel; views: Views; reader: Reader; readingActions: ReadingActions;
-  contextNavigation: ContextNavigation; relationEditor: RelationEditor; modeSwitch: ModeSwitch;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'layers' | 'session' | 'catalog' | 'searchForm' | 'styles' | 'relations' | 'reader'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'travel' | 'views'> &
+  Pick<EditOperations, 'modeSwitch'> &
+  {
+    connectionStyle: ConnectionStyle; readingActions: ReadingActions; contextNavigation: ContextNavigation;
+    relationEditor: RelationEditor;
+  };
 
 export function createLineDetails({
   transitions: {mode},
   layers: {layerEditorOpen, layerWorkspaceMode},
-  catalogLabels: {
-    selectedRelation, workspaceCitations, referenceRecordNames, referenceSourceNames, relationTypes,
-    canvasRoleName
-  },
   session: {ws, projectReadOnly},
   catalog: {snapshot},
   searchForm: {reveal},
   styles: {stylePanelOpen, nodeStyleOpen},
   relations: {savingRelation, setSemanticDraft},
-  connectionStyle: {pinned, onCanvas, readingRelation, transferReadingRelation, readingCaption},
-  readingRoutesModel: {canTravelLayer},
-  views: {layerName},
   reader: {previewReading},
+  catalogLabels: {
+    selectedRelation, workspaceCitations, referenceRecordNames, referenceSourceNames, relationTypes,
+    canvasRoleName
+  },
+  travel: {canTravelLayer},
+  views: {layerName},
+  modeSwitch: {changeMode},
+  connectionStyle: {pinned, onCanvas, readingRelation, transferReadingRelation, readingCaption},
   readingActions: {readParticipant},
   contextNavigation: {focusContextRecord},
   relationEditor: {showRelation},
-  modeSwitch: {changeMode},
 }: Inputs){
 
   const semanticInspector=mode==='explore'&&!layerEditorOpen&&selectedRelation?.mailuoSemantics?.items.length&&directPair(selectedRelation);

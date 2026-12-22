@@ -6,61 +6,45 @@ import {parseFieldValue, fieldText} from '../../EditorFields';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {AUTHORED_DISPLAY_KEY} from '../../../../../packages/view-engine/src/index.js';
 import {isSubmitEnter} from '../../keyboard-submit';
-import type {History} from '../project/useHistory';
-import type {Session} from '../project/useSessionState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Views} from '../layers/useViews';
-import type {Records} from './useRecordsState';
-import type {Layers} from '../layers/useLayersState';
-import type {CatalogLabels} from './useCatalogLabels';
-import type {NodeCreation} from '../canvas/createNodeCreation';
-import type {Selection} from '../canvas/useSelectionState';
-import type {RecordSelection} from './createRecordSelection';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Dock} from '../panels/useDockState';
-import type {Fields} from '../drafts/useFields';
-import type {Relations} from '../relations/useRelationsState';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Availability} from '../project/createAvailability';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Preview} from '../reading/usePreview';
 
-type Inputs = {
-  history: History; session: Session; feedback: Feedback; drafts: Drafts; transitions: Transitions;
-  creation: Creation; views: Views; records: Records; layers: Layers; catalogLabels: CatalogLabels;
-  nodeCreation: NodeCreation; selection: Selection; recordSelection: RecordSelection;
-  draftActions: DraftActions; dock: Dock; fields: Fields; relations: Relations; live: Live;
-  availability: Availability; readingPlan: ReadingPlan; preview: Preview;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'feedback' | 'drafts' | 'transitions' | 'creation' | 'records' | 'layers' | 'selection' |
+    'dock' | 'relations' | 'live'
+  > &
+  Pick<WorkspaceModel, 'history' | 'views' | 'catalogLabels' | 'readingPlan'> &
+  Pick<EditOperations, 'nodeCreation' | 'recordSelection' | 'draftActions' | 'fields' | 'preview'> &
+  {availability: Availability};
 
 export function createRecordEditor({
-  history: {historyOutcome, writingWorkspace, projectService, submitEdit},
   session: {draftSession, ws, latestWorkspace, currentSession, projectReadOnly},
   feedback: {setNotice},
   drafts: {draftClock, editorDraftDirtyRef, requestDraftAction, clearLiteratureDrafts, editorDraftDirty},
   transitions: {transitionIntent, modeRef, setMode},
   creation: {recordCreationLayer},
-  views: {viewScopeId, authoredConfig, authoringLayer},
   records: {
     recordDraftTargetRef, typeId, values, typeIdRef, setTypeId, setValues, setRecordDraftTarget,
     recordDraftTarget, createRecordButton
   },
   layers: {authoringLayerRef, pendingLayerFocus, pendingLayerReturn},
-  catalogLabels: {chosenType, selectedRecord},
-  nodeCreation: {layerForCreation},
   selection: {selected, replaceSelection, selectedRecordRef, canvasSelectionRef},
-  recordSelection: {selectAuthoredDisplay},
-  draftActions: {clearEditorDraft},
   dock: {composingInput},
-  fields: {liveRecordGroup, liveRelationGroup, queueRecordField, queueRelationField},
   relations: {editingRelation},
   live: {invalidRecordValues, invalidRelationValues, liveInputs, livePending, liveQueue},
-  availability: {previewTools},
+  history: {historyOutcome, writingWorkspace, projectService, submitEdit},
+  views: {viewScopeId, authoredConfig, authoringLayer},
+  catalogLabels: {chosenType, selectedRecord},
   readingPlan: {readingSelectedDisplay},
+  nodeCreation: {layerForCreation},
+  recordSelection: {selectAuthoredDisplay},
+  draftActions: {clearEditorDraft},
+  fields: {liveRecordGroup, liveRelationGroup, queueRecordField, queueRelationField},
   preview: {setPreviewMode},
+  availability: {previewTools},
 }: Inputs){
   const createRecord=async()=>{
     if(historyOutcome?.session===draftSession){setNotice(historyOutcome.message);return;}

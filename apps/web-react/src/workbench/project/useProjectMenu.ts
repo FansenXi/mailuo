@@ -1,18 +1,11 @@
 import {useEffect} from 'react';
 import {useProjectName} from '../../ProjectTitle';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Fusion} from '../records/useFusionState';
-import type {Files} from './useFilesState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {History} from './useHistory';
-import type {Feedback} from './useFeedbackState';
 
-type Inputs = {
-  transitions: Transitions; layers: Layers; styles: Styles; clipboard: Clipboard; fusion: Fusion; files: Files;
-  history: History; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'layers' | 'styles' | 'clipboard' | 'fusion' | 'files' | 'feedback'> &
+  {history: History};
 
 export function useProjectMenu({
   transitions: {mode},
@@ -21,8 +14,8 @@ export function useProjectMenu({
   clipboard: {copyPanelOpen, cutPanelOpen},
   fusion: {fusionSelection},
   files: {setProjectPanelOpen},
-  history: {projectService},
   feedback: {setNotice},
+  history: {projectService},
 }: Inputs){
   useEffect(()=>{if(mode!=='explore'||layerEditorOpen||stylePanelOpen||nodeStyleOpen||copyPanelOpen||cutPanelOpen||!!fusionSelection)setProjectPanelOpen(false);},[mode,layerEditorOpen,stylePanelOpen,nodeStyleOpen,copyPanelOpen,cutPanelOpen,fusionSelection]);
   const projectName=useProjectName(projectService,setNotice);

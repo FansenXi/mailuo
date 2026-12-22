@@ -5,44 +5,33 @@ import {type LiveInputReceipt} from '../../live-input-coordinator';
 import {type CanvasCreateDraft} from '../../CanvasCreationSession';
 import {AUTHORED_DISPLAY_KEY, readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {CanvasBlankCreation} from '../../spatial/contracts';
-import type {Catalog} from '../project/useCatalogState';
-import type {Layers} from '../layers/useLayersState';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Creation} from './useCreationState';
-import type {Views} from '../layers/useViews';
-import type {History} from '../project/useHistory';
-import type {Tools} from './useTools';
-import type {Session} from '../project/useSessionState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Feedback} from '../project/useFeedbackState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
-import type {Live} from '../drafts/useLiveState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Records} from '../records/useRecordsState';
 import type {RecordSelection} from '../records/createRecordSelection';
 
-type Inputs = {
-  catalog: Catalog; layers: Layers; readingPlan: ReadingPlan; creation: Creation; views: Views;
-  history: History; tools: Tools; session: Session; authoredScene: AuthoredScene; feedback: Feedback;
-  draftActions: DraftActions; live: Live; transitions: Transitions; records: Records;
-  recordSelection: RecordSelection;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'catalog' | 'layers' | 'creation' | 'session' | 'feedback' | 'live' | 'transitions' | 'records'
+  > &
+  Pick<WorkspaceModel, 'readingPlan' | 'views' | 'history' | 'tools' | 'authoredScene'> &
+  {draftActions: DraftActions; recordSelection: RecordSelection};
 
 export function createNodeCreation({
   catalog: {editorData},
   layers: {authoringLayerRef, setFocusContextRenderIds, setAuthoringLayerId},
-  readingPlan: {revealedEditingLayer, versionedDepth},
   creation: {canvasCreateDraft, creationSession},
-  views: {autoCanvasCreation, authoringLayer, viewScopeId, authoredConfig},
-  history: {historyOutcome, writingWorkspace, projectService, submitEdit},
-  tools: {canvasCreateMode},
   session: {projectReadOnly, latestWorkspace, draftSession, currentSession, projectWriteContext},
-  authoredScene: {authoredCanvas},
   feedback: {setNotice},
-  draftActions: {setCanvasCreateDraft},
   live: {liveQueue, liveInputs, refreshLiveInputs},
   transitions: {modeRef},
   records: {setTypeId},
+  readingPlan: {revealedEditingLayer, versionedDepth},
+  views: {autoCanvasCreation, authoringLayer, viewScopeId, authoredConfig},
+  history: {historyOutcome, writingWorkspace, projectService, submitEdit},
+  tools: {canvasCreateMode},
+  authoredScene: {authoredCanvas},
+  draftActions: {setCanvasCreateDraft},
   recordSelection: {selectSingleDisplay},
 }: Inputs){
   function canvasCreationTarget(current:Workspace):CanvasNodeTarget{

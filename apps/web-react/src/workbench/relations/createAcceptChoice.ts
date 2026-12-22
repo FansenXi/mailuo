@@ -1,34 +1,31 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {workspaceRelation} from '../../workspace';
 import {ProjectEditOutcomeError} from '../../project-service';
-import type {Tools} from '../canvas/useTools';
-import type {History} from '../project/useHistory';
-import type {ChoicePrompt} from './createChoicePrompt';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {LinkDrawing} from './createLinkDrawing';
 import type {RelationEditor} from './createRelationEditor';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {Feedback} from '../project/useFeedbackState';
 
-type Inputs = {
-  tools: Tools; history: History; choicePrompt: ChoicePrompt; linkDrawing: LinkDrawing;
-  relationEditor: RelationEditor; live: Live; session: Session; draftActions: DraftActions; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState, 'live' | 'session' | 'feedback'> &
+  Pick<WorkspaceModel, 'tools' | 'history'> &
+  Pick<EditOperations, 'choicePrompt' | 'draftActions'> &
+  {linkDrawing: LinkDrawing; relationEditor: RelationEditor};
 
 export function createAcceptChoice({
+  live: {liveInputs},
+  session: {currentSession, cacheKeyRef, latestWorkspace},
+  feedback: {setNotice},
   tools: {
     relationChoice, referenceActivity, invalidateRelationChoice, setCanvasLinkStart, setCanvasLinkReveal,
     setRelationChoice
   },
   history: {writingWorkspace, projectService, submitEdit},
   choicePrompt: {checkRelationChoice},
+  draftActions: {clearEditorDraft},
   linkDrawing: {beginCanvasNew, canvasRelationNotice},
   relationEditor: {commitNewRelation, showRelation},
-  live: {liveInputs},
-  session: {currentSession, cacheKeyRef, latestWorkspace},
-  draftActions: {clearEditorDraft},
-  feedback: {setNotice},
 }: Inputs){
   async function acceptRelationChoice(kind:'reference'|'new'){
     const choice=relationChoice;if(!choice||writingWorkspace.current)return;

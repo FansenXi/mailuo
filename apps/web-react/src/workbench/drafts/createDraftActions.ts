@@ -1,18 +1,16 @@
 import {type CanvasCreateDraft} from '../../CanvasCreationSession';
-import type {Drafts} from './useDraftsState';
-import type {History} from '../project/useHistory';
-import type {Creation} from '../canvas/useCreationState';
-import type {Records} from '../records/useRecordsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  drafts: Drafts; history: History; creation: Creation; records: Records;
-};
+type Inputs =
+  Pick<WorkbenchState, 'drafts' | 'creation' | 'records'> &
+  Pick<WorkspaceModel, 'history'>;
 
 export function createDraftActions({
   drafts: {touchEditorDraft, editorDraftDirtyBaseRef, syncEditorDraftDirty, setEditorDraftDirty},
-  history: {historyOutcome, recovery},
   creation: {canvasCreateDraftRef, setCanvasCreateConfirmed, setCanvasCreateDraftValue},
   records: {recordDraftTarget, setValues},
+  history: {historyOutcome, recovery},
 }: Inputs){
   function clearEditorDraft(){touchEditorDraft();editorDraftDirtyBaseRef.current=false;syncEditorDraftDirty();setEditorDraftDirty(false);if(!historyOutcome)recovery.current.draft=undefined;}
   function setCanvasCreateDraft(value:CanvasCreateDraft|undefined){

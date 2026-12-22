@@ -4,51 +4,41 @@ import {SchemaImportPanel} from '../../SchemaImportPanel';
 import {RelationSchemaPanel} from '../../RelationSchemaPanel';
 import {FieldDefinitionEditor} from '../../FieldDefinitionEditor';
 import {FieldInput} from '../../EditorFields';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {SchemaForm} from './useSchemaFormState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Files} from '../project/useFilesState';
-import type {History} from '../project/useHistory';
-import type {Records} from '../records/useRecordsState';
-import type {SchemaEditor} from './useSchemaEditor';
-import type {Relations} from '../relations/useRelationsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {DraftActions} from '../drafts/createDraftActions';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  transitions: Transitions; session: Session; catalog: Catalog; authoredScene: AuthoredScene;
-  schemaForm: SchemaForm; catalogLabels: CatalogLabels; drafts: Drafts; files: Files; history: History;
-  records: Records; schemaEditor: SchemaEditor; relations: Relations; feedback: Feedback;
-  draftActions: DraftActions;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'session' | 'catalog' | 'schemaForm' | 'drafts' | 'files' | 'records' | 'relations' |
+    'feedback'
+  > &
+  Pick<WorkspaceModel, 'authoredScene' | 'catalogLabels' | 'history'> &
+  Pick<EditOperations, 'schemaEditor' | 'draftActions'>;
 
 export function TypeEditor({
   transitions: {mode, modeRef, setMode},
   session: {ws, draftSession, projectReadOnly, cacheKeyRef},
   catalog: {snapshot},
-  authoredScene: {canvasSchema},
   schemaForm: {
     typeTarget, schemaTargetId, newLabel, setNewLabel, recordTypeFields, setRecordTypeFields,
     setConfirmSchemaDrop, migrationDefaults, setMigrationDefaults, confirmSchemaDrop, schemaReview,
     suppressSchemaReminder, setSuppressSchemaReminder
   },
-  catalogLabels: {typeOptions, relationTypeOptions, types, referencesFor},
   drafts: {editorDraftDirty, editorDraftDirtyRef, markEditorDraft, draftClock},
   files: {projectPreparing},
-  history: {historyOutcome, projectService, submitEdit, writingWorkspace},
   records: {typeId, setTypeId, setValues},
-  schemaEditor: {
-    chooseSchemaTarget, existingDraftType, addedSchemaFields, removedSchemaFields, schemaReminderDisabled,
-    schemaImpact, publishSchema
-  },
   relations: {
     relationType, setRelationType, setRelRoles, setRelationValues, setActiveRelationRole, setEditingRelation
   },
   feedback: {setNotice},
+  authoredScene: {canvasSchema},
+  catalogLabels: {typeOptions, relationTypeOptions, types, referencesFor},
+  history: {historyOutcome, projectService, submitEdit, writingWorkspace},
+  schemaEditor: {
+    chooseSchemaTarget, existingDraftType, addedSchemaFields, removedSchemaFields, schemaReminderDisabled,
+    schemaImpact, publishSchema
+  },
   draftActions: {clearEditorDraft},
 }: Inputs){
   return <>

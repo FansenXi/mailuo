@@ -7,33 +7,26 @@ import {planPreviewReading, readingContextOf} from '../../preview-reading';
 import {withReadingTrail} from '../../preview-trail';
 import {visitAt} from '../../visit-stack';
 import type {ReadingContext} from '../../spatial/contracts';
-import type {Layers} from '../layers/useLayersState';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
-import type {Selection} from '../canvas/useSelectionState';
 import type {Tools} from '../canvas/useTools';
-import type {Session} from '../project/useSessionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Reader} from './useReaderState';
-import type {LineSelection} from '../relations/useLineSelectionState';
 
-type Inputs = {
-  layers: Layers; views: Views; selection: Selection; tools: Tools; session: Session; searchForm: SearchForm;
-  catalog: Catalog; reader: Reader; lineSelection: LineSelection;
-};
+type Inputs =
+  Pick<WorkbenchState, 'layers' | 'selection' | 'session' | 'searchForm' | 'catalog' | 'reader' | 'lineSelection'> &
+  {views: Views; tools: Tools};
 
 export function useReadingPlan({
   layers: {
     routeReveal, editingReveal, pendingLayerFocus, layerWorkspaceMode, layerVisits, pendingLayerReturn
   },
-  views: {viewScopeId, authoredConfig, authoringLayer},
   selection: {canvasSelectionScope, canvasSelection, selectedNodeRenderId, selected},
-  tools: {canvasLinkReveal, canvasLinkMode, canvasMoveMode, canvasCreateMode},
   session: {ws},
   searchForm: {reveal},
   catalog: {wsSnapshot, panelData},
   reader: {previewReading, pick},
   lineSelection: {selectedRelationId},
+  views: {viewScopeId, authoredConfig, authoringLayer},
+  tools: {canvasLinkReveal, canvasLinkMode, canvasMoveMode, canvasCreateMode},
 }: Inputs){
   const revealedRouteLayer=routeReveal&&routeReveal.viewScope===viewScopeId?routeReveal.layerId:undefined;
   const wholeEditingLayerId=editingReveal&&editingReveal.viewScope===viewScopeId?editingReveal.layerId:undefined;

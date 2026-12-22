@@ -8,54 +8,40 @@ import {searchRecords} from '../../search-fields';
 import {projectContextAtScale} from '../../../../../packages/context-engine/src/index.js';
 import {scopedReading} from '../../preview-reading';
 import {collapsedTopicDisplays} from '../../../../../packages/view-engine/src/topic-hierarchy.js';
-import type {SearchForm} from './useSearchFormState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Scene} from '../canvas/useScene';
-import type {Views} from '../layers/useViews';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Reader} from '../reading/useReaderState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Research} from '../context/useResearchState';
-import type {ContextProjection} from '../context/useContextProjection';
-import type {Dock} from '../panels/useDockState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {EmptyState} from '../canvas/createEmptyState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {LineOptions} from '../relations/useLineOptions';
 
-type Inputs = {
-  searchForm: SearchForm; session: Session; catalog: Catalog; scene: Scene; views: Views;
-  catalogLabels: CatalogLabels; selection: Selection; viewport: Viewport; reader: Reader;
-  authoredScene: AuthoredScene; readingPlan: ReadingPlan; research: Research;
-  contextProjection: ContextProjection; dock: Dock; transitions: Transitions; layers: Layers;
-  emptyState: EmptyState; lineOptions: LineOptions;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'searchForm' | 'session' | 'catalog' | 'selection' | 'viewport' | 'reader' | 'research' | 'dock' |
+    'transitions' | 'layers'
+  > &
+  Pick<WorkspaceModel,
+    'scene' | 'views' | 'catalogLabels' | 'authoredScene' | 'readingPlan' | 'contextProjection'
+  > &
+  {lineOptions: LineOptions};
 
 export function useFinder({
   searchForm: {search, reveal, relationsOnly, setRelationsOnly},
   session: {ws},
   catalog: {snapshot},
-  scene: {projection, renderView, projector},
-  views: {authoredConfig, availableViews},
-  catalogLabels: {relationsList, types, referenceRecordNames, referenceSourceNames},
   selection: {selected},
   viewport: {zoom},
   reader: {previewReading, hierarchyOpen},
+  research: {context, contextPolicy, scopedSection},
+  dock: {dockTab},
+  transitions: {mode},
+  layers: {layerEditorOpen},
+  scene: {projection, renderView, projector},
+  views: {authoredConfig, availableViews},
+  catalogLabels: {relationsList, types, empty, referenceRecordNames, referenceSourceNames},
   authoredScene: {
     authoredNodeStyles, canvasSchema, authoredCanvas, revealedTopics, spatialProjectionPending,
     currentSpatialProjection
   },
   readingPlan: {previewReadingPlan},
-  research: {context, contextPolicy, scopedSection},
   contextProjection: {activeContextView},
-  dock: {dockTab},
-  transitions: {mode},
-  layers: {layerEditorOpen},
-  emptyState: {empty},
   lineOptions: {visibleRelationChoices},
 }: Inputs){
   // The 3D adapter can apply an organization view after the graph projection. Inspect that same adapter

@@ -2,33 +2,28 @@ import {SPACE_ZOOM_THRESHOLD} from '../../spatial/interaction/space-zoom';
 import {advanceLayerReading, focusReadingBand, layerReadingBand} from '../../layer-input-mode';
 import {spatialReading} from '../../preview-reading';
 import type {CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
-import type {ReadingSelection} from './useReadingSelection';
-import type {Views} from '../layers/useViews';
-import type {ReadingRoutesModel} from './useReadingRoutesModel';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Layers} from '../layers/useLayersState';
-import type {ReadingPlan} from './useReadingPlan';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {Visits} from './createVisits';
-import type {Viewport} from '../canvas/useViewportState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
 import type {Availability} from '../project/createAvailability';
 
-type Inputs = {
-  readingSelection: ReadingSelection; views: Views; readingRoutesModel: ReadingRoutesModel;
-  selectedItems: SelectedItems; layers: Layers; readingPlan: ReadingPlan; visits: Visits; viewport: Viewport;
-  authoredScene: AuthoredScene; availability: Availability;
-};
+type Inputs =
+  Pick<WorkbenchState, 'layers' | 'viewport'> &
+  Pick<WorkspaceModel,
+    'readingSelection' | 'views' | 'travel' | 'selectedItems' | 'readingPlan' | 'authoredScene'
+  > &
+  {visits: Visits; availability: Availability};
 
 export function createZoomTravel({
+  layers: {pendingLayerFocus, pendingLayerReturn},
+  viewport: {spatialControls},
   readingSelection: {inspection},
   views: {authoredConfig, viewScopeId},
-  readingRoutesModel: {layerNavigationAllowed, canTravelLayer, nextNode},
+  travel: {layerNavigationAllowed, canTravelLayer, nextNode},
   selectedItems: {selectedNodeDisplay},
-  layers: {pendingLayerFocus, pendingLayerReturn},
   readingPlan: {readingContext},
-  visits: {returnToPreviousLayerVisit, followLayerRoute},
-  viewport: {spatialControls},
   authoredScene: {authoredCanvas},
+  visits: {returnToPreviousLayerVisit, followLayerRoute},
   availability: {canReturn},
 }: Inputs){
   function handleSpatialLayerZoomInput(factor:number,_anchor:{x:number;y:number},departure?:SpatialCameraSnapshot,ratio?:number){

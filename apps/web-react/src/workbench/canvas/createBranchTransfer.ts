@@ -5,33 +5,20 @@ import {type ProjectCopyPreview} from '../../project-service';
 import {resolveEditSelection} from '../../edit-display-focus';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId} from '../../preview-reading';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {History} from '../project/useHistory';
-import type {Selection} from './useSelectionState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Tools} from './useTools';
-import type {Clipboard} from './useClipboardState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Files} from '../project/useFilesState';
-import type {Layers} from '../layers/useLayersState';
-import type {Live} from '../drafts/useLiveState';
-import type {Catalog} from '../project/useCatalogState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {TopicCommands} from './useTopicCommands';
 
-type Inputs = {
-  session: Session; views: Views; history: History; selection: Selection; authoredScene: AuthoredScene;
-  tools: Tools; clipboard: Clipboard; feedback: Feedback; files: Files; layers: Layers; live: Live;
-  catalog: Catalog; topicCommands: TopicCommands;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'selection' | 'clipboard' | 'feedback' | 'files' | 'layers' | 'live' | 'catalog'
+  > &
+  Pick<WorkspaceModel, 'views' | 'history' | 'authoredScene' | 'tools'> &
+  {topicCommands: TopicCommands};
 
 export function createBranchTransfer({
   session: {ws, projectReadOnly, draftSession, latestWorkspace, currentSession, revision, cacheKeyRef},
-  views: {authoredConfig},
-  history: {writingWorkspace, projectService, submitEdit},
   selection: {canvasSelectionRef, canvasSelection},
-  authoredScene: {authoredCanvas},
-  tools: {resetTools},
   clipboard: {
     setCopyDisplayIds, cutPanelOpen, branchActivity, setCutMark, setCutPanelOpen, cutMark, cutPreviewView,
     copyPlanRef
@@ -41,6 +28,10 @@ export function createBranchTransfer({
   layers: {layerWorkspaceMode},
   live: {liveQueue, liveInputs},
   catalog: {editorData},
+  views: {authoredConfig},
+  history: {writingWorkspace, projectService, submitEdit},
+  authoredScene: {authoredCanvas},
+  tools: {resetTools},
   topicCommands: {topicTools},
 }: Inputs){
   function openLayerCopy(){

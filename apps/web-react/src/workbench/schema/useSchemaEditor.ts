@@ -5,37 +5,29 @@ import {parseFieldValue} from '../../EditorFields';
 import type {SchemaStyleImpact} from '../../../../../packages/workspace-commands/src/schema-style-impact.js';
 import {editFailureMessage} from '../project/failures';
 import {defaultRecordTypeFields} from './initial-fields';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {SchemaForm} from './useSchemaFormState';
-import type {Session} from '../project/useSessionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Records} from '../records/useRecordsState';
-import type {Transitions} from '../navigation/useTransitionsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
 
-type Inputs = {
-  catalogLabels: CatalogLabels; schemaForm: SchemaForm; session: Session; authoredScene: AuthoredScene;
-  drafts: Drafts; history: History; feedback: Feedback; records: Records; transitions: Transitions;
-  draftActions: DraftActions;
-};
+type Inputs =
+  Pick<WorkbenchState, 'schemaForm' | 'session' | 'drafts' | 'feedback' | 'records' | 'transitions'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'authoredScene' | 'history'> &
+  {draftActions: DraftActions};
 
 export function useSchemaEditor({
-  catalogLabels: {types},
   schemaForm: {
     schemaTargetId, recordTypeFields, setSchemaTargetId, setNewLabel, setRecordTypeFields,
     setMigrationDefaults, setConfirmSchemaDrop, setSuppressSchemaReminder, confirmSchemaDrop, schemaReview,
     newLabel, migrationDefaults, suppressSchemaReminder
   },
   session: {draftSession, ws, projectReadOnly, cacheKeyRef, latestWorkspace},
-  authoredScene: {projectRevision},
   drafts: {editorDraftRevision, draftClock},
-  history: {projectService, submitEdit},
   feedback: {setNotice},
   records: {setTypeId},
   transitions: {setMode},
+  catalogLabels: {types},
+  authoredScene: {projectRevision},
+  history: {projectService, submitEdit},
   draftActions: {clearEditorDraft},
 }: Inputs){
   const existingDraftType=types.find(type=>type.id===schemaTargetId);

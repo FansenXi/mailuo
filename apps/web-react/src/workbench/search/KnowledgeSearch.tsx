@@ -1,79 +1,54 @@
 import {VisibleRelationFinder} from '../../VisibleRelationFinder';
 import {SearchRecordGroup, OtherReadingResult} from '../../SearchRecordGroup';
 import {isSubmitEnter} from '../../keyboard-submit';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from '../canvas/useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {SearchForm} from './useSearchFormState';
-import type {Finder} from './useFinder';
-import type {SearchSelection} from './useSearchSelection';
-import type {Dock} from '../panels/useDockState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {ViewNavigation} from '../navigation/createViewNavigation';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Live} from '../drafts/useLiveState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Selection} from '../canvas/useSelectionState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Catalog} from '../project/useCatalogState';
-import type {ReadingRoutesModel} from '../reading/useReadingRoutesModel';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Reader} from '../reading/useReaderState';
-import type {Session} from '../project/useSessionState';
-import type {Views} from '../layers/useViews';
-import type {Availability} from '../project/createAvailability';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {LayerChanges} from '../layers/createLayerChanges';
-import type {Layers} from '../layers/useLayersState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Visits} from '../reading/createVisits';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  emptyState: EmptyState; files: Files; tools: Tools; relations: Relations; searchForm: SearchForm;
-  finder: Finder; searchSelection: SearchSelection; dock: Dock; inspectLine: InspectLine;
-  viewNavigation: ViewNavigation; feedback: Feedback; live: Live; authoredScene: AuthoredScene;
-  selection: Selection; catalogLabels: CatalogLabels; readingPlan: ReadingPlan; catalog: Catalog;
-  readingRoutesModel: ReadingRoutesModel; viewport: Viewport; reader: Reader; session: Session; views: Views;
-  availability: Availability; drafts: Drafts; layerChanges: LayerChanges; layers: Layers; clipboard: Clipboard;
-  lineSelection: LineSelection; visits: Visits;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'files' | 'relations' | 'searchForm' | 'dock' | 'feedback' | 'live' | 'selection' | 'catalog' | 'viewport' |
+    'reader' | 'session' | 'drafts' | 'layers' | 'clipboard' | 'lineSelection'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'tools' | 'authoredScene' | 'readingPlan' | 'travel' | 'views'> &
+  Pick<EditOperations, 'inspectLine'> &
+  Pick<WorkspaceActions,
+    'finder' | 'searchSelection' | 'viewNavigation' | 'availability' | 'layerChanges' | 'visits'
+  >;
 
 export function KnowledgeSearch({
-  emptyState: {empty},
   files: {projectPreparing},
-  tools: {relationChoiceBusy, canvasMoveMode, canvasTargetChecking},
   relations: {participantReview},
   searchForm: {knowledgeSearch, search, setPendingSearchEnter, setSearch, setRelationsOnly, reveal},
+  dock: {setDockTab, composingInput, dockTab},
+  feedback: {setNotice},
+  live: {livePending},
+  selection: {canvasSelection, selectedNodeRenderId},
+  catalog: {snapshot},
+  viewport: {spatialReady},
+  reader: {previewReading},
+  session: {projectReadOnly},
+  drafts: {pendingDraftAction},
+  layers: {layerEditorOpen},
+  clipboard: {copyPanelOpen},
+  lineSelection: {relationLineChoices},
+  catalogLabels: {empty, referenceRecordNames, selectedRecord, selectedRelation},
+  tools: {relationChoiceBusy, canvasMoveMode, canvasTargetChecking},
+  authoredScene: {spatialProjectionPending, authoredCanvas, selectedCanvasRenderIds},
+  readingPlan: {temporaryLayers, temporaryLabel},
+  travel: {canTravelLayer, layerNavigationAllowed, routes, showLayerReturn, routeOptions},
+  views: {authoredConfig},
+  inspectLine: {openFinderRelation},
   finder: {
     filterRelations, searchMatches, relationResults, otherMatches, searchVisibility, finderActive,
     undisplayedMatches, displayMatches, searchMatchDetail, searchIndex, searchDisplayHits, searchSceneIds,
     foldedDisplays, canLocateDisplay
   },
   searchSelection: {rememberLookupOrigin, queueSearchResult, chooseSearchResult, chooseSearchDisplay},
-  dock: {setDockTab, composingInput, dockTab},
-  inspectLine: {openFinderRelation},
   viewNavigation: {readSearchTarget},
-  feedback: {setNotice},
-  live: {livePending},
-  authoredScene: {spatialProjectionPending, authoredCanvas, selectedCanvasRenderIds},
-  selection: {canvasSelection, selectedNodeRenderId},
-  catalogLabels: {referenceRecordNames, selectedRecord, selectedRelation},
-  readingPlan: {temporaryLayers, temporaryLabel},
-  catalog: {snapshot},
-  readingRoutesModel: {canTravelLayer, layerNavigationAllowed, routes, showLayerReturn, routeOptions},
-  viewport: {spatialReady},
-  reader: {previewReading},
-  session: {projectReadOnly},
-  views: {authoredConfig},
   availability: {layerToolsDisabled},
-  drafts: {pendingDraftAction},
   layerChanges: {openLayerEditor},
-  layers: {layerEditorOpen},
-  clipboard: {copyPanelOpen},
-  lineSelection: {relationLineChoices},
   visits: {followLayerRoute, returnToPreviousLayerVisit},
 }: Inputs){
   return <>

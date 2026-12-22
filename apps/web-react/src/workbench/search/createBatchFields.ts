@@ -1,27 +1,23 @@
 import type {SearchBatchOption} from '../../edit-request';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {batchDraftKey} from './batch-key';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SearchForm} from './useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {Finder} from './useFinder';
-import type {Catalog} from '../project/useCatalogState';
-import type {Session} from '../project/useSessionState';
-import type {Live} from '../drafts/useLiveState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
 
-type Inputs = {
-  selection: Selection; searchForm: SearchForm; finder: Finder; catalog: Catalog; session: Session; live: Live;
-  catalogLabels: CatalogLabels;
-};
+type Inputs =
+  Pick<WorkbenchState, 'selection' | 'searchForm' | 'catalog' | 'session' | 'live'> &
+  Pick<WorkspaceModel, 'catalogLabels'> &
+  {finder: Finder};
 
 export function createBatchFields({
   selection: {canvasSelection},
   searchForm: {searchPicked, activeBatch, batchFieldKeys},
-  finder: {searchFieldHits, visibleTypeName, visibleFieldName},
   catalog: {snapshot},
   session: {ws, draftSession},
   live: {invalidSearchBatchValues},
   catalogLabels: {referenceRecordNames, referenceSourceNames},
+  finder: {searchFieldHits, visibleTypeName, visibleFieldName},
 }: Inputs){
   const batchOptions:SearchBatchOption[]=[];
   const pickedIds=new Set(canvasSelection.filter(item=>item.renderId&&searchPicked.includes(item.renderId)).map(item=>item.recordId));

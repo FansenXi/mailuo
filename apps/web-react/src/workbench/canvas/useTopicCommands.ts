@@ -6,75 +6,54 @@ import {AUTHORED_DISPLAY_KEY} from '../../../../../packages/view-engine/src/inde
 import {nodeDisplayRenderId} from '../../preview-reading';
 import {useTopicTools} from '../../TopicTools';
 import type {TopicDraftSnapshot} from '../../topic-draft-queue';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Viewport} from './useViewportState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from './useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {RecordSelection} from '../records/createRecordSelection';
-import type {Clipboard} from './useClipboardState';
-import type {EmptyState} from './createEmptyState';
-import type {Views} from '../layers/useViews';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Selection} from './useSelectionState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Availability} from '../project/createAvailability';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {Catalog} from '../project/useCatalogState';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Feedback} from '../project/useFeedbackState';
 import type {RecoveryActions} from '../drafts/useRecoveryActions';
-import type {Layers} from '../layers/useLayersState';
 
-type Inputs = {
-  transitions: Transitions; drafts: Drafts; history: History; live: Live; session: Session;
-  modeSwitch: ModeSwitch; viewport: Viewport; authoredScene: AuthoredScene; files: Files; tools: Tools;
-  relations: Relations; recordSelection: RecordSelection; clipboard: Clipboard; emptyState: EmptyState;
-  views: Views; readingPlan: ReadingPlan; selection: Selection; availability: Availability;
-  catalogLabels: CatalogLabels; lineSelection: LineSelection; readingSelection: ReadingSelection;
-  catalog: Catalog; inspectLine: InspectLine; feedback: Feedback; recoveryActions: RecoveryActions;
-  layers: Layers;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'drafts' | 'live' | 'session' | 'viewport' | 'files' | 'relations' | 'clipboard' |
+    'selection' | 'lineSelection' | 'catalog' | 'feedback' | 'layers'
+  > &
+  Pick<WorkspaceModel,
+    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'readingPlan' | 'readingSelection'
+  > &
+  Pick<EditOperations, 'modeSwitch' | 'recordSelection' | 'inspectLine'> &
+  {availability: Availability; recoveryActions: RecoveryActions};
 
 export function useTopicCommands({
   transitions: {mode},
   drafts: {editorDraftDirty, pendingDraftAction},
-  history: {
-    historyOutcome, projectService, historyDraftBlocked, historyPending, writingWorkspace, submitEdit
-  },
   live: {liveInputs, livePending, hasBatchPositionDraft},
   session: {
     draftSession, projectSessionId, ws, revision, externalRevision, latestWorkspace, revisionClock,
-    currentSession
+    currentSession, projectReadOnly
   },
-  modeSwitch: {changeMode},
   viewport: {topicCanvas, spatialReady},
-  authoredScene: {spatialProjectionPending},
   files: {projectPreparing},
-  tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode, canvasMoveMode},
   relations: {participantReview, activeRelationRole},
-  recordSelection: {selectAuthoredDisplay},
   clipboard: {branchActivity, cutMark, setCutMark},
-  emptyState: {empty},
+  selection: {canvasSelection, canvasSelectionRef, canvasRename},
+  lineSelection: {relationLineChoices},
+  catalog: {snapshot},
+  feedback: {setNotice},
+  layers: {layerActivity, layerWorkspaceMode},
+  history: {
+    historyOutcome, projectService, historyDraftBlocked, historyPending, writingWorkspace, submitEdit
+  },
+  authoredScene: {spatialProjectionPending},
+  tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode, canvasMoveMode, canvasLinkMode},
+  catalogLabels: {empty, selectedRelation, referenceRecordNames, canvasRoleName},
   views: {authoringLayer, viewScopeId, authoredConfig},
   readingPlan: {wholeEditingLayerId},
-  selection: {canvasSelection, canvasSelectionRef, canvasRename},
-  availability: {layerToolsDisabled},
-  catalogLabels: {selectedRelation, referenceRecordNames, canvasRoleName},
-  lineSelection: {relationLineChoices},
   readingSelection: {activeRoute},
-  catalog: {snapshot},
+  modeSwitch: {changeMode},
+  recordSelection: {selectAuthoredDisplay},
   inspectLine: {relationName},
-  feedback: {setNotice},
+  availability: {layerToolsDisabled},
   recoveryActions: {recoverHistoryOutcome},
-  layers: {layerActivity},
 }: Inputs){
   // Canvas focus is explicit. A clean record form can release its mode for a
   // topic shortcut, while live inputs and uncommitted drafts keep ownership.
@@ -142,8 +121,9 @@ export function useTopicCommands({
     if(canvas){canvas.tabIndex=0;canvas.focus({preventScroll:true});}
     return true;
   }
+  const showTopicActions=!projectReadOnly&&layerWorkspaceMode==='edit'&&!activeRoute&&!canvasLinkMode&&!canvasCreateMode&&!canvasMoveMode;
 
-  return {topicMode, leaveRecordForTopic, topicTools, focusTopicCanvas};
+  return {topicMode, leaveRecordForTopic, topicTools, focusTopicCanvas, showTopicActions};
 }
 
 export type TopicCommands = ReturnType<typeof useTopicCommands>;

@@ -1,24 +1,21 @@
 import {useSessionRevision} from '../../useSessionRevision';
 import {useLayoutEffect, useState} from 'react';
-import type {Session} from './useSessionState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {History} from './useHistory';
-import type {Layers} from '../layers/useLayersState';
-import type {Live} from '../drafts/useLiveState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {Availability} from './createAvailability';
 import type {Navigation} from './createNavigation';
 
-type Inputs = {
-  session: Session; authoredScene: AuthoredScene; history: History; layers: Layers; live: Live;
-  availability: Availability; navigation: Navigation;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'layers' | 'live'> &
+  Pick<WorkspaceModel, 'authoredScene' | 'history'> &
+  {availability: Availability; navigation: Navigation};
 
 export function useSessionSync({
   session: {projectSessionId, startPage, setExternalRevision, setServiceUnavailable},
-  authoredScene: {projectRevision},
-  history: {projectService, historyOutcome, writingWorkspace},
   layers: {layerActivity},
   live: {livePendingRef},
+  authoredScene: {projectRevision},
+  history: {projectService, historyOutcome, writingWorkspace},
   availability: {canRefreshSession},
   navigation: {refreshProjectFromService},
 }: Inputs){

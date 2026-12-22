@@ -5,88 +5,63 @@ import {ReadingReturn} from '../../ReadingToolbar';
 import homeMark from '../../brand/micro.svg';
 import {LocalCheckpointMenu} from '../../LocalCheckpointMenu';
 import {ProjectTitle} from '../../ProjectTitle';
-import type {Layers} from '../layers/useLayersState';
-import type {Views} from '../layers/useViews';
-import type {Tools} from '../canvas/useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {Files} from '../project/useFilesState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Navigation} from '../project/createNavigation';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 import type {ReadingControls} from '../reading/createReadingControls';
-import type {Availability} from '../project/createAvailability';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Visits} from '../reading/createVisits';
-import type {Dock} from './useDockState';
-import type {Reader} from '../reading/useReaderState';
-import type {Session} from '../project/useSessionState';
 import type {FileMenu} from '../project/createFileMenu';
-import type {History} from '../project/useHistory';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {ProjectMenu} from '../project/useProjectMenu';
-import type {Live} from '../drafts/useLiveState';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {SearchSelection} from '../search/useSearchSelection';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Research} from '../context/useResearchState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {Preview} from '../reading/usePreview';
-import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {BranchTransfer} from '../canvas/createBranchTransfer';
-import type {Feedback} from '../project/useFeedbackState';
-import type {ViewNavigation} from '../navigation/createViewNavigation';
 
-type Inputs = {
-  layers: Layers; views: Views; tools: Tools; relations: Relations; files: Files; creation: Creation;
-  styles: Styles; clipboard: Clipboard; navigation: Navigation; readingControls: ReadingControls;
-  availability: Availability; readingPlan: ReadingPlan; visits: Visits; dock: Dock; reader: Reader;
-  session: Session; fileMenu: FileMenu; history: History; drafts: Drafts; transitions: Transitions;
-  projectMenu: ProjectMenu; live: Live; emptyState: EmptyState; searchSelection: SearchSelection;
-  readingSelection: ReadingSelection; lineSelection: LineSelection; research: Research; searchForm: SearchForm;
-  modeSwitch: ModeSwitch; preview: Preview; connectionStyle: ConnectionStyle; branchTransfer: BranchTransfer;
-  feedback: Feedback; viewNavigation: ViewNavigation;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'layers' | 'relations' | 'files' | 'creation' | 'styles' | 'clipboard' | 'dock' | 'reader' | 'session' |
+    'drafts' | 'transitions' | 'live' | 'lineSelection' | 'research' | 'searchForm' | 'feedback'
+  > &
+  Pick<WorkspaceModel,
+    'views' | 'tools' | 'readingPlan' | 'history' | 'projectMenu' | 'catalogLabels' | 'readingSelection'
+  > &
+  Pick<EditOperations, 'modeSwitch' | 'preview'> &
+  Pick<WorkspaceActions,
+    'navigation' | 'availability' | 'visits' | 'searchSelection' | 'connectionStyle' | 'branchTransfer' |
+    'viewNavigation'
+  > &
+  {readingControls: ReadingControls; fileMenu: FileMenu; children: ReactNode};
 
 export function WorkspaceHeader({
   layers: {layerWorkspaceMode, layerEditorOpen, layerActivity, layerHistoryDraft},
-  views: {authoredConfig, availableViews, selectedViewIndex, selectedViewId, readerViews},
-  tools: {relationChoiceBusy, canvasTypeLocked},
   relations: {participantReview, savingRelation},
   files: {projectPreparing, setProjectPanelOpen},
   creation: {canvasCreateDraft},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen, cutMark, branchActivity, setCutMark},
-  navigation: {requestNavigation},
-  readingControls: {historyInBar, readingHistory, returnDestination},
-  availability: {canReturn, updateUndo},
-  readingPlan: {previewReadingPlan, readingSelectedDisplay},
-  visits: {returnToPreviousLayerVisit},
   dock: {setSaveHost, shortcuts, checkpointHost, editors, dockTab, inspectOpen, setInspectOpen},
   reader: {previewReading, hierarchyOpen, showReadingDock, detailsOpen},
   session: {draftSession, workspaceCacheKey, checkpointTarget, projectSessionId, ws, projectReadOnly},
-  fileMenu: {historyCommands, exportDisabled, exportCanvas},
-  history: {projectService},
   drafts: {editorDraftDirty},
   transitions: {mode},
-  projectMenu: {projectName},
   live: {livePending},
-  emptyState: {empty},
-  searchSelection: {openKnowledgeSearch},
-  readingSelection: {inspection},
   lineSelection: {clearRelationSelection},
   research: {restoreWriting},
   searchForm: {reveal},
+  feedback: {setNotice},
+  views: {authoredConfig, availableViews, selectedViewIndex, selectedViewId, readerViews},
+  tools: {relationChoiceBusy, canvasTypeLocked},
+  readingPlan: {previewReadingPlan, readingSelectedDisplay},
+  history: {projectService},
+  projectMenu: {projectName},
+  catalogLabels: {empty},
+  readingSelection: {inspection},
   modeSwitch: {changeMode},
   preview: {setPreviewMode},
+  navigation: {requestNavigation},
+  availability: {canReturn, updateUndo},
+  visits: {returnToPreviousLayerVisit},
+  searchSelection: {openKnowledgeSearch},
   connectionStyle: {readingRelation},
   branchTransfer: {openCutPaste},
-  feedback: {setNotice},
   viewNavigation: {changeWorkspaceView},
+  readingControls: {historyInBar, readingHistory, returnDestination},
+  fileMenu: {historyCommands, exportDisabled, exportCanvas},
   children,
 }: Inputs){
   const previewIncludesHidden=layerWorkspaceMode==='edit'&&authoredConfig?.layers.some(layer=>!layer.visible);

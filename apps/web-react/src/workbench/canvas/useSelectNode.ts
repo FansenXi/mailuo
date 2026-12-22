@@ -4,72 +4,54 @@ import {workspaceHas} from '../../workspace';
 import {inspectAuthoredDisplay, updateCanvasSelection} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, readingContextOf} from '../../preview-reading';
 import {type SelectOptions} from '../navigation/selection-types';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Relations} from '../relations/useRelationsState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Live} from '../drafts/useLiveState';
-import type {Session} from '../project/useSessionState';
-import type {Selection} from './useSelectionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Positions} from './usePositionsState';
-import type {PositionInput} from './createPositionInput';
-import type {PositionScope} from './usePositionScope';
-import type {Tools} from './useTools';
-import type {History} from '../project/useHistory';
-import type {Feedback} from '../project/useFeedbackState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Views} from '../layers/useViews';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {LinkDrawing} from '../relations/createLinkDrawing';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Layers} from '../layers/useLayersState';
 import type {Visits} from '../reading/createVisits';
-import type {LayerFocus} from '../layers/createLayerFocus';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Reader} from '../reading/useReaderState';
-import type {Viewport} from './useViewportState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from './useDeletionState';
-import type {Participants} from '../relations/createParticipants';
+import type {RelationEditor} from '../relations/createRelationEditor';
 
-type Inputs = {
-  transitions: Transitions; relations: Relations; catalogLabels: CatalogLabels; live: Live; session: Session;
-  selection: Selection; drafts: Drafts; positions: Positions; positionInput: PositionInput;
-  positionScope: PositionScope; tools: Tools; history: History; feedback: Feedback; searchForm: SearchForm;
-  views: Views; linkDrawing: LinkDrawing; authoredScene: AuthoredScene; layers: Layers; visits: Visits;
-  layerFocus: LayerFocus; readingPlan: ReadingPlan; reader: Reader; viewport: Viewport;
-  lineSelection: LineSelection; deletion: Deletion; participants: Participants;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'relations' | 'live' | 'session' | 'selection' | 'drafts' | 'positions' | 'feedback' |
+    'searchForm' | 'layers' | 'reader' | 'viewport' | 'lineSelection' | 'deletion'
+  > &
+  Pick<WorkspaceModel,
+    'catalogLabels' | 'positionScope' | 'tools' | 'history' | 'views' | 'authoredScene' | 'readingPlan'
+  > &
+  Pick<EditOperations, 'positionInput' | 'layerFocus'> &
+  {linkDrawing: LinkDrawing; visits: Visits; relationEditor: RelationEditor};
 
 export function useSelectNode({
   transitions: {mode, transitionIntent, modeRef, selectCanvasRecordRef, setMode},
   relations: {activeRelationRole, setActiveRelationRole},
-  catalogLabels: {relationDraftType, referenceRecordNames},
   live: {livePending, liveQueue},
   session: {draftSession, ws, currentSession, latestWorkspace, revisionClock},
   selection: {canvasSelectionRef, selected, replaceSelection, setLinkPick},
   drafts: {literatureDraftsRef, draftClock, requestDraftAction, clearLiteratureDrafts},
   positions: {positionHistoryDraft, setPositionHistoryDraft, setPlacingPosition, setPositionDisplayId},
-  positionInput: {hasActiveCoordinateInput},
+  feedback: {setNotice},
+  searchForm: {setSearchPicked},
+  layers: {layerWorkspaceMode, pendingLayerFocus, pendingLayerReturn},
+  reader: {setPick, previewReading},
+  viewport: {latestNodeDisplay},
+  lineSelection: {clearRelationSelection},
+  deletion: {setDeletePrompt},
+  catalogLabels: {relationDraftType, referenceRecordNames},
   positionScope: {positionOwner},
   tools: {
     canvasLinkMode, targetActivity, canvasTypeLocked, canvasLinkStart, setCanvasLinkStart,
     invalidateRelationChoice, setCanvasLinkRetry, setCanvasLinkReveal
   },
   history: {writingWorkspace},
-  feedback: {setNotice},
-  searchForm: {setSearchPicked},
   views: {viewScopeId, authoredConfig},
-  linkDrawing: {finishCanvasLink},
   authoredScene: {authoredCanvas, canvasLayerId},
-  layers: {layerWorkspaceMode, pendingLayerFocus, pendingLayerReturn},
-  visits: {inspectReadingDisplay},
-  layerFocus: {adoptCanvasLayer},
   readingPlan: {displayedPlan},
-  reader: {setPick, previewReading},
-  viewport: {latestNodeDisplay},
-  lineSelection: {clearRelationSelection},
-  deletion: {setDeletePrompt},
-  participants: {addRelationParticipant},
+  positionInput: {hasActiveCoordinateInput},
+  layerFocus: {adoptCanvasLayer},
+  linkDrawing: {finishCanvasLink},
+  visits: {inspectReadingDisplay},
+  relationEditor: {addRelationParticipant},
 }: Inputs){
   const relationRolePick=mode==='relation'&&activeRelationRole!==null
     ?relationDraftType?.roles[activeRelationRole]

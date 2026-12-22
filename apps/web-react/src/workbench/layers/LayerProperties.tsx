@@ -1,27 +1,15 @@
 import {moveRelationEvidence} from '../../move-evidence-preview';
 import {AuthoredLayerEditor} from '../../AuthoredLayerEditor';
-import type {Layers} from './useLayersState';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Scene} from '../canvas/useScene';
-import type {Views} from './useViews';
-import type {LayerChanges} from './createLayerChanges';
-import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {PositionInput} from '../canvas/createPositionInput';
-import type {ViewInput} from './createViewInput';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {LineOptions} from '../relations/useLineOptions';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Drafts} from '../drafts/useDraftsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  layers: Layers; session: Session; catalog: Catalog; scene: Scene; views: Views; layerChanges: LayerChanges;
-  history: History; live: Live; positionInput: PositionInput; viewInput: ViewInput;
-  catalogLabels: CatalogLabels; lineOptions: LineOptions; inspectLine: InspectLine; feedback: Feedback;
-  drafts: Drafts;
-};
+type Inputs =
+  Pick<WorkbenchState, 'layers' | 'session' | 'catalog' | 'live' | 'feedback' | 'drafts'> &
+  Pick<WorkspaceModel, 'scene' | 'views' | 'history' | 'catalogLabels'> &
+  Pick<EditOperations, 'positionInput' | 'viewInput' | 'inspectLine'> &
+  Pick<WorkspaceActions, 'layerChanges' | 'lineOptions'>;
 
 export function LayerProperties({
   layers: {
@@ -32,21 +20,21 @@ export function LayerProperties({
     ws, draftSession, workspaceCacheKey, projectSessionId, latestWorkspace, cacheKeyRef, projectWriteContext
   },
   catalog: {snapshot},
+  live: {invalidLayerNames, invalidPositionValues, liveInputRevision},
+  feedback: {setNotice},
+  drafts: {touchEditorDraft},
   scene: {projection},
   views: {authoredView, viewScopeId, authoringLayer},
-  layerChanges: {commitLayerAction, restoreLayerHistory},
   history: {projectService, submitEdit, canPanelUndo, canPanelRedo, historyOutcome},
-  live: {invalidLayerNames, invalidPositionValues, liveInputRevision},
-  positionInput: {queuePosition},
-  viewInput: {queueViewEdit},
   catalogLabels: {
     fieldReferences, relationTypes, canvasRoleName, referenceRecordNames, workspaceCitations,
     referenceSourceNames
   },
-  lineOptions: {relationReferences},
+  positionInput: {queuePosition},
+  viewInput: {queueViewEdit},
   inspectLine: {relationName},
-  feedback: {setNotice},
-  drafts: {touchEditorDraft},
+  layerChanges: {commitLayerAction, restoreLayerHistory},
+  lineOptions: {relationReferences},
 }: Inputs){
   return <>
     {layerEditorOpen&&ws&&snapshot&&projection&&(authoredView?.status!=='absent'||initialLayerPreview?.scope===viewScopeId)&&<AuthoredLayerEditor key={viewScopeId} view={ws.view} snapshot={snapshot} projection={projection} initialDisplay={initialLayerPreview?.config} initialLayerId={authoringLayer?.id}

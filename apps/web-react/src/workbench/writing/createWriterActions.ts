@@ -10,68 +10,50 @@ import {getName} from '../../record-labels';
 import {AUTHORED_DISPLAY_KEY} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId} from '../../preview-reading';
 import {workspaceViewScope} from '../project/view-scope';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 import type {Availability} from '../project/createAvailability';
-import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Session} from '../project/useSessionState';
-import type {Citations} from '../project/useCitations';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Tools} from '../canvas/useTools';
-import type {Layers} from '../layers/useLayersState';
-import type {Catalog} from '../project/useCatalogState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Views} from '../layers/useViews';
-import type {Dock} from '../panels/useDockState';
 import type {Panels} from '../panels/usePanels';
-import type {Selection} from '../canvas/useSelectionState';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {PositionEditor} from '../canvas/usePositionEditor';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {RecordSelection} from '../records/createRecordSelection';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Clipboard} from '../canvas/useClipboardState';
 
-type Inputs = {
-  availability: Availability; history: History; live: Live; drafts: Drafts; session: Session;
-  citations: Citations; authoredScene: AuthoredScene; tools: Tools; layers: Layers; catalog: Catalog;
-  catalogLabels: CatalogLabels; views: Views; dock: Dock; panels: Panels; selection: Selection;
-  selectedItems: SelectedItems; positionEditor: PositionEditor; readingPlan: ReadingPlan;
-  readingSelection: ReadingSelection; emptyState: EmptyState; modeSwitch: ModeSwitch;
-  recordSelection: RecordSelection; feedback: Feedback; clipboard: Clipboard;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'live' | 'drafts' | 'session' | 'layers' | 'catalog' | 'dock' | 'selection' | 'feedback' | 'clipboard'
+  > &
+  Pick<WorkspaceModel,
+    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'selectedItems' | 'readingPlan' |
+    'readingSelection'
+  > &
+  Pick<EditOperations, 'citations' | 'positionEditor' | 'modeSwitch' | 'recordSelection'> &
+  {availability: Availability; panels: Panels};
 
 export function createWriterActions({
-  availability: {writerToolsDisabled},
-  history: {historyDraftBlocked, historyPending, writingWorkspace, submitEdit},
   live: {livePending, hasBatchPositionDraft},
   drafts: {pendingDraftAction},
   session: {
     externalRevision, ws, revision, projectReadOnly, latestWorkspace, draftSession, currentSession,
     revisionClock, cacheKeyRef, projectWriteContext
   },
-  citations: {savingCitation, citationActions},
-  authoredScene: {spatialProjectionPending},
-  tools: {canvasCreateMode, canvasMoveMode},
   layers: {layerWorkspaceMode, layerActivity},
   catalog: {panelData},
-  catalogLabels: {workspaceCitations, selectedRecord},
-  views: {viewScopeId, authoredConfig, authoringLayer},
   dock: {editors},
-  panels: {revealWindow},
   selection: {selectedRecordRef, canvasSelection},
-  selectedItems: {selectedNodeDisplay},
-  positionEditor: {readingTitle},
-  readingPlan: {readingSelectedDisplay},
-  readingSelection: {partner},
-  emptyState: {empty},
-  modeSwitch: {changeMode},
-  recordSelection: {selectAuthoredDisplay},
   feedback: {setNotice},
   clipboard: {branchActivity},
+  history: {historyDraftBlocked, historyPending, writingWorkspace, submitEdit},
+  authoredScene: {spatialProjectionPending},
+  tools: {canvasCreateMode, canvasMoveMode},
+  catalogLabels: {workspaceCitations, selectedRecord, empty},
+  views: {viewScopeId, authoredConfig, authoringLayer},
+  selectedItems: {selectedNodeDisplay},
+  readingPlan: {readingSelectedDisplay},
+  readingSelection: {partner},
+  citations: {savingCitation, citationActions},
+  positionEditor: {readingTitle},
+  modeSwitch: {changeMode},
+  recordSelection: {selectAuthoredDisplay},
+  availability: {writerToolsDisabled},
+  panels: {revealWindow},
 }: Inputs){
   const noteWritingBlocked=writerToolsDisabled||historyDraftBlocked||historyPending||!!livePending||!!pendingDraftAction||
     !!externalRevision||!!hasBatchPositionDraft||!!savingCitation||!!spatialProjectionPending||canvasCreateMode||canvasMoveMode;

@@ -6,14 +6,10 @@ import {readRecordSeparation} from '../../../../../packages/workspace-commands/s
 import {buildAuthoredCanvasNodeStyles} from '../../authored-node-styles';
 import {inspectAuthoredDisplay, type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {buildFieldReferenceOptions} from './reference-options';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Fusion} from './useFusionState';
+import type {WorkbenchState} from '../useWorkbenchState';
 
-type Inputs = {
-  session: Session; catalog: Catalog; feedback: Feedback; fusion: Fusion;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'catalog' | 'feedback' | 'fusion'>;
 
 export function createCompare({
   session: {latestWorkspace, revisionClock},

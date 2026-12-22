@@ -4,48 +4,30 @@ import {canUseLayerNavigation} from '../../layer-input-mode';
 import {authoredNodeDisplayName} from '../../AuthoredLayerEditor';
 import {authoredReadingRoutes} from '../../../../../packages/view-engine/src/index.js';
 import {nextReadingRoute, nodeDisplayRenderId} from '../../preview-reading';
+import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
-import type {Session} from '../project/useSessionState';
-import type {Catalog} from '../project/useCatalogState';
 import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {SearchForm} from '../search/useSearchFormState';
 import type {ReadingPlan} from './useReadingPlan';
 import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Reader} from './useReaderState';
-import type {Layers} from '../layers/useLayersState';
 import type {Tools} from '../canvas/useTools';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Fusion} from '../records/useFusionState';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Files} from '../project/useFilesState';
 import type {History} from '../project/useHistory';
-import type {Live} from '../drafts/useLiveState';
-import type {Selection} from '../canvas/useSelectionState';
 
-type Inputs = {
-  views: Views; session: Session; catalog: Catalog; selectedItems: SelectedItems; searchForm: SearchForm;
-  readingPlan: ReadingPlan; catalogLabels: CatalogLabels; reader: Reader; layers: Layers; tools: Tools;
-  transitions: Transitions; styles: Styles; clipboard: Clipboard; creation: Creation; fusion: Fusion;
-  lineSelection: LineSelection; deletion: Deletion; drafts: Drafts; files: Files; history: History; live: Live;
-  selection: Selection;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'catalog' | 'searchForm' | 'reader' | 'layers' | 'transitions' | 'styles' | 'clipboard' |
+    'creation' | 'fusion' | 'lineSelection' | 'deletion' | 'drafts' | 'files' | 'live' | 'selection'
+  > &
+  {
+    views: Views; selectedItems: SelectedItems; readingPlan: ReadingPlan; catalogLabels: CatalogLabels;
+    tools: Tools; history: History;
+  };
 
-export function useReadingRoutesModel({
-  views: {authoredConfig, viewScopeId},
+export function useTravel({
   session: {ws},
   catalog: {snapshot, panelData},
-  selectedItems: {selectedNodeDisplay},
   searchForm: {reveal},
-  readingPlan: {pendingReadingFocus, readingSelectedDisplay, readingRoutes, previousLayerVisit, heldPlane},
-  catalogLabels: {referenceRecordNames, selectedRelation},
   reader: {previewReading},
   layers: {layerWorkspaceMode, layerEditorOpen},
-  tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode},
   transitions: {mode},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen},
@@ -55,9 +37,14 @@ export function useReadingRoutesModel({
   deletion: {deletePrompt, selectionDelete},
   drafts: {pendingDraftAction},
   files: {projectPreparing},
-  history: {historyOutcome, historyDraftBlocked, writingWorkspace},
   live: {recoveredLiveDraft, hasBatchPositionDraft, livePendingRef},
   selection: {selectedNodeRenderId},
+  views: {authoredConfig, viewScopeId},
+  selectedItems: {selectedNodeDisplay},
+  readingPlan: {pendingReadingFocus, readingSelectedDisplay, readingRoutes, previousLayerVisit, heldPlane},
+  catalogLabels: {referenceRecordNames, selectedRelation},
+  tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode},
+  history: {historyOutcome, historyDraftBlocked, writingWorkspace},
 }: Inputs){
   const routes=useMemo(()=>{
     if(!authoredConfig||!ws||!snapshot||!selectedNodeDisplay||reveal)return [];
@@ -95,4 +82,4 @@ export function useReadingRoutesModel({
   return {routes, routeOptions, showLayerReturn, layerNavigationAllowed, canTravelLayer, nextNode};
 }
 
-export type ReadingRoutesModel = ReturnType<typeof useReadingRoutesModel>;
+export type Travel = ReturnType<typeof useTravel>;

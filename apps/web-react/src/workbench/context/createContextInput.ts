@@ -5,28 +5,24 @@ import {inspectLiveContextPin, type LiveContextPin} from '../../live-context-pin
 import {ProjectEditOutcomeError} from '../../project-service';
 import {type ResearchContextDocument} from '../../../../../packages/context-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
-import type {Session} from '../project/useSessionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Catalog} from '../project/useCatalogState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {ViewInput} from '../layers/createViewInput';
-import type {Research} from './useResearchState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {History} from '../project/useHistory';
 import type {PublishInput} from '../drafts/createPublishInput';
 
-type Inputs = {
-  session: Session; live: Live; catalog: Catalog; viewInput: ViewInput; research: Research; feedback: Feedback;
-  history: History; publishInput: PublishInput;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'live' | 'catalog' | 'research' | 'feedback'> &
+  Pick<WorkspaceModel, 'history'> &
+  {viewInput: ViewInput; publishInput: PublishInput};
 
 export function createContextInput({
   session: {latestWorkspace, draftSession, currentSession},
   live: {pinInputs, refreshLiveInputs, liveInputs, liveQueue, liveFailures, scheduleInput},
   catalog: {editorData},
-  viewInput: {queueViewEdit},
   research: {resumedContext, liveContextGroups},
   feedback: {setNotice},
   history: {projectService, submitEdit},
+  viewInput: {queueViewEdit},
   publishInput: {publishingInput},
 }: Inputs){
   function queueContextPin(pin:LiveContextPin,groupId:string,cancel:boolean,composing:boolean):Promise<void>{

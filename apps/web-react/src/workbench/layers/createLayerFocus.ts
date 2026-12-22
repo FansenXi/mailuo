@@ -1,21 +1,19 @@
 import {filterVisits} from '../../visit-stack';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {Views} from './useViews';
-import type {Layers} from './useLayersState';
-import type {Reader} from '../reading/useReaderState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  authoredScene: AuthoredScene; views: Views; layers: Layers; reader: Reader;
-};
+type Inputs =
+  Pick<WorkbenchState, 'layers' | 'reader'> &
+  Pick<WorkspaceModel, 'authoredScene' | 'views'>;
 
 export function createLayerFocus({
-  authoredScene: {canvasLayerId},
-  views: {authoringLayer, viewScopeId, authoredConfig},
   layers: {
     layerWorkspaceMode, setFocusContextRenderIds, skipAuthoringFocus, pendingAuthoringLayerFocus,
     setAuthoringLayerId, setEditingReveal, setRouteReveal, setLayerVisits
   },
   reader: {setPreviewReading},
+  authoredScene: {canvasLayerId},
+  views: {authoringLayer, viewScopeId, authoredConfig},
 }: Inputs){
   // Hiding a layer does not silently retarget creation. Explicit interaction
   // with a foreground object transfers editing without fitting the camera.

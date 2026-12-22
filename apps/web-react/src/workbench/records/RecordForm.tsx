@@ -5,73 +5,49 @@ import {RecordSources} from '../../RecordReading';
 import {RecordPositionPanel} from '../../RecordPositionPanel';
 import {FieldInput} from '../../EditorFields';
 import {getName} from '../../record-labels';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Records} from './useRecordsState';
-import type {SelectedItems} from '../canvas/useSelectedItems';
-import type {Catalog} from '../project/useCatalogState';
-import type {Session} from '../project/useSessionState';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {Views} from '../layers/useViews';
-import type {Availability} from '../project/createAvailability';
-import type {LayerChanges} from '../layers/createLayerChanges';
-import type {CatalogLabels} from './useCatalogLabels';
-import type {Citations} from '../project/useCitations';
-import type {WriterActions} from '../writing/createWriterActions';
-import type {DraftActions} from '../drafts/createDraftActions';
-import type {RecordEditor} from './createRecordEditor';
-import type {Fields} from '../drafts/useFields';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {History} from '../project/useHistory';
-import type {LiteratureActions} from './createLiteratureActions';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Positions} from '../canvas/usePositionsState';
-import type {PositionInput} from '../canvas/createPositionInput';
-import type {PersistView} from '../layers/createPersistView';
-import type {Feedback} from '../project/useFeedbackState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  transitions: Transitions; records: Records; selectedItems: SelectedItems; catalog: Catalog; session: Session;
-  topicCommands: TopicCommands; views: Views; availability: Availability; layerChanges: LayerChanges;
-  catalogLabels: CatalogLabels; citations: Citations; writerActions: WriterActions; draftActions: DraftActions;
-  recordEditor: RecordEditor; fields: Fields; live: Live; drafts: Drafts; history: History;
-  literatureActions: LiteratureActions; emptyState: EmptyState; readingPlan: ReadingPlan; positions: Positions;
-  positionInput: PositionInput; persistView: PersistView; feedback: Feedback;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'records' | 'catalog' | 'session' | 'live' | 'drafts' | 'positions' | 'feedback'
+  > &
+  Pick<WorkspaceModel, 'selectedItems' | 'views' | 'catalogLabels' | 'history' | 'readingPlan'> &
+  Pick<EditOperations, 'citations' | 'draftActions' | 'fields' | 'positionInput' | 'viewInput'> &
+  Pick<WorkspaceActions, 'topicCommands' | 'availability' | 'layerChanges' | 'writerActions' | 'recordEditor'>;
 
 export function RecordForm({
   transitions: {mode},
   records: {recordDraftTarget, typeId, setTypeId, setValues, values, firstNodeName, createRecordButton},
-  selectedItems: {selectedNodeDisplay, semanticConfig},
   catalog: {snapshot},
   session: {projectReadOnly, ws, draftSession, latestWorkspace, currentSession},
-  topicCommands: {topicTools, leaveRecordForTopic},
-  views: {appearances, layerName, viewScopeId, authoredConfig},
-  availability: {recordLayerId, explicitRecordLayer},
-  layerChanges: {authoringLayerSelector},
-  catalogLabels: {
-    editedRecord, workspaceCitations, chosenType, referenceSourceNames, types, typeOptions, referencesFor,
-    literature, fieldReferences, selectedRecord, selectedName
-  },
-  citations: {citationActions},
-  writerActions: {writer},
-  draftActions: {clearEditorDraft, changeRecordValues},
-  recordEditor: {resumeFieldOnEnter, createRecordOnEnter, createRecord, startNewRecord},
-  fields: {beginRecordField, liveRecordGroup, queueRecordField},
   live: {liveInputs, invalidPositionValues, liveInputRevision},
   drafts: {
     literatureDrafts, confirmedLiterature, setConfirmedLiterature, changeLiteratureDraft, requestDraftAction,
     editorDraftDirty, touchEditorDraft
   },
-  history: {historyOutcome, canPanelUndo, canPanelRedo, writingWorkspace, projectService, submitEdit},
-  literatureActions: {editFieldLiterature},
-  emptyState: {empty, firstNodeForm},
-  readingPlan: {revealedEditingLayer},
   positions: {setPositionHistoryDraft},
-  positionInput: {queuePosition},
-  persistView: {persistViewChange},
   feedback: {setNotice},
+  selectedItems: {selectedNodeDisplay, semanticConfig},
+  views: {appearances, layerName, viewScopeId, authoredConfig},
+  catalogLabels: {
+    editedRecord, workspaceCitations, chosenType, referenceSourceNames, types, typeOptions, referencesFor,
+    literature, fieldReferences, empty, firstNodeForm, selectedRecord, selectedName
+  },
+  history: {historyOutcome, canPanelUndo, canPanelRedo, writingWorkspace, projectService, submitEdit},
+  readingPlan: {revealedEditingLayer},
+  citations: {citationActions},
+  draftActions: {clearEditorDraft, changeRecordValues},
+  fields: {beginRecordField, liveRecordGroup, queueRecordField, editFieldLiterature},
+  positionInput: {queuePosition},
+  viewInput: {persistViewChange},
+  topicCommands: {topicTools, leaveRecordForTopic},
+  availability: {recordLayerId, explicitRecordLayer},
+  layerChanges: {authoringLayerSelector},
+  writerActions: {writer},
+  recordEditor: {resumeFieldOnEnter, createRecordOnEnter, createRecord, startNewRecord},
 }: Inputs){
   return <>
     {mode==='record'&&<div className="form">

@@ -2,30 +2,14 @@ import {useWorkspaceHistory} from '../../useWorkspaceHistory';
 import {useEffect, useRef} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {ProjectService, type ProjectServiceHost} from '../../project-service';
-import type {Positions} from '../canvas/usePositionsState';
-import type {Research} from '../context/useResearchState';
-import type {Styles} from '../layers/useStylesState';
-import type {Layers} from '../layers/useLayersState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Session} from './useSessionState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Records} from '../records/useRecordsState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Sources} from '../sources/useSourcesState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Live} from '../drafts/useLiveState';
-import type {Feedback} from './useFeedbackState';
-import type {Fusion} from '../records/useFusionState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Clipboard} from '../canvas/useClipboardState';
+import type {WorkbenchState} from '../useWorkbenchState';
 
-type Inputs = {
-  positions: Positions; research: Research; styles: Styles; layers: Layers; creation: Creation; drafts: Drafts;
-  session: Session; transitions: Transitions; records: Records; relations: Relations; sources: Sources;
-  searchForm: SearchForm; live: Live; feedback: Feedback; fusion: Fusion; selection: Selection;
-  clipboard: Clipboard;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'positions' | 'research' | 'styles' | 'layers' | 'creation' | 'drafts' | 'session' | 'transitions' |
+    'records' | 'relations' | 'sources' | 'searchForm' | 'live' | 'feedback' | 'fusion' | 'selection' |
+    'clipboard'
+  >;
 
 export function useHistory({
   positions: {positionHistoryDraft, batchPositionGroup},

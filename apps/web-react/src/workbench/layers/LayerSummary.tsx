@@ -1,43 +1,30 @@
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from './useLayersState';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Views} from './useViews';
-import type {ReadingPlan} from '../reading/useReadingPlan';
-import type {Contents} from './useContents';
-import type {Reader} from '../reading/useReaderState';
-import type {Session} from '../project/useSessionState';
-import type {Files} from '../project/useFilesState';
-import type {Research} from '../context/useResearchState';
-import type {Creation} from '../canvas/useCreationState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {LayerChanges} from './createLayerChanges';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  emptyState: EmptyState; catalogLabels: CatalogLabels; transitions: Transitions; layers: Layers;
-  topicCommands: TopicCommands; lineSelection: LineSelection; views: Views; readingPlan: ReadingPlan;
-  contents: Contents; reader: Reader; session: Session; files: Files; research: Research; creation: Creation;
-  searchForm: SearchForm; layerChanges: LayerChanges;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'layers' | 'lineSelection' | 'reader' | 'session' | 'files' | 'research' | 'creation' |
+    'searchForm'
+  > &
+  Pick<WorkspaceModel, 'catalogLabels' | 'views' | 'readingPlan'> &
+  Pick<WorkspaceActions, 'topicCommands' | 'contents' | 'layerChanges'>;
 
 export function LayerSummary({
-  emptyState: {empty},
-  catalogLabels: {selectedRecord, selectedRelation},
   transitions: {mode},
   layers: {layerWorkspaceMode},
-  topicCommands: {topicTools},
   lineSelection: {relationLineChoices},
-  views: {authoringLayer},
-  readingPlan: {temporaryLayers, temporaryLabel},
-  contents: {layerContents, layerRelationSummary},
   reader: {previewReading},
   session: {projectReadOnly},
   files: {projectPreparing},
   research: {restoreWriting},
   creation: {canvasCreateDraft},
   searchForm: {reveal},
+  catalogLabels: {empty, selectedRecord, selectedRelation},
+  views: {authoringLayer},
+  readingPlan: {temporaryLayers, temporaryLabel},
+  topicCommands: {topicTools},
+  contents: {layerContents, layerRelationSummary},
   layerChanges: {openLayerEditor},
 }: Inputs){
   return <>

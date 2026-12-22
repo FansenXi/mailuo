@@ -1,76 +1,53 @@
 import type {ReactNode} from 'react';
-import type {Panels} from './usePanels';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Reader} from '../reading/useReaderState';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from '../canvas/useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
-import type {LinkDrawing} from '../relations/createLinkDrawing';
-import type {Feedback} from '../project/useFeedbackState';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {SchemaForm} from '../schema/useSchemaFormState';
-import type {Records} from '../records/useRecordsState';
-import type {EmptyState} from '../canvas/createEmptyState';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {InspectLine} from '../relations/useInspectLine';
-import type {ConnectionStyle} from '../layers/useConnectionStyle';
-import type {PositionEditor} from '../canvas/usePositionEditor';
-import type {Catalog} from '../project/useCatalogState';
-import type {Views} from '../layers/useViews';
-import type {LineDetails} from '../relations/createLineDetails';
-import type {Dock} from './useDockState';
-import type {ModeSwitch} from '../navigation/createModeSwitch';
-import type {RelationEditor} from '../relations/createRelationEditor';
-import type {RecordEditor} from '../records/createRecordEditor';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Research} from '../context/useResearchState';
-import type {TopicCommands} from '../canvas/useTopicCommands';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  panels: Panels; transitions: Transitions; layers: Layers; reader: Reader; files: Files; tools: Tools;
-  relations: Relations; authoredScene: AuthoredScene; linkDrawing: LinkDrawing; feedback: Feedback;
-  readingSelection: ReadingSelection; schemaForm: SchemaForm; records: Records; emptyState: EmptyState;
-  catalogLabels: CatalogLabels; inspectLine: InspectLine; connectionStyle: ConnectionStyle;
-  positionEditor: PositionEditor; catalog: Catalog; views: Views; lineDetails: LineDetails; dock: Dock;
-  modeSwitch: ModeSwitch; relationEditor: RelationEditor; recordEditor: RecordEditor; selection: Selection;
-  research: Research; topicCommands: TopicCommands;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'transitions' | 'layers' | 'reader' | 'files' | 'relations' | 'feedback' | 'schemaForm' | 'records' |
+    'catalog' | 'dock' | 'selection' | 'research'
+  > &
+  Pick<WorkspaceModel, 'tools' | 'authoredScene' | 'readingSelection' | 'catalogLabels' | 'views'> &
+  Pick<EditOperations, 'inspectLine' | 'positionEditor' | 'modeSwitch'> &
+  Pick<WorkspaceActions,
+    'panels' | 'linkDrawing' | 'connectionStyle' | 'lineDetails' | 'relationEditor' | 'recordEditor' |
+    'topicCommands'
+  > &
+  {children: ReactNode};
 
 export function InspectorDock({
-  panels: {inspector, visibleDock, panelPlace, replacingPanel},
   transitions: {mode},
   layers: {layerEditorOpen, setLayerEditor},
   reader: {detailsOpen, previewReading},
   files: {projectPreparing},
+  relations: {participantReview, editingRelation, savingRelation},
+  feedback: {setNotice},
+  schemaForm: {typeTarget},
+  records: {recordDraftTarget},
+  catalog: {panelData},
+  dock: {setSemanticEditHost},
+  selection: {canvasSelection},
+  research: {restoringContext},
   tools: {
     relationChoiceBusy, canvasTypeLocked, canvasLinkMode, canvasLinkStart, canvasCommitPending,
     canvasTargetChecking, canvasTypeBusy, canvasTypeChoice, relationChoice, canvasLinkRetry, resetCanvasLink,
     setCanvasLinkRetry, setCanvasLinkReveal
   },
-  relations: {participantReview, editingRelation, savingRelation},
   authoredScene: {spatialProjectionPending},
-  linkDrawing: {retryCanvasLink},
-  feedback: {setNotice},
   readingSelection: {singleReader},
-  schemaForm: {typeTarget},
-  records: {recordDraftTarget},
-  emptyState: {firstNodeForm},
-  catalogLabels: {selectedRelation, selectedRecord},
-  inspectLine: {relationName},
-  connectionStyle: {pinned},
-  positionEditor: {selectionTitle},
-  catalog: {panelData},
+  catalogLabels: {firstNodeForm, selectedRelation, selectedRecord},
   views: {authoringLayer},
-  lineDetails: {semanticInspector},
-  dock: {setSemanticEditHost},
+  inspectLine: {relationName},
+  positionEditor: {selectionTitle},
   modeSwitch: {changeMode},
+  panels: {inspector, visibleDock, panelPlace, replacingPanel},
+  linkDrawing: {retryCanvasLink},
+  connectionStyle: {pinned},
+  lineDetails: {semanticInspector},
   relationEditor: {showRelation},
   recordEditor: {editSelected},
-  selection: {canvasSelection},
-  research: {restoringContext},
   topicCommands: {focusTopicCanvas},
   children,
 }: Inputs){

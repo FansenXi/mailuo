@@ -1,41 +1,24 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {type EditorDraftOwner} from '../../editor-draft-coordinator';
 import {type Mode, type ModeContinuation} from './selection-types';
-import type {Research} from '../context/useResearchState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Session} from '../project/useSessionState';
-import type {Transitions} from './useTransitionsState';
-import type {Live} from '../drafts/useLiveState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Tools} from '../canvas/useTools';
-import type {Layers} from '../layers/useLayersState';
-import type {Files} from '../project/useFilesState';
-import type {Creation} from '../canvas/useCreationState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Relations} from '../relations/useRelationsState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Positions} from '../canvas/usePositionsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PositionInput} from '../canvas/createPositionInput';
-import type {PositionScope} from '../canvas/usePositionScope';
-import type {Records} from '../records/useRecordsState';
-import type {History} from '../project/useHistory';
 import type {DraftActions} from '../drafts/createDraftActions';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {SchemaForm} from '../schema/useSchemaFormState';
-import type {Dock} from '../panels/useDockState';
 import type {SchemaEditor} from '../schema/useSchemaEditor';
 import type {SourceEditor} from '../sources/createSourceEditor';
 
-type Inputs = {
-  research: Research; feedback: Feedback; session: Session; transitions: Transitions; live: Live;
-  selection: Selection; tools: Tools; layers: Layers; files: Files; creation: Creation; styles: Styles;
-  clipboard: Clipboard; relations: Relations; drafts: Drafts; positions: Positions;
-  positionInput: PositionInput; positionScope: PositionScope; records: Records; history: History;
-  draftActions: DraftActions; lineSelection: LineSelection; deletion: Deletion; schemaForm: SchemaForm;
-  dock: Dock; schemaEditor: SchemaEditor; sourceEditor: SourceEditor;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'research' | 'feedback' | 'session' | 'transitions' | 'live' | 'selection' | 'layers' | 'files' |
+    'creation' | 'styles' | 'clipboard' | 'relations' | 'drafts' | 'positions' | 'records' | 'lineSelection' |
+    'deletion' | 'schemaForm' | 'dock'
+  > &
+  Pick<WorkspaceModel, 'tools' | 'positionScope' | 'history'> &
+  {
+    positionInput: PositionInput; draftActions: DraftActions; schemaEditor: SchemaEditor;
+    sourceEditor: SourceEditor;
+  };
 
 export function createModeSwitch({
   research: {
@@ -48,7 +31,6 @@ export function createModeSwitch({
   transitions: {transitionIntent, modeRef, changeModeRef, mode, setMode},
   live: {livePendingRef, liveQueue, liveInputs, contextInputs, pinInputs, refreshLiveInputs},
   selection: {selectedRecordRef, canvasSelectionRef},
-  tools: {referenceActivity, invalidateRelationChoice, resetTools, setCanvasLinkCompletion},
   layers: {layerEditorOpen, layerHistoryDraft, layerWorkspaceMode, setLayerEditor},
   files: {projectPreparing, setProjectPanelOpen},
   creation: {canvasCreateDraft, setRecordCreationLayer},
@@ -57,15 +39,16 @@ export function createModeSwitch({
   relations: {savingRelationRef, setActiveRelationRole, setRelationValues, setRelRoles, setEditingRelation},
   drafts: {editorDraftDirtyRef, draftClock, requestDraftAction, clearLiteratureDrafts},
   positions: {positionHistoryDraft, setPositionHistoryDraft, setPlacingPosition, setPositionDisplayId},
-  positionInput: {hasActiveCoordinateInput},
-  positionScope: {positionOwner},
   records: {recordDraftTarget, focusDraftCache, setValues, setRecordDraftTarget},
-  history: {historyOutcome, recovery},
-  draftActions: {setCanvasCreateDraft, clearEditorDraft},
   lineSelection: {clearRelationSelection},
   deletion: {setDeletePrompt},
   schemaForm: {typeTarget, setTypeTarget},
   dock: {editors},
+  tools: {referenceActivity, invalidateRelationChoice, resetTools, setCanvasLinkCompletion},
+  positionScope: {positionOwner},
+  history: {historyOutcome, recovery},
+  positionInput: {hasActiveCoordinateInput},
+  draftActions: {setCanvasCreateDraft, clearEditorDraft},
   schemaEditor: {chooseSchemaTarget},
   sourceEditor: {loadSource},
 }: Inputs){

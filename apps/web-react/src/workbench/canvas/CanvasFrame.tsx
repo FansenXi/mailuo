@@ -1,33 +1,27 @@
 import type {ReactNode} from 'react';
-import type {Viewport} from './useViewportState';
-import type {Files} from '../project/useFilesState';
-import type {Tools} from './useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {AuthoredScene} from './useAuthoredScene';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {SelectNode} from './useSelectNode';
-import type {PositionEditor} from './usePositionEditor';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  viewport: Viewport; files: Files; tools: Tools; relations: Relations; authoredScene: AuthoredScene;
-  transitions: Transitions; layers: Layers; styles: Styles; selectNode: SelectNode;
-  positionEditor: PositionEditor;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState, 'viewport' | 'files' | 'relations' | 'transitions' | 'layers' | 'styles'> &
+  Pick<WorkspaceModel, 'tools' | 'authoredScene'> &
+  Pick<EditOperations, 'positionEditor'> &
+  Pick<WorkspaceActions, 'selectNode'> &
+  {children: ReactNode};
 
 export function CanvasFrame({
   viewport: {topicCanvas},
   files: {projectPreparing},
-  tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode},
   relations: {participantReview, activeRelationRole},
-  authoredScene: {spatialProjectionPending},
   transitions: {mode},
   layers: {layerEditorOpen},
   styles: {stylePanelOpen, nodeStyleOpen},
-  selectNode: {pickingRelationRole},
+  tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode},
+  authoredScene: {spatialProjectionPending},
   positionEditor: {placement},
+  selectNode: {pickingRelationRole},
   children,
 }: Inputs){
   return <>

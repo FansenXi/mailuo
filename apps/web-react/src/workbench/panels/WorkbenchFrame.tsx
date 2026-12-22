@@ -1,39 +1,23 @@
 import type {ReactNode} from 'react';
 import {canvasEditShortcut} from '../../canvas-edit-shortcuts';
 import {hasVisibleDialog} from '../../useCanvasDialogFocus';
-import type {ReadingSelection} from '../reading/useReadingSelection';
-import type {Reader} from '../reading/useReaderState';
-import type {Panels} from './usePanels';
-import type {History} from '../project/useHistory';
-import type {Files} from '../project/useFilesState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {TopicCommands} from '../canvas/useTopicCommands';
-import type {Layers} from '../layers/useLayersState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Dock} from './useDockState';
-import type {Session} from '../project/useSessionState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Styles} from '../layers/useStylesState';
-import type {Creation} from '../canvas/useCreationState';
-import type {CanvasCommands} from '../canvas/useCanvasCommands';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {WorkspaceActions} from '../useWorkspaceActions';
 
-type Inputs = {
-  readingSelection: ReadingSelection; reader: Reader; panels: Panels; history: History; files: Files;
-  searchForm: SearchForm; topicCommands: TopicCommands; layers: Layers; selection: Selection;
-  viewport: Viewport; dock: Dock; session: Session; clipboard: Clipboard; styles: Styles; creation: Creation;
-  canvasCommands: CanvasCommands;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'reader' | 'files' | 'searchForm' | 'layers' | 'selection' | 'viewport' | 'dock' | 'session' | 'clipboard' |
+    'styles' | 'creation'
+  > &
+  Pick<WorkspaceModel, 'readingSelection' | 'history'> &
+  Pick<WorkspaceActions, 'panels' | 'topicCommands' | 'canvasCommands'> &
+  {children: ReactNode};
 
 export function WorkbenchFrame({
-  readingSelection: {singleReader, partner},
   reader: {previewReading, hierarchyOpen, detailsOpen},
-  panels: {shelfOpen, hierarchy, panelPlace},
-  history: {historyPending, writingWorkspace},
   files: {projectPreparing},
   searchForm: {pendingSearchEnter, setPendingSearchEnter, reveal},
-  topicCommands: {topicMode},
   layers: {layerWorkspaceMode, layerEditorOpen, layerActivity},
   selection: {canvasSelection},
   viewport: {topicCanvas},
@@ -42,6 +26,10 @@ export function WorkbenchFrame({
   clipboard: {cutPanelOpen, copyPanelOpen, branchActivity},
   styles: {stylePanelOpen, nodeStyleOpen},
   creation: {canvasCreateDraft},
+  readingSelection: {singleReader, partner},
+  history: {historyPending, writingWorkspace},
+  panels: {shelfOpen, hierarchy, panelPlace},
+  topicCommands: {topicMode},
   canvasCommands: {canvasEdits},
   children,
 }: Inputs){

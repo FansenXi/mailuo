@@ -6,34 +6,26 @@ import {relationAtDisplay} from '../../semantic-visibility';
 import {referenceText} from '../../record-labels';
 import {type VisibleRelationChoice} from '../../VisibleRelationFinder';
 import {relationDisplayRenderId} from '../../preview-reading';
-import type {CatalogLabels} from '../records/useCatalogLabels';
-import type {InspectLine} from './useInspectLine';
-import type {Catalog} from '../project/useCatalogState';
-import type {LineSelection} from './useLineSelectionState';
-import type {Views} from '../layers/useViews';
-import type {Scene} from '../canvas/useScene';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Session} from '../project/useSessionState';
-import type {Reader} from '../reading/useReaderState';
-import type {AuthoredScene} from '../canvas/useAuthoredScene';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
+import type {EditOperations} from '../useEditOperations';
 
-type Inputs = {
-  catalogLabels: CatalogLabels; inspectLine: InspectLine; catalog: Catalog; lineSelection: LineSelection;
-  views: Views; scene: Scene; viewport: Viewport; session: Session; reader: Reader;
-  authoredScene: AuthoredScene;
-};
+type Inputs =
+  Pick<WorkbenchState, 'catalog' | 'lineSelection' | 'viewport' | 'session' | 'reader'> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'views' | 'scene' | 'authoredScene'> &
+  Pick<EditOperations, 'inspectLine'>;
 
 export function useLineOptions({
-  catalogLabels: {canvasRoleName, relationsList, referenceRecordNames, relationTypes},
-  inspectLine: {relationName, authoredBranchFor, chooseByDisplay, isGrouped},
   catalog: {snapshot},
   lineSelection: {relationLineChoices},
-  views: {layerName, authoredConfig},
-  scene: {projection},
   viewport: {spatialControls},
   session: {ws},
   reader: {previewReading},
+  catalogLabels: {canvasRoleName, relationsList, referenceRecordNames, relationTypes},
+  views: {layerName, authoredConfig},
+  scene: {projection},
   authoredScene: {authoredCanvas},
+  inspectLine: {relationName, authoredBranchFor, chooseByDisplay, isGrouped},
 }: Inputs){
   function nameOfRole(relationId:string,role:string){
     return canvasRoleName(relationId,role);

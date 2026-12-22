@@ -6,19 +6,12 @@ import {recordAppearances} from '../../edit-display-focus';
 import {authoredLayerLayoutMode, readAuthoredDisplay, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {emptyVisits} from '../../visit-stack';
 import {workspaceViewScope} from '../project/view-scope';
-import type {Session} from '../project/useSessionState';
-import type {Layers} from './useLayersState';
-import type {Research} from '../context/useResearchState';
-import type {Reader} from '../reading/useReaderState';
-import type {Catalog} from '../project/useCatalogState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Dock} from '../panels/useDockState';
-import type {SearchForm} from '../search/useSearchFormState';
+import type {WorkbenchState} from '../useWorkbenchState';
 
-type Inputs = {
-  session: Session; layers: Layers; research: Research; reader: Reader; catalog: Catalog; selection: Selection;
-  dock: Dock; searchForm: SearchForm;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'layers' | 'research' | 'reader' | 'catalog' | 'selection' | 'dock' | 'searchForm'
+  >;
 
 export function useViews({
   session: {ws, draftSession, workspaceCacheKey, projectSessionId, projectReadOnly},

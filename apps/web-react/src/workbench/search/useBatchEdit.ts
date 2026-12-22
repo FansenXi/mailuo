@@ -7,21 +7,14 @@ import {LiveInputValidationError, type LiveInputReceipt} from '../../live-input-
 import {ProjectEditOutcomeError} from '../../project-service';
 import {editFailureMessage} from '../project/failures';
 import {batchDraftKey} from './batch-key';
-import type {Session} from '../project/useSessionState';
-import type {SearchForm} from './useSearchFormState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {Catalog} from '../project/useCatalogState';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';
-import type {Views} from '../layers/useViews';
 
-type Inputs = {
-  session: Session; searchForm: SearchForm; selection: Selection; live: Live; drafts: Drafts;
-  feedback: Feedback; catalog: Catalog; history: History; publishInput: PublishInput; views: Views;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'searchForm' | 'selection' | 'live' | 'drafts' | 'feedback' | 'catalog'> &
+  Pick<WorkspaceModel, 'history' | 'views'> &
+  {publishInput: PublishInput};
 
 export function useBatchEdit({
   session: {ws, draftSession, latestWorkspace, currentSession},
@@ -35,8 +28,8 @@ export function useBatchEdit({
   feedback: {setNotice},
   catalog: {editorData},
   history: {projectService, submitEdit},
-  publishInput: {publishFieldInput},
   views: {viewScopeId},
+  publishInput: {publishFieldInput},
 }: Inputs){
   function beginSearchBatch(options:SearchBatchOption[],focused=true){
     if(!ws)return;

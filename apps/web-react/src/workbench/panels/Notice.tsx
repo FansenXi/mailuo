@@ -1,10 +1,7 @@
-import type {Feedback} from '../project/useFeedbackState';
-import type {Research} from '../context/useResearchState';
-import type {Session} from '../project/useSessionState';
+import type {WorkbenchState} from '../useWorkbenchState';
 
-type Inputs = {
-  feedback: Feedback; research: Research; session: Session;
-};
+type Inputs =
+  Pick<WorkbenchState, 'feedback' | 'research' | 'session'>;
 
 export function Notice({
   feedback: {notice, setNotice},

@@ -13,36 +13,19 @@ import {nodeDisplayRenderId, relationDisplayRenderId, planPreviewReading, readin
 import {emptyVisits, visitsFrom} from '../../visit-stack';
 import {type LayerVisit, type VisitFrame} from '../reading/visit-types';
 import {workspaceViewScope} from './view-scope';
-import type {Session} from './useSessionState';
-import type {History} from './useHistory';
-import type {Catalog} from './useCatalogState';
-import type {Reader} from '../reading/useReaderState';
-import type {Dock} from '../panels/useDockState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Layers} from '../layers/useLayersState';
-import type {Styles} from '../layers/useStylesState';
-import type {Clipboard} from '../canvas/useClipboardState';
-import type {Tools} from '../canvas/useTools';
-import type {Deletion} from '../canvas/useDeletionState';
-import type {Relations} from '../relations/useRelationsState';
 import type {SourceEditor} from '../sources/createSourceEditor';
-import type {LineSelection} from '../relations/useLineSelectionState';
-import type {SearchForm} from '../search/useSearchFormState';
-import type {Research} from '../context/useResearchState';
-import type {Viewport} from '../canvas/useViewportState';
-import type {Selection} from '../canvas/useSelectionState';
-import type {Records} from '../records/useRecordsState';
-import type {Positions} from '../canvas/usePositionsState';
 
-type Inputs = {
-  session: Session; history: History; catalog: Catalog; reader: Reader; dock: Dock; draftActions: DraftActions;
-  drafts: Drafts; transitions: Transitions; layers: Layers; styles: Styles; clipboard: Clipboard; tools: Tools;
-  deletion: Deletion; relations: Relations; sourceEditor: SourceEditor; lineSelection: LineSelection;
-  searchForm: SearchForm; research: Research; viewport: Viewport; selection: Selection; records: Records;
-  positions: Positions;
-};
+type Inputs =
+  Pick<WorkbenchState,
+    'session' | 'catalog' | 'reader' | 'dock' | 'drafts' | 'transitions' | 'layers' | 'styles' | 'clipboard' |
+    'deletion' | 'relations' | 'lineSelection' | 'searchForm' | 'research' | 'viewport' | 'selection' |
+    'records' | 'positions'
+  > &
+  Pick<WorkspaceModel, 'history' | 'tools'> &
+  {draftActions: DraftActions; sourceEditor: SourceEditor};
 
 export function useOpenProject({
   session: {
@@ -50,11 +33,9 @@ export function useOpenProject({
     setWorkspaceCacheKey, setProjectSessionId, setProjectReadOnly, importedDuringStartup, setWs,
     pendingResumeFocus, resumeFocusGuard, setStartPage, startPage, setStartupError
   },
-  history: {projectService, resetOutcome},
   catalog: {editorData},
   reader: {setPick, setExpandedSummary, pendingComparison, previewEditSnapshot, setPreviewReading},
   dock: {restoredPinsSession, layout, editors, setDockTab},
-  draftActions: {clearEditorDraft, setCanvasCreateDraft},
   drafts: {clearLiteratureDrafts},
   transitions: {setMode},
   layers: {
@@ -64,10 +45,8 @@ export function useOpenProject({
   },
   styles: {setStylePanelOpen, setNodeStyleOpen},
   clipboard: {setCopyDisplayIds},
-  tools: {resetTools, setCanvasLinkCompletion},
   deletion: {setDeletePrompt},
   relations: {setActiveRelationRole, setEditingRelation, setRelRoles, setRelationValues, setRelationType},
-  sourceEditor: {loadSource},
   lineSelection: {clearRelationSelection, setRelationSelection},
   searchForm: {setSearch, setReveal},
   research: {setContextId, setContextView, setUnitScope, setUnitTrail, setEntryAnchor},
@@ -75,6 +54,10 @@ export function useOpenProject({
   selection: {canvasSelectionScope, replaceSelection},
   records: {setRecordDraftTarget, setTypeId},
   positions: {setPositionHistoryDraft},
+  history: {projectService, resetOutcome},
+  tools: {resetTools, setCanvasLinkCompletion},
+  draftActions: {clearEditorDraft, setCanvasCreateDraft},
+  sourceEditor: {loadSource},
 }: Inputs){
   function saveScopedWorkspace(current:Workspace,key=cacheKeyRef.current):Promise<void>{
     if(current!==latestWorkspace.current) return Promise.reject(Error('工作区已变化，请重新操作'));

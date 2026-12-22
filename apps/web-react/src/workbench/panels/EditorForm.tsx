@@ -1,19 +1,17 @@
 import type {ReactNode} from 'react';
-import type {Transitions} from '../navigation/useTransitionsState';
-import type {Tools} from '../canvas/useTools';
-import type {Relations} from '../relations/useRelationsState';
-import type {Drafts} from '../drafts/useDraftsState';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 
-type Inputs = {
-  transitions: Transitions; tools: Tools; relations: Relations; drafts: Drafts;
-  children: ReactNode;
-};
+type Inputs =
+  Pick<WorkbenchState, 'transitions' | 'relations' | 'drafts'> &
+  Pick<WorkspaceModel, 'tools'> &
+  {children: ReactNode};
 
 export function EditorForm({
   transitions: {mode},
-  tools: {relationChoiceBusy},
   relations: {participantReview, setRelationError},
   drafts: {touchEditorDraft, markEditorDraft},
+  tools: {relationChoiceBusy},
   children,
 }: Inputs){
   return <>

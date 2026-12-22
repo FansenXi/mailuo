@@ -1,5 +1,5 @@
 import type {ViewDefinition} from '../../../../../packages/core-model/src/index.js';
-import {type Workspace} from '../../workspace';
+import {type Workspace, type WorkspaceViewEdit} from '../../workspace';
 import {applyLiveStyle, inspectLiveStyle, mergeLiveStyle, type LiveStyleAnchor, type LiveStyleOperation} from '../../../../../packages/workspace-commands/src/live-style-intent.js';
 import {prepareViewInput} from '../../live-view-input';
 import {type LiveContextPin} from '../../live-context-pin';
@@ -7,27 +7,26 @@ import {ProjectEditOutcomeError} from '../../project-service';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
 import {type ViewEdit} from '../canvas/coordinates';
-import type {Session} from '../project/useSessionState';
-import type {Live} from '../drafts/useLiveState';
-import type {Drafts} from '../drafts/useDraftsState';
-import type {Feedback} from '../project/useFeedbackState';
-import type {History} from '../project/useHistory';
+import type {WorkbenchState} from '../useWorkbenchState';
+import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';
-import type {Catalog} from '../project/useCatalogState';
+import type {DraftActions} from '../drafts/createDraftActions';
 
-type Inputs = {
-  session: Session; live: Live; drafts: Drafts; feedback: Feedback; history: History;
-  publishInput: PublishInput; catalog: Catalog;
-};
+type Inputs =
+  Pick<WorkbenchState, 'session' | 'live' | 'drafts' | 'feedback' | 'catalog' | 'transitions'> &
+  Pick<WorkspaceModel, 'history'> &
+  {publishInput: PublishInput; draftActions: DraftActions};
 
 export function createViewInput({
-  session: {draftSession, latestWorkspace, currentSession},
+  session: {draftSession, latestWorkspace, currentSession, ws},
   live: {liveQueue, liveFailures, liveInputs, refreshLiveInputs, scheduleInput},
   drafts: {advanceDraftClock, touchEditorDraft, lastNonStyleDraft},
   feedback: {setNotice},
+  catalog: {editorData},
+  transitions: {mode},
   history: {submitEdit, projectService},
   publishInput: {publishingInput},
-  catalog: {editorData},
+  draftActions: {clearEditorDraft},
 }: Inputs){
   function queueViewEdit(change:ViewEdit):Promise<void>{
     const {input}=change;
@@ -124,8 +123,17 @@ export function createViewInput({
     }
     return result;
   }
+  async function persistViewChange(edit:WorkspaceViewEdit){
+    if(!ws)return;
+    await submitEdit(ws,{
+      action:edit==='undo'||edit==='redo'?{kind:edit}:
+      {kind:'edit',operations:[{type:'view.edit',viewId:ws.view.id,operations:[edit]}]}
+    });
+    if(mode==='position')clearEditorDraft();
+    if(edit!=='undo'&&edit!=='redo')setNotice('已保存布局','confirmation');
+  }
 
-  return {queueViewEdit, queueStyleEdit, queueStyleRaw, styleRawDrafts, styleDraftView};
+  return {queueViewEdit, queueStyleEdit, queueStyleRaw, styleRawDrafts, styleDraftView, persistViewChange};
 }
 
 export type ViewInput = ReturnType<typeof createViewInput>;
