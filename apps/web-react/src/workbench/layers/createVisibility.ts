@@ -121,5 +121,3 @@ export function createVisibility({
 
   return {exitTemporaryLayer, setLayerVisibility, reorderAuthoringLayer};
 }
-
-export type Visibility = ReturnType<typeof createVisibility>;

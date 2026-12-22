@@ -43,5 +43,3 @@ export function createUndoRedo({
 
   return {updateUndo, styleHistoryReady, applyStyleHistory};
 }
-
-export type UndoRedo = ReturnType<typeof createUndoRedo>;

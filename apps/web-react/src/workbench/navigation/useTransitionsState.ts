@@ -1,6 +1,6 @@
 import {useRef, useState} from 'react';
 import type {RecordEntity} from '../../../../../packages/core-model/src/index.js';
-import {type Mode, type ModeContinuation, type SelectOptions} from './selection-types';
+import type {Mode, ModeContinuation, SelectOptions} from './selection-types';
 
 export function useTransitionsState(){
   const [mode,setMode]=useState<Mode>('explore');

@@ -1,4 +1,4 @@
-import {type CanvasCreateDraft} from '../../CanvasCreationSession';
+import type {CanvasCreateDraft} from '../../CanvasCreationSession';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 

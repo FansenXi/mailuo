@@ -1,7 +1,7 @@
 import type {RelationEntity} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {readExchange, type Workspace} from '../../workspace';
-import {type CanvasLinkPending} from '../../useCanvasTools';
+import type {CanvasLinkPending} from '../../useCanvasTools';
 import {isBlankCanvasLink} from '../../relation-semantic-form';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {readAuthoredDisplay, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';

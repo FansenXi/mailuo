@@ -22,7 +22,6 @@ import {WorkspaceScene} from './workbench/canvas/WorkspaceScene';
 import {DeletionDialogs} from './workbench/canvas/DeletionDialogs';
 import {CanvasCreation} from './workbench/canvas/CanvasCreation';
 import {InspectorDock} from './workbench/panels/InspectorDock';
-import {SelectionPanel} from './workbench/panels/SelectionPanel';
 import {LayerSummary} from './workbench/layers/LayerSummary';
 import {RelationInspector} from './workbench/relations/RelationInspector';
 import {RecordInspector} from './workbench/reading/RecordInspector';
@@ -166,7 +165,7 @@ function App(){
         modeSwitch, panels, linkDrawing, connectionStyle, lineDetails, relationEditor, recordEditor,
         topicCommands
       }}>
-        <SelectionPanel {...{transitions, layers}}>
+        {transitions.mode==='explore'&&!layers.layerEditorOpen&&<>
           <LayerSummary {...{
             transitions, layers, lineSelection, reader, session, files, research, creation, searchForm,
             catalogLabels, views, readingPlan, topicCommands, contents, layerChanges
@@ -176,7 +175,7 @@ function App(){
             catalogLabels, views, inspectLine, citations, lineOptions, connectionStyle, lineDetails, removal
           }}/>
           <RecordInspector {...{
-            catalog, session, reader, layers, selection, searchForm, readingSelection, catalogLabels, views,
+            clipboard, catalog, session, reader, layers, selection, searchForm, readingSelection, catalogLabels, views,
             selectedItems, travel, readingPlan, positionEditor, preview, citations, lineOptions, visits,
             readingActions, writerActions, topicCommands, removal, availability, canvasCommands, recordEditor,
             viewNavigation, readingControls
@@ -196,7 +195,7 @@ function App(){
               }}/>
             </DisplayCommands>
           </RecordInspector>
-        </SelectionPanel>
+        </>}
         <LayerProperties {...{
           layers, session, catalog, live, feedback, drafts, scene, views, history, catalogLabels,
           positionInput, viewInput, inspectLine, layerChanges, lineOptions

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {CitationActions} from '../../CitationComposer';
-import {type CitationEdit} from '../../citation-workspace';
+import type {CitationEdit} from '../../citation-workspace';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {DraftActions} from '../drafts/createDraftActions';
@@ -41,5 +41,3 @@ export function useCitations({
 
   return {savingCitation, commitCitation, citationActions};
 }
-
-export type Citations = ReturnType<typeof useCitations>;

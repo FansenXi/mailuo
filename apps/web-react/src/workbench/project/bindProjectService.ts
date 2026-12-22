@@ -8,7 +8,7 @@ type Inputs =
   Pick<WorkspaceModel, 'history' | 'draftStatus' | 'authoredScene'> &
   {openProject: OpenProject};
 
-export function createProjectBinding({
+export function bindProjectService({
   drafts: {draftClock},
   session: {workspaceCacheKey, projectSessionId, projectReadOnly, currentSession},
   selection: {canvasSelectionRef},

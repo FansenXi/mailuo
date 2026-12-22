@@ -55,5 +55,3 @@ export function createZoomTravel({
 
   return {handleSpatialLayerZoomInput};
 }
-
-export type ZoomTravel = ReturnType<typeof createZoomTravel>;

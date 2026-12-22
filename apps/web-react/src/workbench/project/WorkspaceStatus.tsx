@@ -1,6 +1,6 @@
 import {AgentReview} from '../../AgentReview';
-import {type LiveStyleOperation} from '../../../../../packages/workspace-commands/src/live-style-intent.js';
-import {type LiveContextPin} from '../../live-context-pin';
+import type {LiveStyleOperation} from '../../../../../packages/workspace-commands/src/live-style-intent.js';
+import type {LiveContextPin} from '../../live-context-pin';
 import {getName, referenceText} from '../../record-labels';
 import {CanvasRenameDialog} from '../../CanvasRenameDialog';
 import type {WorkbenchState} from '../useWorkbenchState';

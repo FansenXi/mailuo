@@ -17,14 +17,14 @@ import {createRemoveSelection} from './canvas/createRemoveSelection';
 import {usePreview} from './reading/usePreview';
 import {usePositionEditor} from './canvas/usePositionEditor';
 import {createBatchPosition} from './canvas/createBatchPosition';
-import {createDrag} from './canvas/createDrag';
+import {useCanvasDrag} from './canvas/useCanvasDrag';
 import {useActiveLayer} from './layers/useActiveLayer';
 import {useSchemaEditor} from './schema/useSchemaEditor';
 import {createSourceEditor} from './sources/createSourceEditor';
 import {createModeSwitch} from './navigation/createModeSwitch';
 import {useInspectLine} from './relations/useInspectLine';
 import {useOpenProject} from './project/useOpenProject';
-import {createProjectBinding} from './project/createProjectBinding';
+import {bindProjectService} from './project/bindProjectService';
 
 export function useEditOperations(state: WorkbenchState, model: WorkspaceModel){
   const {
@@ -78,7 +78,7 @@ export function useEditOperations(state: WorkbenchState, model: WorkspaceModel){
   const batchPosition = createBatchPosition({
     positions, session, selection, live, feedback, layers, authoredScene, history, publishInput
   });
-  const drag = createDrag({
+  const drag = useCanvasDrag({
     selection, session, feedback, layers, transitions, files, research, creation, styles, clipboard, fusion,
     live, searchForm, authoredScene, views, history, tools
   });
@@ -107,7 +107,7 @@ export function useEditOperations(state: WorkbenchState, model: WorkspaceModel){
     lineSelection, searchForm, research, viewport, selection, records, positions, history, tools, draftActions,
     sourceEditor
   });
-  createProjectBinding({drafts, session, selection, history, draftStatus, authoredScene, openProject});
+  bindProjectService({drafts, session, selection, history, draftStatus, authoredScene, openProject});
 
   return {
     draftActions, viewEntry, viewInput, contextInput, choicePrompt, batchEdit, layerFocus, positionInput,

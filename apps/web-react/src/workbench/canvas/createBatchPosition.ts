@@ -1,12 +1,12 @@
 import type {BatchPositionGroup} from '../../edit-request';
 import {batchPositionDraftKey} from '../../edit-recovery';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {type LiveInputReceipt} from '../../live-input-coordinator';
+import type {LiveInputReceipt} from '../../live-input-coordinator';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {resolveSelectedDisplay} from '../../canvas-selection-resolver';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
-import {type Point} from './coordinates';
+import type {Point} from './coordinates';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';
@@ -103,5 +103,3 @@ export function createBatchPosition({
 
   return {beginBatchPosition, finishBatchPosition, queueBatchPosition};
 }
-
-export type BatchPosition = ReturnType<typeof createBatchPosition>;

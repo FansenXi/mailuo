@@ -1,6 +1,6 @@
 import {createPanelReader} from '../../editor-panel-data';
 import {useState} from 'react';
-import {type Workspace} from '../../workspace';
+import type {Workspace} from '../../workspace';
 import type {Session} from './useSessionState';
 
 export function useCatalogState({session}: {session: Session}){
@@ -12,5 +12,3 @@ export function useCatalogState({session}: {session: Session}){
 
   return {panelData, snapshot, editorData};
 }
-
-export type Catalog = ReturnType<typeof useCatalogState>;

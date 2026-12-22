@@ -4,7 +4,7 @@ import {readingLayerLabel} from '../../reading-views';
 import {overviewReading, layeredReading, type ReadingScope} from '../../preview-reading';
 import {pushVisit, takeVisits, visitAt, filterVisits} from '../../visit-stack';
 import type {CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
-import {type LayerCamera, type VisitFrame, type LayerVisit} from './visit-types';
+import type {LayerCamera, VisitFrame, LayerVisit} from './visit-types';
 import {workspaceViewScope} from '../project/view-scope';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';

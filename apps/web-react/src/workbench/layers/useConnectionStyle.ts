@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {edgePaintOf, prepareAuthoredStyles} from '../../../../../packages/presentation-engine/src/index.js';
 import {relationAtDisplay, scopeEdit} from '../../semantic-visibility';
 import {relationDisplayRenderId} from '../../preview-reading';
-import {type PreviewRelationTarget} from '../navigation/selection-types';
+import type {PreviewRelationTarget} from '../navigation/selection-types';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';

@@ -24,5 +24,3 @@ export function useFeedbackState({session}: {session: Session}){
 
   return {setNotice, notice};
 }
-
-export type Feedback = ReturnType<typeof useFeedbackState>;

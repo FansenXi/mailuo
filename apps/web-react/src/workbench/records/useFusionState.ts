@@ -2,8 +2,8 @@ import {useEffect, useState} from 'react';
 import type {
   AuthoredViewNodeDisplay, RecordEntity, TypeDefinition, RelationTypeDefinition, GraphSnapshot, ViewDefinition
 } from '../../../../../packages/core-model/src/index.js';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
-import {buildFieldReferenceOptions} from './reference-options';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {buildFieldReferenceOptions} from './reference-options';
 import type {Files} from '../project/useFilesState';
 
 export function useFusionState({files}: {files: Files}){
@@ -14,5 +14,3 @@ export function useFusionState({files}: {files: Files}){
 
   return {fusionSelection, setFusionSelection, fusionDraftDirty, setFusionDraftDirty};
 }
-
-export type Fusion = ReturnType<typeof useFusionState>;

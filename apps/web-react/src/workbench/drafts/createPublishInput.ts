@@ -1,7 +1,7 @@
 import type {SearchBatchGroup} from '../../edit-request';
-import {type Workspace} from '../../workspace';
-import {type LiveInputReceipt} from '../../live-input-coordinator';
-import {type FieldIntent} from '../../project-service';
+import type {Workspace} from '../../workspace';
+import type {LiveInputReceipt} from '../../live-input-coordinator';
+import type {FieldIntent} from '../../project-service';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 

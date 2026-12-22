@@ -40,5 +40,3 @@ export function useReadingSelection({
 
   return {readingRecord, singleReader, inspection, panel, activeRoute, observation, partner, selectedPeer};
 }
-
-export type ReadingSelection = ReturnType<typeof useReadingSelection>;

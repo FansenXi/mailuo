@@ -1,10 +1,10 @@
 import type {ContextGroup} from '../../edit-request';
 import {useCallback, useMemo, useRef, useState} from 'react';
-import {type ProjectContextPreview} from '../../project-service';
+import type {ProjectContextPreview} from '../../project-service';
 import {parseContextProjectionConfig, type ResearchContextDocument} from '../../../../../packages/context-engine/src/index.js';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import type {CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
-import {type ContextVisit} from '../reading/visit-types';
+import type {ContextVisit} from '../reading/visit-types';
 import type {Session} from '../project/useSessionState';
 import type {Transitions} from '../navigation/useTransitionsState';
 
@@ -45,5 +45,3 @@ export function useResearchState({session, transitions}: {session: Session; tran
     contextPolicy, contextView, setContextView
   };
 }
-
-export type Research = ReturnType<typeof useResearchState>;

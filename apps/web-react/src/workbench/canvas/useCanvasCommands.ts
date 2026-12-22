@@ -1,11 +1,10 @@
 import {parseLiveField, ownField} from '../../useFieldEdits';
-import {GuardedButton} from '../../EditButton';
 import {useLayoutEffect} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {workspaceRecord} from '../../workspace';
-import {type FieldIntent} from '../../project-service';
+import type {FieldIntent} from '../../project-service';
 import {projectedLayerSelection} from '../../edit-display-focus';
-import {type CanvasEdits} from '../../canvas-edit-shortcuts';
+import type {CanvasEdits} from '../../canvas-edit-shortcuts';
 import {hasVisibleDialog} from '../../useCanvasDialogFocus';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
@@ -175,13 +174,7 @@ export function useCanvasCommands({
     const canvas=topicCanvas.current?.querySelector('canvas');
     if(canvas){canvas.tabIndex=0;canvas.focus({preventScroll:true});}
   },[topicDialogOpen,historyPending,projectPreparing,viewScopeId,mode,layerWorkspaceMode,spatialReady,spatialProjectionPending,authoredCanvas.scene,authoredCanvas.error,selectedNodeRenderId]);
-  const removeDisplay=authoredConfig&&<GuardedButton blockedBy={branchActivity} type="button" className="zoom-chip destructive-action"
-      title="移除选中显示（Delete / Backspace）" aria-keyshortcuts="Delete Backspace"
-      disabled={!canvasEdits.remove} onClick={canvasEdits.remove}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8h6"/></svg>移除选中显示
-    </GuardedButton>;
 
-  return {currentLayerSelection, fitView, canvasEdits, commitCanvasRename, topicDialogOpen, removeDisplay};
+
+  return {currentLayerSelection, fitView, canvasEdits, commitCanvasRename, topicDialogOpen};
 }
-
-export type CanvasCommands = ReturnType<typeof useCanvasCommands>;

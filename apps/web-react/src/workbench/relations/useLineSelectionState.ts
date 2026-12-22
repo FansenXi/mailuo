@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import {type RelationLineHit} from '../../network-display';
+import type {RelationLineHit} from '../../network-display';
 
 export function useLineSelectionState(){
   const [removingBranch,setRemovingBranch]=useState<string>();
@@ -26,5 +26,3 @@ export function useLineSelectionState(){
     setRelationPanelSide, relationFinderSelection, relationInspector, clearRelationSelection, latestLine
   };
 }
-
-export type LineSelection = ReturnType<typeof useLineSelectionState>;

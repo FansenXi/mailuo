@@ -74,5 +74,3 @@ export function createSemantics({
 
   return {cancelSemantic, saveSemantic};
 }
-
-export type Semantics = ReturnType<typeof createSemantics>;

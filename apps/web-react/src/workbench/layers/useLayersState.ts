@@ -1,12 +1,12 @@
 import {createEditActivity} from '../../edit-activity';
 import {useRef, useState} from 'react';
-import {type ProjectInitialLayer} from '../../project-service';
-import {type LayerWorkspaceMode} from '../../layer-input-mode';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {ProjectInitialLayer} from '../../project-service';
+import type {LayerWorkspaceMode} from '../../layer-input-mode';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {emptyVisits, type VisitStack} from '../../visit-stack';
 import {useLayoutConfirmation} from '../../useLayoutConfirmation';
-import {type LayerEditorIntent} from '../navigation/selection-types';
-import {type LayerVisit, type LayerCamera, type PendingAuthoringLayerFocus, type VisitFrame} from '../reading/visit-types';
+import type {LayerEditorIntent} from '../navigation/selection-types';
+import type {LayerVisit, LayerCamera, PendingAuthoringLayerFocus, VisitFrame} from '../reading/visit-types';
 
 export function useLayersState(){
   const {confirmPositionChange,confirmManualLayout,layoutDialog}=useLayoutConfirmation();
@@ -45,5 +45,3 @@ export function useLayersState(){
     authoringLayerRef
   };
 }
-
-export type Layers = ReturnType<typeof useLayersState>;

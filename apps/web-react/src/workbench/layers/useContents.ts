@@ -5,7 +5,7 @@ import {sameValue} from '../../../../../packages/workspace-commands/src/value-eq
 import {readExchange} from '../../workspace';
 import {disambiguateOptions} from '../../ReferenceSelect';
 import {getName, referenceText} from '../../record-labels';
-import {type AuthoringLayerContent} from '../../AuthoringLayerList';
+import type {AuthoringLayerContent} from '../../AuthoringLayerList';
 import {selectedLayers} from '../../edit-display-focus';
 import {similarRecordNames} from '../../record-similarity';
 import {readRecordSeparation} from '../../../../../packages/workspace-commands/src/record-separation.js';
@@ -91,5 +91,3 @@ export function useContents({
     chooseSimilarDisplay
   };
 }
-
-export type Contents = ReturnType<typeof useContents>;

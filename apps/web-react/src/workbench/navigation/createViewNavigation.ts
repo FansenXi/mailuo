@@ -1,9 +1,9 @@
 import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {selectWorkspaceView, type Workspace} from '../../workspace';
-import {type ViewCollectionOperation} from '../../../../../packages/workspace-commands/src/view-collection.js';
-import {type EditorDraftOwner} from '../../editor-draft-coordinator';
-import {type ReadingSearchTarget} from '../../search-displays';
+import type {ViewCollectionOperation} from '../../../../../packages/workspace-commands/src/view-collection.js';
+import type {EditorDraftOwner} from '../../editor-draft-coordinator';
+import type {ReadingSearchTarget} from '../../search-displays';
 import {readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, type ReadingScope} from '../../preview-reading';
 import {workspaceViewScope} from '../project/view-scope';

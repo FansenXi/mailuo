@@ -3,7 +3,7 @@ import {visibleFocusLayer} from '../../spatial/focus-layer';
 import {getName, referenceText} from '../../record-labels';
 import {useAuthoredCanvas, useVersionedAuthoredCanvas} from '../../useAuthoredCanvas';
 import {resolveAuthoredNodePaint} from '../../authored-node-styles';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {scopedReading} from '../../preview-reading';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';

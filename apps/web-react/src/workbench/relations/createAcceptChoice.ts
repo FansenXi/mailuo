@@ -60,5 +60,3 @@ export function createAcceptChoice({
 
   return {acceptRelationChoice};
 }
-
-export type AcceptChoice = ReturnType<typeof createAcceptChoice>;

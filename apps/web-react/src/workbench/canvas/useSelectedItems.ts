@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {type SemanticConfig} from '../../../../../packages/projection-engine/src/semantic.js';
+import type {SemanticConfig} from '../../../../../packages/projection-engine/src/semantic.js';
 import {liveDisplaySelection} from '../../edit-display-focus';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {History} from '../project/useHistory';

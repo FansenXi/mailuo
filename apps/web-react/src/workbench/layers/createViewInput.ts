@@ -1,12 +1,12 @@
 import type {ViewDefinition} from '../../../../../packages/core-model/src/index.js';
-import {type Workspace, type WorkspaceViewEdit} from '../../workspace';
+import type {Workspace, WorkspaceViewEdit} from '../../workspace';
 import {applyLiveStyle, inspectLiveStyle, mergeLiveStyle, type LiveStyleAnchor, type LiveStyleOperation} from '../../../../../packages/workspace-commands/src/live-style-intent.js';
 import {prepareViewInput} from '../../live-view-input';
-import {type LiveContextPin} from '../../live-context-pin';
+import type {LiveContextPin} from '../../live-context-pin';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
-import {type ViewEdit} from '../canvas/coordinates';
+import type {ViewEdit} from '../canvas/coordinates';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PublishInput} from '../drafts/createPublishInput';

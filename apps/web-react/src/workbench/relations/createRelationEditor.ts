@@ -6,7 +6,7 @@ import {roleLabel} from '../../../../../packages/presentation-engine/src/role-la
 import {formBindings} from '../../relation-form-bindings';
 import {fieldText, applyFieldDraft} from '../../EditorFields';
 import {getName} from '../../record-labels';
-import {type ProjectParticipantPreview} from '../../project-service';
+import type {ProjectParticipantPreview} from '../../project-service';
 import {relationFailureMessage} from '../project/failures';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';

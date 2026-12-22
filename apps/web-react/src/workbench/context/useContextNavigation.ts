@@ -1,6 +1,6 @@
 import {useEffect} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {type Mode} from '../navigation/selection-types';
+import type {Mode} from '../navigation/selection-types';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';

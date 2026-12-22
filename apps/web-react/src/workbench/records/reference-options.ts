@@ -1,6 +1,6 @@
-import {type EditorPanelData} from '../../editor-panel-data';
+import type {EditorPanelData} from '../../editor-panel-data';
 import type {AuthoredDisplayConfig} from '../../../../../packages/core-model/src/index.js';
-import {type Workspace} from '../../workspace';
+import type {Workspace} from '../../workspace';
 import {disambiguateOptions} from '../../ReferenceSelect';
 import {getName, referenceText} from '../../record-labels';
 

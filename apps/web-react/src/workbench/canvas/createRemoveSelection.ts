@@ -86,5 +86,3 @@ export function createRemoveSelection({
 
   return {previewSelectionDelete, cancelSelectionDelete, confirmSelectionDelete};
 }
-
-export type RemoveSelection = ReturnType<typeof createRemoveSelection>;

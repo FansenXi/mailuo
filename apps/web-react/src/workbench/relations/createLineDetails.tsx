@@ -97,5 +97,3 @@ export function createLineDetails({
 
   return {semanticInspector, candidateMeanings, relationEvidenceSummary, relationDetails};
 }
-
-export type LineDetails = ReturnType<typeof createLineDetails>;

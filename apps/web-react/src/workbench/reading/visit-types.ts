@@ -1,6 +1,6 @@
-import {type AuthoringLayerFocusPlan} from '../../authoring-layer-focus';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
-import {type ReadingScope} from '../../preview-reading';
+import type {AuthoringLayerFocusPlan} from '../../authoring-layer-focus';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {ReadingScope} from '../../preview-reading';
 import type {CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
 
 export type ReadingDock={search:string;dockTab:'layers'|'search'|'topics'};

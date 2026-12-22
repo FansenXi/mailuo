@@ -19,5 +19,3 @@ export function usePositionsState(){
     recoveredPositionGroups, livePositionGroups
   };
 }
-
-export type Positions = ReturnType<typeof usePositionsState>;

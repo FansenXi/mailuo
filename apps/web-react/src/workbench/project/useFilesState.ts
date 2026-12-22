@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import {type ProjectDestination} from '../../ProjectExitDialog';
+import type {ProjectDestination} from '../../ProjectExitDialog';
 import {useMenuKeys} from '../../WorkbenchMenu';
 import {useDismissiblePopup} from '../../use-dismissible-popup';
 

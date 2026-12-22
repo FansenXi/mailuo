@@ -2,7 +2,7 @@ import {useEffect} from 'react';
 import type {ProjectedAuthoredBranch} from '../../../../../packages/core-model/src/index.js';
 import {directPair} from '../../relation-semantic-form';
 import {relationAtDisplay} from '../../semantic-visibility';
-import {type VisibleRelationChoice} from '../../VisibleRelationFinder';
+import type {VisibleRelationChoice} from '../../VisibleRelationFinder';
 import {sharedDirectHit, type RelationLineHit} from '../../network-display';
 import {relationDisplayRenderId} from '../../preview-reading';
 import type {WorkbenchState} from '../useWorkbenchState';
@@ -138,5 +138,3 @@ export function useInspectLine({
     selectCanvasRelation, isGrouped, chooseByDisplay, relationName
   };
 }
-
-export type InspectLine = ReturnType<typeof useInspectLine>;

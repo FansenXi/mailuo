@@ -3,7 +3,7 @@ import type {AuthoredDisplayConfig} from '../../../../../packages/core-model/src
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {readExchange, workspaceRecord} from '../../workspace';
 import {ComparisonBodies} from '../../ReadingObservations';
-import {type WritingWindow} from '../../useWritingWindows';
+import type {WritingWindow} from '../../useWritingWindows';
 import {WritingDialog} from '../../WritingDialog';
 import type {WritingSession} from '../../topic-writing';
 import {fieldText, FieldInput} from '../../EditorFields';
@@ -114,5 +114,3 @@ export function useWriterWindows({
 
   return {renderWriter};
 }
-
-export type WriterWindows = ReturnType<typeof useWriterWindows>;

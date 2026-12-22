@@ -1,12 +1,12 @@
 import type {RelationEntity} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {readExchange, type Workspace} from '../../workspace';
-import {type RelationChoiceState} from '../../useCanvasTools';
+import type {RelationChoiceState} from '../../useCanvasTools';
 import {disambiguateOptions} from '../../ReferenceSelect';
 import {referenceBindingsFor} from '../../relation-form-bindings';
 import {relationDisplayBindings} from '../../../../../packages/view-engine/src/relation-display-bindings.js';
 import {directPair, samePair} from '../../relation-semantic-form';
-import {type SemanticLocation} from '../../semantic-visibility';
+import type {SemanticLocation} from '../../semantic-visibility';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
@@ -97,5 +97,3 @@ export function createChoicePrompt({
     referenceUnready, relationLocations, matchingDisplays, editCandidate, checkRelationChoice
   };
 }
-
-export type ChoicePrompt = ReturnType<typeof createChoicePrompt>;

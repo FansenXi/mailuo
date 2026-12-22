@@ -1,10 +1,10 @@
 import {useRef, useState} from 'react';
-import {type ComparisonPlace} from '../../comparison-place';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
-import {type ReadingScope, type PreviewReadingPlan} from '../../preview-reading';
-import {type VisitStack} from '../../visit-stack';
+import type {ComparisonPlace} from '../../comparison-place';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {ReadingScope, PreviewReadingPlan} from '../../preview-reading';
+import type {VisitStack} from '../../visit-stack';
 import type {DisplayPick} from '../../spatial/contracts';
-import {type ReadingSession, type ReadingDock, type LayerVisit, type LayerCamera} from './visit-types';
+import type {ReadingSession, ReadingDock, LayerVisit, LayerCamera} from './visit-types';
 import type {Dock} from '../panels/useDockState';
 
 export function useReaderState({dock}: {dock: Dock}){
@@ -39,5 +39,3 @@ export function useReaderState({dock}: {dock: Dock}){
     setExpandedSummary, hierarchyOpen, detailsOpen, showReadingDock, previewEditSnapshot
   };
 }
-
-export type Reader = ReturnType<typeof useReaderState>;

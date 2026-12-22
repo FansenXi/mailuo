@@ -13,9 +13,10 @@ import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';
 import type {WorkspaceActions} from '../useWorkspaceActions';
 import type {ReadingControls} from './createReadingControls';
+import {RemoveDisplayButton} from '../canvas/DisplayCommands';
 
 type Inputs =
-  Pick<WorkbenchState, 'catalog' | 'session' | 'reader' | 'layers' | 'selection' | 'searchForm'> &
+  Pick<WorkbenchState, 'clipboard' | 'catalog' | 'session' | 'reader' | 'layers' | 'selection' | 'searchForm'> &
   Pick<WorkspaceModel,
     'readingSelection' | 'catalogLabels' | 'views' | 'selectedItems' | 'travel' | 'readingPlan'
   > &
@@ -32,6 +33,7 @@ export function RecordInspector({
   reader: {comparisonBody, previewReading, expandedSummary, setExpandedSummary},
   layers: {layerWorkspaceMode},
   selection: {selectedNodeRenderId},
+  clipboard: {branchActivity},
   searchForm: {reveal},
   readingSelection: {readingRecord, singleReader, activeRoute, inspection, observation, partner, selectedPeer},
   catalogLabels: {
@@ -52,7 +54,7 @@ export function RecordInspector({
   topicCommands: {showTopicActions, topicTools},
   removal: {optionallyDelete},
   availability: {canReturn, previewTools},
-  canvasCommands: {removeDisplay, canvasEdits},
+  canvasCommands: {canvasEdits},
   recordEditor: {editSelected},
   viewNavigation: {readInView},
   readingControls: {historyInBar, returnDestination, readingHistory},
@@ -95,7 +97,7 @@ export function RecordInspector({
           expanded={previewReading&&selectedNodeRenderId?expandedSummary===selectedNodeRenderId:undefined}
           onExpand={previewReading&&selectedNodeRenderId?open=>setExpandedSummary(open?selectedNodeRenderId:undefined):undefined}
           history={previewTools&&readingHistory}
-          location={showTopicActions&&!reveal&&<>{topicTools.location}{selectedNodeDisplay&&removeDisplay}</>}
+          location={showTopicActions&&!reveal&&<>{topicTools.location}{selectedNodeDisplay&&authoredConfig&&<RemoveDisplayButton blockedBy={branchActivity} onRemove={canvasEdits.remove}/>}</>}
           structure={showTopicActions&&authoredConfig&&topicTools.structureActions(
             <button type="button" className="topic-rename" aria-label="重命名" title="重命名（F2）" aria-keyshortcuts="F2"
               disabled={!canvasEdits.rename} onClick={canvasEdits.rename}>重命名 <kbd>F2</kbd></button>

@@ -2,7 +2,7 @@ import type {AuthoredDisplayConfig, RecordEntity} from '../../../../../packages/
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {workspaceRecord} from '../../workspace';
 import {recordLinks} from '../../RecordReading';
-import {type WritingWindow} from '../../useWritingWindows';
+import type {WritingWindow} from '../../useWritingWindows';
 import type {SourcePage, WritingSession, WritingEdit} from '../../topic-writing';
 import type {CitationLocator} from '../../../../../packages/citation-engine/src/index.js';
 import {applyFieldDraft} from '../../EditorFields';

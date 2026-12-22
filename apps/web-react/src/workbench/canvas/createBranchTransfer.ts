@@ -1,7 +1,7 @@
-import {type CitationPreservingCopyRequest} from '../../../../../packages/workspace-commands/src/index.js';
+import type {CitationPreservingCopyRequest} from '../../../../../packages/workspace-commands/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {getName} from '../../record-labels';
-import {type ProjectCopyPreview} from '../../project-service';
+import type {ProjectCopyPreview} from '../../project-service';
 import {resolveEditSelection} from '../../edit-display-focus';
 import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId} from '../../preview-reading';

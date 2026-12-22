@@ -1,6 +1,6 @@
 import type {SearchBatchGroup} from '../../edit-request';
 import {useRef, useState} from 'react';
-import {type ReadingDock, type TemporaryReveal} from '../reading/visit-types';
+import type {ReadingDock, TemporaryReveal} from '../reading/visit-types';
 
 export function useSearchFormState(){
   const [relationsOnly,setRelationsOnly]=useState(false);
@@ -30,5 +30,3 @@ export function useSearchFormState(){
     pendingRevealFocus
   };
 }
-
-export type SearchForm = ReturnType<typeof useSearchFormState>;

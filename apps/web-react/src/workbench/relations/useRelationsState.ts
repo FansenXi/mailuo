@@ -1,9 +1,9 @@
 import {useRef, useState} from 'react';
 import type {RelationEntity} from '../../../../../packages/core-model/src/index.js';
-import {type Workspace} from '../../workspace';
-import {type RelationChoiceState} from '../../useCanvasTools';
-import {type SemanticDraft} from '../../SemanticEditor';
-import {type ParticipantReviewState} from './participant-review';
+import type {Workspace} from '../../workspace';
+import type {RelationChoiceState} from '../../useCanvasTools';
+import type {SemanticDraft} from '../../SemanticEditor';
+import type {ParticipantReviewState} from './participant-review';
 
 export function useRelationsState(){
   const [relationType,setRelationType]=useState(''),[relRoles,setRelRoles]=useState<Record<string,string[]>>({}),[relationValues,setRelationValues]=useState<Record<string,string>>({});
@@ -34,5 +34,3 @@ export function useRelationsState(){
     activeParticipantReview, setParticipantReview, savingRelation, setSavingRelation, savingRelationRef
   };
 }
-
-export type Relations = ReturnType<typeof useRelationsState>;

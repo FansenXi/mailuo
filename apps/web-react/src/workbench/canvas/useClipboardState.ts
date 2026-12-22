@@ -1,7 +1,7 @@
 import {createEditActivity} from '../../edit-activity';
 import {useRef, useState} from 'react';
-import {type ProjectCopyPreview} from '../../project-service';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {ProjectCopyPreview} from '../../project-service';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 
 export function useClipboardState(){
   const [cutMark,setCutMark]=useState<{session:string;revision:number;viewId:string;initialLayerId:string;nodes:{id:string;name:string;layerName:string;x:number;y:number}[]}>();
@@ -20,5 +20,3 @@ export function useClipboardState(){
     setCopyDisplayIds, copyPlanRef, copyPanelOpen, branchActivity
   };
 }
-
-export type Clipboard = ReturnType<typeof useClipboardState>;

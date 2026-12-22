@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, useState} from 'react';
-import {type SourceFileState} from '../../SourceTextInput';
+import type {SourceFileState} from '../../SourceTextInput';
 import type {Session} from '../project/useSessionState';
 import type {Transitions} from '../navigation/useTransitionsState';
 
@@ -33,5 +33,3 @@ export function useSourcesState({session, transitions}: {session: Session; trans
     editingSource, setEditingSource, editingSourceRef, sourceImport, createSourceButton
   };
 }
-
-export type Sources = ReturnType<typeof useSourcesState>;

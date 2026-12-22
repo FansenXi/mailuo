@@ -101,5 +101,3 @@ export function useBatchEdit({
 
   return {beginSearchBatch, finishSearchBatch, queueSearchBatch};
 }
-
-export type BatchEdit = ReturnType<typeof useBatchEdit>;

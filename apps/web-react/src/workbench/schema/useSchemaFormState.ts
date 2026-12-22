@@ -1,6 +1,6 @@
 import {useRef, useState} from 'react';
-import {type Workspace} from '../../workspace';
-import {type EditableField} from '../../FieldDefinitionEditor';
+import type {Workspace} from '../../workspace';
+import type {EditableField} from '../../FieldDefinitionEditor';
 import {defaultRecordTypeFields} from './initial-fields';
 
 export function useSchemaFormState(){
@@ -18,5 +18,3 @@ export function useSchemaFormState(){
     suppressSchemaReminder, setSuppressSchemaReminder, schemaReview
   };
 }
-
-export type SchemaForm = ReturnType<typeof useSchemaFormState>;

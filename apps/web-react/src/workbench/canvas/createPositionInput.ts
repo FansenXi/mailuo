@@ -1,5 +1,5 @@
 import type {SinglePositionIntent} from '../../edit-request';
-import {type LiveInputReceipt} from '../../live-input-coordinator';
+import type {LiveInputReceipt} from '../../live-input-coordinator';
 import {ProjectEditOutcomeError} from '../../project-service';
 import {authoredLayerLayoutMode, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';

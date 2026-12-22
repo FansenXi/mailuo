@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import {type HandoffHandle, type CanvasCreationHandle, type CanvasCreateDraft} from '../../CanvasCreationSession';
+import type {HandoffHandle, CanvasCreationHandle, CanvasCreateDraft} from '../../CanvasCreationSession';
 
 export function useCreationState(){
   const [canvasCreateDraft,setCanvasCreateDraftValue]=useState<CanvasCreateDraft>();
@@ -14,5 +14,3 @@ export function useCreationState(){
     creationHandoff, creationSession, canvasCreateDraftRef, recordCreationLayer, setRecordCreationLayer
   };
 }
-
-export type Creation = ReturnType<typeof useCreationState>;

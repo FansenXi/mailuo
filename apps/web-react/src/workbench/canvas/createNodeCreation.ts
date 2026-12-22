@@ -1,8 +1,8 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {type CanvasNodeTarget} from '../../../../../packages/workspace-commands/src/canvas-node-create.js';
-import {type Workspace} from '../../workspace';
-import {type LiveInputReceipt} from '../../live-input-coordinator';
-import {type CanvasCreateDraft} from '../../CanvasCreationSession';
+import type {CanvasNodeTarget} from '../../../../../packages/workspace-commands/src/canvas-node-create.js';
+import type {Workspace} from '../../workspace';
+import type {LiveInputReceipt} from '../../live-input-coordinator';
+import type {CanvasCreateDraft} from '../../CanvasCreationSession';
 import {AUTHORED_DISPLAY_KEY, readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {CanvasBlankCreation} from '../../spatial/contracts';
 import type {WorkbenchState} from '../useWorkbenchState';
@@ -103,5 +103,3 @@ export function createNodeCreation({
 
   return {canvasCreationTarget, blankCreation, commitCanvasNode, layerForCreation};
 }
-
-export type NodeCreation = ReturnType<typeof createNodeCreation>;

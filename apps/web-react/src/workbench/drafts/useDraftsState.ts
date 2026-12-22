@@ -34,5 +34,3 @@ export function useDraftsState(){
     continueDraft, requestDraftAction
   };
 }
-
-export type Drafts = ReturnType<typeof useDraftsState>;

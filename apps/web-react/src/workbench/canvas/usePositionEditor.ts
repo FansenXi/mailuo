@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {type WorkspaceViewEdit} from '../../workspace';
+import type {WorkspaceViewEdit} from '../../workspace';
 import {authoredNodeHeading, authoredNodeLabel} from '../../authored-node-styles';
 import {authoredLayerLayoutMode} from '../../../../../packages/view-engine/src/index.js';
 import type {CanvasPlacement} from '../../spatial/contracts';
@@ -80,5 +80,3 @@ export function usePositionEditor({
     placement, changeNodePosition
   };
 }
-
-export type PositionEditor = ReturnType<typeof usePositionEditor>;

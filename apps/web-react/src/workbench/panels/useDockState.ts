@@ -3,7 +3,7 @@ import {useEditorLayout} from '../../WorkspacePanels';
 import {useWritingWindows} from '../../useWritingWindows';
 import {useReducedMotion} from '../../spatial/motion-config';
 import {useWorkbenchShortcuts} from '../../useWorkbenchShortcuts';
-import {type ReadingDock} from '../reading/visit-types';
+import type {ReadingDock} from '../reading/visit-types';
 import type {Session} from '../project/useSessionState';
 
 export function useDockState({session}: {session: Session}){

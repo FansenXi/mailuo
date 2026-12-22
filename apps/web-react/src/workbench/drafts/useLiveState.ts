@@ -1,7 +1,7 @@
 import {useLiveEdits} from '../../useLiveEdits';
 import {useRef} from 'react';
-import {type Workspace} from '../../workspace';
-import {type LiveInputReceipt} from '../../live-input-coordinator';
+import type {Workspace} from '../../workspace';
+import type {LiveInputReceipt} from '../../live-input-coordinator';
 import type {Session} from '../project/useSessionState';
 import type {Dock} from '../panels/useDockState';
 
@@ -28,5 +28,3 @@ export function useLiveState({session, dock}: {session: Session; dock: Dock}){
     pendingBannerItems, hasBatchPositionDraft
   };
 }
-
-export type Live = ReturnType<typeof useLiveState>;

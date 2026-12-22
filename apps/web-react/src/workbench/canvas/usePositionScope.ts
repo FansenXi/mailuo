@@ -1,6 +1,6 @@
 import {batchPositionDraftKey} from '../../edit-recovery';
 import {useEffect} from 'react';
-import {type EditorDraftOwner} from '../../editor-draft-coordinator';
+import type {EditorDraftOwner} from '../../editor-draft-coordinator';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {Views} from '../layers/useViews';
 
@@ -38,5 +38,3 @@ export function usePositionScope({
 
   return {positionOwner, canPositionBatch, batchPositionOpen};
 }
-
-export type PositionScope = ReturnType<typeof usePositionScope>;

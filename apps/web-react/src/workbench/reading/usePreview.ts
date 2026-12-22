@@ -5,7 +5,7 @@ import {layerReadingBand} from '../../layer-input-mode';
 import {readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import {overviewReading, hasReadingStack, nodeDisplayRenderId, type ReadingScope} from '../../preview-reading';
 import {emptyVisits} from '../../visit-stack';
-import {type PreviewEditTarget} from '../navigation/selection-types';
+import type {PreviewEditTarget} from '../navigation/selection-types';
 import {workspaceViewScope} from '../project/view-scope';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
@@ -187,5 +187,3 @@ export function usePreview({
 
   return {locateSharedRecord, setPreviewMode};
 }
-
-export type Preview = ReturnType<typeof usePreview>;

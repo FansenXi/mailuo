@@ -1,10 +1,10 @@
 import {useRef, useState} from 'react';
-import {type GraphDeletion} from '../../../../../packages/workspace-commands/src/index.js';
+import type {GraphDeletion} from '../../../../../packages/workspace-commands/src/index.js';
 import {
   type ProjectDisplayDeletionPreview, type ProjectRecordsDeletionPreview, type ProjectRecordDeletionPreview,
   type ProjectRelationDeletionPreview
 } from '../../project-service';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {useCanvasDialogFocus} from '../../useCanvasDialogFocus';
 
 export function useDeletionState(){
@@ -25,5 +25,3 @@ export function useDeletionState(){
     selectionDeleteBusy, selectionConfirmation, deletionConfirmation
   };
 }
-
-export type Deletion = ReturnType<typeof useDeletionState>;

@@ -1,9 +1,9 @@
 import {useLayoutEffect, useMemo} from 'react';
 import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/src/index.js';
-import {type Workspace} from '../../workspace';
+import type {Workspace} from '../../workspace';
 import {collectRelationEvidence} from '../../RelationDetails';
 import {restoreComparison} from '../../comparison-place';
-import {type InspectSelection} from '../../InspectPanel';
+import type {InspectSelection} from '../../InspectPanel';
 import {canvasReading, nodeDisplayRenderId, relationDisplayRenderId} from '../../preview-reading';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';

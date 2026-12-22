@@ -1,7 +1,7 @@
 import type {ChangeEvent} from 'react';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import type {ProjectPickerHandle} from '../../project-file-adapter';
-import {type ProjectDestination} from '../../ProjectExitDialog';
+import type {ProjectDestination} from '../../ProjectExitDialog';
 import {ProjectClient} from '../../project-client';
 import {editFailureMessage} from './failures';
 import type {WorkbenchState} from '../useWorkbenchState';

@@ -141,5 +141,3 @@ export function useActiveLayer({
 
   return {applyAuthoringLayer, selectAuthoringLayer};
 }
-
-export type ActiveLayer = ReturnType<typeof useActiveLayer>;

@@ -1,6 +1,6 @@
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {type EditorDraftOwner} from '../../editor-draft-coordinator';
-import {type Mode, type ModeContinuation} from './selection-types';
+import type {EditorDraftOwner} from '../../editor-draft-coordinator';
+import type {Mode, ModeContinuation} from './selection-types';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {PositionInput} from '../canvas/createPositionInput';

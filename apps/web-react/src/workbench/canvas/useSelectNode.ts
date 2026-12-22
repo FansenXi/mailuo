@@ -3,7 +3,7 @@ import {sameValue} from '../../../../../packages/workspace-commands/src/value-eq
 import {workspaceHas} from '../../workspace';
 import {inspectAuthoredDisplay, updateCanvasSelection} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, readingContextOf} from '../../preview-reading';
-import {type SelectOptions} from '../navigation/selection-types';
+import type {SelectOptions} from '../navigation/selection-types';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';

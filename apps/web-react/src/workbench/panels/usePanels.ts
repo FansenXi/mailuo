@@ -1,6 +1,6 @@
 import {useLayoutEffect} from 'react';
 import {useWorkspacePanel} from '../../WorkspacePanels';
-import {type WritingWindow} from '../../useWritingWindows';
+import type {WritingWindow} from '../../useWritingWindows';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 

@@ -31,5 +31,3 @@ export function useSessionSync({
 
   return {reviewId, setReviewId};
 }
-
-export type SessionSync = ReturnType<typeof useSessionSync>;

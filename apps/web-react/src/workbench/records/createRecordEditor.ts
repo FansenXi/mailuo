@@ -140,5 +140,3 @@ export function createRecordEditor({
     createRecord, createRecordOnEnter, resumeFieldOnEnter, startNewRecord, resetRecordForm, editSelected
   };
 }
-
-export type RecordEditor = ReturnType<typeof createRecordEditor>;

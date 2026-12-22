@@ -38,5 +38,3 @@ export function useSourceIndex({
 
   return {catalogTarget, sourceCatalog, catalogVersions};
 }
-
-export type SourceIndex = ReturnType<typeof useSourceIndex>;

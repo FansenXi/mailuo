@@ -21,5 +21,3 @@ export function useRecordsState(){
     createRecordButton
   };
 }
-
-export type Records = ReturnType<typeof useRecordsState>;

@@ -6,6 +6,15 @@ import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';
 import type {WorkspaceActions} from '../useWorkspaceActions';
+import type {EditActivity} from '../../edit-activity';
+
+export function RemoveDisplayButton({blockedBy,onRemove}:{blockedBy:EditActivity;onRemove?:()=>void}){
+  return <GuardedButton blockedBy={blockedBy} type="button" className="zoom-chip destructive-action"
+      title="移除选中显示（Delete / Backspace）" aria-keyshortcuts="Delete Backspace"
+      disabled={!onRemove} onClick={onRemove}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8h6"/></svg>移除选中显示
+    </GuardedButton>;
+}
 
 type Inputs =
   Pick<WorkbenchState,
@@ -40,7 +49,7 @@ export function DisplayCommands({
   modeSwitch: {changeMode},
   positionEditor: {selectedStyleNode},
   branchTransfer: {openLayerCopy},
-  canvasCommands: {canvasEdits, removeDisplay},
+  canvasCommands: {canvasEdits},
   contents: {selectionSize, similarGroups, chooseSimilarDisplay},
   availability: {hasContextRestoreDraft},
   compare: {captureFusionSelection},
@@ -65,7 +74,7 @@ export function DisplayCommands({
       if(!captureFusionSelection(items,session,viewId)){setNotice('请选择同一图层中两个不同对象的具体显示。');return;}
     })()}>比较并融合</button>}
     {displayActions}
-    {removeDisplay}
+    {authoredConfig&&<RemoveDisplayButton blockedBy={branchActivity} onRemove={canvasEdits.remove}/>}
     {canPositionBatch&&<button type="button" className="zoom-chip" aria-expanded={batchPositionOpen}
       aria-controls={batchPositionOpen?'batch-position-editor':undefined}
       onClick={()=>setBatchPositionOpen(value=>!value)}>移动选中节点</button>}
@@ -84,7 +93,7 @@ export function DisplayCommands({
         onClick={()=>setNodeStyleOpen(true)}>编辑节点样式</button>}
     </div>
     <div className="display-commands display-removals">
-      {(!selectedNodeDisplay||!showTopicActions)&&removeDisplay}
+      {(!selectedNodeDisplay||!showTopicActions)&&authoredConfig&&<RemoveDisplayButton blockedBy={branchActivity} onRemove={canvasEdits.remove}/>}
       {selectedAppearances<=1&&<button type="button" className="zoom-chip destructive-action" onClick={()=>optionallyDelete({
         type:'record.delete',id:selectedRecord.id,expectedRevision:selectedRecord.revision??0,
       },selectedName||selectedRecord.id)}>

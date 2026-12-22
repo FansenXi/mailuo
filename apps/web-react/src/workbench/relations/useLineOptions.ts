@@ -4,7 +4,7 @@ import {disambiguateOptions, type ReferenceOption} from '../../ReferenceSelect';
 import {directPair, participantNames} from '../../relation-semantic-form';
 import {relationAtDisplay} from '../../semantic-visibility';
 import {referenceText} from '../../record-labels';
-import {type VisibleRelationChoice} from '../../VisibleRelationFinder';
+import type {VisibleRelationChoice} from '../../VisibleRelationFinder';
 import {relationDisplayRenderId} from '../../preview-reading';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';

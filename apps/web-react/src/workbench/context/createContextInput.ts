@@ -3,7 +3,7 @@ import {contextSaveProposal} from '../../workspace';
 import {changedInputPaths, mergeLiveInput, type LiveInputReceipt} from '../../live-input-coordinator';
 import {inspectLiveContextPin, type LiveContextPin} from '../../live-context-pin';
 import {ProjectEditOutcomeError} from '../../project-service';
-import {type ResearchContextDocument} from '../../../../../packages/context-engine/src/index.js';
+import type {ResearchContextDocument} from '../../../../../packages/context-engine/src/index.js';
 import {editFailureMessage} from '../project/failures';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
@@ -105,5 +105,3 @@ export function createContextInput({
 
   return {queueContextPin, contextChangedPaths, queueContextEdit};
 }
-
-export type ContextInput = ReturnType<typeof createContextInput>;

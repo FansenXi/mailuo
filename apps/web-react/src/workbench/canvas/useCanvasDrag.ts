@@ -4,7 +4,7 @@ import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/in
 import type {CanvasNodeDrag} from '../../spatial/contracts';
 import {editFailureMessage} from '../project/failures';
 import {workspaceViewScope} from '../project/view-scope';
-import {type Point} from './coordinates';
+import type {Point} from './coordinates';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 
@@ -15,7 +15,7 @@ type Inputs =
   > &
   Pick<WorkspaceModel, 'authoredScene' | 'views' | 'history' | 'tools'>;
 
-export function createDrag({
+export function useCanvasDrag({
   selection: {canvasSelectionRef, replaceSelection},
   session: {ws, latestWorkspace, cacheKeyRef, projectWriteContext, projectReadOnly},
   feedback: {setNotice},
@@ -148,5 +148,3 @@ export function createDrag({
 
   return {canvasNodeDrag};
 }
-
-export type Drag = ReturnType<typeof createDrag>;

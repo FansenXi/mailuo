@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import {type ReadingScope} from '../../preview-reading';
+import type {ReadingScope} from '../../preview-reading';
 import type {SpatialHandle, CameraStateSnapshot as SpatialCameraSnapshot} from '../../spatial/contracts';
 
 export function useViewportState(){
@@ -21,5 +21,3 @@ export function useViewportState(){
     setSpatialReady, openEditingView, topicCanvas, displayReveal
   };
 }
-
-export type Viewport = ReturnType<typeof useViewportState>;

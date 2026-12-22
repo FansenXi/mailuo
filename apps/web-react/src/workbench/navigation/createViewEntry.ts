@@ -1,4 +1,4 @@
-import {type Workspace} from '../../workspace';
+import type {Workspace} from '../../workspace';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 

@@ -1,7 +1,7 @@
 import {useCanvasSelection} from '../../useCanvasSelection';
 import {useRef, useState} from 'react';
 import type {FieldDefinition} from '../../../../../packages/core-model/src/index.js';
-import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
+import type {CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 
 export function useSelectionState(){
   const {canvasSelection,canvasSelectionRef,replaceSelection,selectRecordId,selected,selectedNodeRenderId}=useCanvasSelection();
@@ -18,5 +18,3 @@ export function useSelectionState(){
     selectedRecordRef, linkPick, setLinkPick, canvasSelectionScope, canvasRename, setCanvasRename
   };
 }
-
-export type Selection = ReturnType<typeof useSelectionState>;

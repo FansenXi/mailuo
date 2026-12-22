@@ -1,4 +1,4 @@
-import {type GraphDeletion} from '../../../../../packages/workspace-commands/src/index.js';
+import type {GraphDeletion} from '../../../../../packages/workspace-commands/src/index.js';
 import {roleLabel} from '../../../../../packages/presentation-engine/src/role-label.js';
 import {referenceText} from '../../record-labels';
 import {ProjectEditOutcomeError} from '../../project-service';
@@ -135,5 +135,3 @@ export function createRemoval({
 
   return {optionallyDelete, confirmDeletion, removeSelectedBranch};
 }
-
-export type Removal = ReturnType<typeof createRemoval>;

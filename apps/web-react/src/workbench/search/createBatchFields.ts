@@ -46,5 +46,3 @@ export function createBatchFields({
     listBatch, invalidListBatch, listSources, listSourceLabel
   };
 }
-
-export type BatchFields = ReturnType<typeof createBatchFields>;

@@ -12,5 +12,3 @@ export function useStylesState(){
     nodeHistoryDraft, setNodeHistoryDraft, requestedStyle, setRequestedStyle
   };
 }
-
-export type Styles = ReturnType<typeof useStylesState>;

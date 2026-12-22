@@ -22,5 +22,3 @@ export function useProjectMenu({
 
   return {projectName};
 }
-
-export type ProjectMenu = ReturnType<typeof useProjectMenu>;
