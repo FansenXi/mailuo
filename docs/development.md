@@ -28,7 +28,7 @@ npm start
 | [编辑操作](../apps/web-react/src/workbench/useEditOperations.ts) | 连接字段输入、拖动、关系选择和项目会话 | [批量移动](../apps/web-react/src/workbench/canvas/createBatchPosition.ts)在提交前核对选区 |
 | [跨面板操作](../apps/web-react/src/workbench/useWorkspaceActions.ts) | 协调多个编辑器参与的操作 | [搜索定位](../apps/web-react/src/workbench/search/useSearchSelection.ts)处理未完成的输入并定位具体显示 |
 
-[空间画布](../apps/web-react/src/spatial/interaction/SpatialCanvas.tsx)组装渲染层。[手势](../apps/web-react/src/spatial/interaction/useCanvasGestures.ts)负责绑定和释放输入事件，[阅读相机](../apps/web-react/src/spatial/interaction/useReadingCamera.ts)决定目标取景，[帧发布](../apps/web-react/src/spatial/interaction/useFramePublication.ts)在新视图实际绘出后更新可交互状态。拾取、关系编号和导出共用[标签坐标](../apps/web-react/src/spatial/interaction/label-contracts.ts)。
+[空间画布](../apps/web-react/src/spatial/interaction/SpatialCanvas.tsx)组装渲染层。[手势](../apps/web-react/src/spatial/interaction/useCanvasGestures.ts)负责绑定和释放输入事件，[阅读相机](../apps/web-react/src/spatial/interaction/useReadingCamera.ts)选择要看的节点和图层。[取景计算](../apps/web-react/src/spatial/interaction/camera-framing.ts)根据锚点、画幅和遮挡求出距离与平移量，[相机控制器](../apps/web-react/src/spatial/interaction/CameraRig.ts)执行移动。[帧发布](../apps/web-react/src/spatial/interaction/useFramePublication.ts)在新视图实际绘出后更新可交互状态。拾取、关系编号和导出共用[标签坐标](../apps/web-react/src/spatial/interaction/label-contracts.ts)。
 
 ## 一次编辑经过的模块
 
@@ -38,6 +38,8 @@ npm start
 4. 浏览器和桌面端共用[编辑契约](../apps/web-react/src/project-edit-contracts.ts)。[项目客户端](../apps/web-react/src/project-service.ts)在直接提交前[核对工作区](../apps/web-react/src/project-edit-baseline.ts)，将请求与[原始预览](../apps/web-react/src/project-edit-plans.ts)绑定。正常提交和回执恢复共用[结果核对](../apps/web-react/src/project-edit-verification.ts)。
 5. 浏览器、桌面端与 [CLI、MCP](../tools/project-client/README.md) 共用[本机项目服务](../tools/local-project-server.mjs)。[会话管理](../tools/local-project-authority.mjs)在队列内核对版本和权限，再分派[记录](../tools/project-record-previews.mjs)、[关系](../tools/project-relation-previews.mjs)、[视图](../tools/project-view-previews.mjs)或[内容与类型](../tools/project-content-previews.mjs)预览。[预览存储](../tools/project-preview-store.mjs)按客户端和操作保留有效预览，提交时由[工作区命令](../packages/workspace-commands/src/)重新核对基准版本。
 6. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)根据共享记录、关系和当前视图生成画面。
+
+[历史会话](../packages/workspace-commands/src/workspace-history.ts)负责预演、提交和恢复。[历史状态校验](../packages/workspace-commands/src/history-state.ts)检查操作、撤销链和重做链。[回执索引](../packages/workspace-commands/src/history-receipts.ts)处理重复请求，只有经过验证并深度冻结的同一组回执才能复用前缀。
 
 [草稿规则](../apps/web-react/src/workbench/drafts/createDraftStatus.ts)分别决定能否执行历史操作、替换选区、操作文件，以及退出时是否提示。比如浮窗中未保存的文字需要在退出时保留，但仍允许用户在画布上选中其他记录。修改这些规则时同步核对[草稿组合测试](../tests/runtime/workbench-draft-status.test.mjs)。
 
