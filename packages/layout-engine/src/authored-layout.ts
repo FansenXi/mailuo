@@ -7,7 +7,15 @@ import type {LayoutConstraint} from './local-layout.js';
 import {authoredLayerLayoutMode} from '../../view-engine/src/authored-layer-layout.js';
 
 export type LayoutSettings=Pick<AuthoredDisplayConfig,'layers'|'nodeDisplays'>;
-export type LayoutProjection=Pick<AuthoredGraphProjection,'nodes'|'edges'>;
+// This is the complete input to placement, refinement and worker messages.
+// Restricting types here prevents accidental solver dependencies on a caption,
+// semantic payload or the editor's record and view objects.
+type Node=AuthoredGraphProjection['nodes'][number];
+export interface LayoutProjection {
+  nodes:(Pick<Extract<Node,{kind:'record'}>,'kind'|'renderId'|'layerId'|'nodeDisplayId'>|
+    Pick<Extract<Node,{kind:'aggregate'}>,'kind'|'renderId'|'layerId'|'displayId'|'memberRenderIds'>)[];
+  edges:Pick<AuthoredGraphProjection['edges'][number],'renderId'|'relationId'|'displayId'|'source'|'target'>[];
+}
 
 export type LabelSide='above'|'below'|'left'|'right';
 /** A deterministic label-side decision made by layout; the renderer measures the glyph box. */
@@ -76,8 +84,14 @@ function* layoutSteps(viewId:string,config:LayoutSettings,
   }
   const nodeKey=(id:string)=>JSON.stringify(['authored-layout-node',viewId,id]);
   const hubKey=(id:string)=>JSON.stringify(['authored-layout-hub',viewId,id]);
+  const recordsByLayer=new Map<string,LayoutSettings['nodeDisplays'][number][]>();
+  for(const node of config.nodeDisplays){
+    let group=recordsByLayer.get(node.layerId);
+    if(!group)recordsByLayer.set(node.layerId,group=[]);
+    group.push(node);
+  }
   const automatic=new Set(config.layers.filter(layer=>authoredLayerLayoutMode(layer,
-    config.nodeDisplays.filter(node=>node.layerId===layer.id))==='auto').map(layer=>layer.id));
+    recordsByLayer.get(layer.id)??[])==='auto').map(layer=>layer.id));
   const constrained=(node:AuthoredDisplayConfig['nodeDisplays'][number])=>!!node.position&&!automatic.has(node.layerId);
   const nodeKeys=new Map(config.nodeDisplays.map(node=>[node.id,nodeKey(node.id)]));
   const keysByRenderId=new Map<string,string>();
@@ -99,7 +113,7 @@ function* layoutSteps(viewId:string,config:LayoutSettings,
   // positions use an unrelated origin and are never a valid manual geometry fallback.
   const positions=new Map<string,Position>();
   for(const [layerId,group] of groups){
-    const layerRecords=config.nodeDisplays.filter(node=>node.layerId===layerId);
+    const layerRecords=recordsByLayer.get(layerId)??[];
     if(layerRecords.every(constrained)){
       for(const node of layerRecords)positions.set(nodeKeys.get(node.id)!,node.position!);
       continue;

@@ -87,6 +87,8 @@ test('transferred geometry matches the full local layout with hidden displays, h
   const task=structuredClone(canvasLayoutTask({plan,labels}));
   assert.deepEqual(Object.keys(task).sort(),['config','graph','labels','unitScale','viewId']);
   assert.equal(task.config.layers[1].privateExtension,undefined);
+  assert.deepEqual(Object.keys(task.graph.edges[0]).sort(),['displayId','relationId','renderId','source','target']);
+  assert.ok(task.graph.nodes.every(node=>!('entityId' in node)&&!('viewId' in node)));
   assert.equal(task.config.layers[1].mailuoLayerDepth.depth,-14.3);
   assert.equal(task.config.nodeDisplays[0].position.opaque,undefined);
   for(const box of [...task.labels.nodes.values(),...task.labels.edges.values()])assert.equal(box.text,undefined);
@@ -142,4 +144,22 @@ test('idle preparation uses exactly the committed geometry, never mutates a manu
   assert.equal(channel.prepareAutomatic({plan:actual,labels},layer),undefined);
   channel.close();
   assert.equal(channel.prepareAutomatic(canvas,layer),undefined);
+});
+
+test('worker receives the chosen side of an automatic topic, including after a side change',async()=>{
+  const fixture=JSON.parse(await readFile(new URL('../fixtures/authored-view-two-layers.json',import.meta.url),'utf8'));
+  const snapshot=importPack(fixture).editor.snapshot,view=structuredClone(fixture.views[0]);
+  const config=view.authoredDisplay,layer=config.layers[0];
+  layer.mailuoLayoutMode='auto';
+  const [root,child]=config.nodeDisplays.filter(node=>node.layerId===layer.id);
+  child.mailuoParentDisplayId=root.id;
+  for(const side of ['left','right']){
+    child.mailuoTopicSide=side;
+    let labels;
+    const plan=planAuthoredSpatial({view,snapshot,schema:fixture.schema,measureLabels:value=>labels=value});
+    const task=structuredClone(canvasLayoutTask({plan,labels}));
+    const layout=await solveAuthoredLayout(task);
+    assert.deepEqual(layout,await plan.layout());
+    assert.equal(layout.nodePositions.get(child.id).x<layout.nodePositions.get(root.id).x,side==='left');
+  }
 });

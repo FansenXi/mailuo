@@ -12,7 +12,13 @@ type Pending={id:number;key:string;result:Promise<Outcome>;resolve:(value:Outcom
  * data, label text, style metadata and opaque extension payloads at the port. */
 export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan):AuthoredLayoutTask{
   const {config}=base;
-  const {nodes,edges}=registry.projection;
+  const nodes=registry.projection.nodes.map(node=>{
+    const {kind,renderId,layerId}=node;
+    return kind==='record'?{kind,renderId,layerId,nodeDisplayId:node.nodeDisplayId}:
+      {kind,renderId,layerId,displayId:node.displayId,memberRenderIds:node.memberRenderIds};
+  });
+  const edges=registry.projection.edges.map(({renderId,relationId,displayId,source,target})=>
+    ({renderId,relationId,displayId,source,target}));
   const layers=config.layers.map(layer=>{
     const {id,name,visible,mailuoLayoutMode}=layer;
     const depth='mailuoLayerDepth' in layer?{mailuoLayerDepth:layer.mailuoLayerDepth}:{};

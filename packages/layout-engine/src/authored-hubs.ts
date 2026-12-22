@@ -1,10 +1,10 @@
-import type {AuthoredGraphProjection} from '../../core-model/src/index.js';
+import type {LayoutProjection} from './authored-layout.js';
 import type {Position} from './index.js';
 import {createAuthoredHubPositioner} from '../../view-engine/src/authored-hub-position.js';
 
 /** Each layer has an independent XY frame. Supply every node of the layers
  * being positioned, including hidden nodes and the earlier hubs on each layer. */
-export function placeAuthoredHubs(graph:Pick<AuthoredGraphProjection,'nodes'>,positions:Map<string,Position>):void{
+export function placeAuthoredHubs(graph:Pick<LayoutProjection,'nodes'>,positions:Map<string,Position>):void{
   const layers=new Map<string,{records:Position[];placed:Position[]}>();
   const positioners=new Map<string,ReturnType<typeof createAuthoredHubPositioner>>();
   const recordLayers=new Map<string,string>();

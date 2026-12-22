@@ -7,6 +7,9 @@ import {build} from 'esbuild';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
+  export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
+  export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
+  export {composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
   export {parseWorkspace,materializeWorkspace,createProjectWorkspaceReader,readExchange,selectWorkspaceView} from './apps/web-react/src/workspace.ts';
   export {readCommitReply,CommitWorkspaceText,confirmsEditGroup,snapshotSha256} from './apps/web-react/src/commit-workspace.ts';
@@ -245,4 +248,32 @@ test('full replies and damaged deltas restart from fresh owned data without carr
     assert.equal(spy.mock.callCount(),1);
     spy.mock.restore();
   }
+});
+
+test('a verified row delta reuses only unaffected labels and agrees with a full decode and fresh layout',async()=>{
+  const raw=structuredClone(input);
+  delete raw.views[0].authoredStyles;
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {snapshot,workspace}=await reader.open(baseFor(raw));
+  const initial=api.planCanvas('session',workspace,api.readPanelData(workspace.editor),x=>x,undefined,api.canvasIdentity());
+  const next=structuredClone(raw);
+  next.records[0].fields.name='长标题会改变几何尺寸';
+  const body=new api.CommitWorkspaceText('projection');
+  const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,assert.fail,body);
+  const edited=await reader.consume(reply,body);
+  const live=api.planCanvas('session',edited,api.readPanelData(edited.editor),x=>x,initial,api.canvasIdentity(initial));
+  const rebuilt=await api.parseWorkspace(JSON.stringify(next));
+  const fresh=api.planCanvas('session',rebuilt,api.readPanelData(rebuilt.editor),x=>x);
+  assert.equal(initial.plan.registry.projection,live.plan.registry.projection);
+  let reused=0,updated=0;
+  for(const node of live.plan.registry.projection.nodes)if(node.kind==='record'){
+    const before=initial.plan.registry.referenceLabels.nodes.get(node.renderId);
+    const after=live.plan.registry.referenceLabels.nodes.get(node.renderId);
+    if(node.entityId===raw.records[0].id){assert.notEqual(after,before);updated++;}
+    else{assert.equal(after,before);reused++;}
+  }
+  assert.ok(reused>0&&updated>0);
+  assert.deepEqual(live.labels,fresh.labels);
+  const render=async plan=>api.composeAuthoredCanvasFrame({...plan.base,layout:await plan.layout()},{includeHiddenLayers:true});
+  assert.deepEqual(await render(live.plan),await render(fresh.plan));
 });
