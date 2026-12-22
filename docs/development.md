@@ -17,13 +17,28 @@ npm start
 
 测试时可在启动前将 `MAILUO_SERVICE_ROOT` 指向独立的空目录，避免改动日常项目。将 `MAILUO_SERVICE_PORT` 设为 `0` 可由系统分配端口。
 
+## 工作区分工
+
+[App](../apps/web-react/src/App.tsx) 选择首页或工作区，组合工具栏、画布和面板。每次渲染按下表顺序组装数据和操作。功能模块声明自己读取的输入，组装函数负责连接它们。
+
+| 入口 | 职责 | 典型改动 |
+| --- | --- | --- |
+| [工作区状态](../apps/web-react/src/workbench/useWorkbenchState.ts) | 保存随工作区存活的会话、选区和草稿 | [记录草稿](../apps/web-react/src/workbench/records/useRecordsState.ts)在关闭面板、切换图层后仍可继续编辑 |
+| [当前视图](../apps/web-react/src/workbench/useWorkspaceModel.ts) | 从工作区和选区计算图层、路径、投影与可用操作 | [阅读范围](../apps/web-react/src/workbench/reading/useReadingPlan.ts)决定哪些显示进入画布 |
+| [编辑操作](../apps/web-react/src/workbench/useEditOperations.ts) | 连接字段输入、拖动、关系选择和项目会话 | [批量移动](../apps/web-react/src/workbench/canvas/createBatchPosition.ts)在提交前核对选区 |
+| [跨面板操作](../apps/web-react/src/workbench/useWorkspaceActions.ts) | 协调多个编辑器参与的操作 | [搜索定位](../apps/web-react/src/workbench/search/useSearchSelection.ts)处理未完成的输入并定位具体显示 |
+
+[空间画布](../apps/web-react/src/spatial/interaction/SpatialCanvas.tsx)组装渲染层。[手势](../apps/web-react/src/spatial/interaction/useCanvasGestures.ts)负责绑定和释放输入事件，[阅读相机](../apps/web-react/src/spatial/interaction/useReadingCamera.ts)决定目标取景，[帧发布](../apps/web-react/src/spatial/interaction/useFramePublication.ts)在新视图实际绘出后更新可交互状态。拾取、关系编号和导出共用[标签坐标](../apps/web-react/src/spatial/interaction/label-contracts.ts)。
+
 ## 一次编辑经过的模块
 
-1. [App](../apps/web-react/src/App.tsx) 连接页面、项目会话和各编辑器。[画布工具](../apps/web-react/src/useCanvasTools.ts)管理选择、移动、建点和连线的互斥状态。空间画布按[取景](../apps/web-react/src/spatial/interaction/canvas-framing.ts)、[投影](../apps/web-react/src/spatial/interaction/canvas-projection.ts)、[拾取](../apps/web-react/src/spatial/interaction/canvas-picking.ts)划分职责，标题测量和绘制共享尺寸规则。
+1. [项目会话](../apps/web-react/src/workbench/project/useSessionState.ts)区分当前显示的视图和已提交的工作区版本。仅切换视图时保留编辑版本。安装提交结果时同步更新版本和工作区引用，后续操作在 React 重绘前也能读到新内容。
 2. [字段表单](../apps/web-react/src/useFieldEdits.ts)处理输入法、校验、焦点和取消。[输入队列](../apps/web-react/src/useLiveEdits.ts)按会话、目标和序号跟踪待写入的值。同一条记录在不同图中的位置分别归各自的显示对象。
 3. [历史管理](../apps/web-react/src/useWorkspaceHistory.ts)接收[命令或已确认的提交计划](../apps/web-react/src/edit-request.ts)，统一处理提交、撤销、重做和工作区更新。回执丢失时，[恢复检查](../apps/web-react/src/edit-recovery.ts)在请求前和接收结果前核对会话、选区、草稿及输入序号。用户在等待时继续输入，旧回执无权清空新草稿。
 4. 桌面、浏览器和 [CLI、MCP](../tools/project-client/README.md) 共用[本机项目服务](../tools/local-project-server.mjs)。[请求校验](../tools/project-edit-requests.mjs)和[操作规划](../tools/project-edit-plans.mjs)生成待提交变更，[会话管理](../tools/local-project-authority.mjs)检查版本并提交。[工作区命令](../packages/workspace-commands/src/)通过公共入口导出，内部模块直接依赖各命令的实现。
 5. [项目文件](../packages/project-files/README.md)负责读写、冲突检查和备份。[数据包](../packages/package-io/src/)负责工作区导入和关系重建。[视图](../packages/view-engine/src/)保存图层和显示选择，[投影](../packages/projection-engine/src/)根据共享记录、关系和当前视图生成画面。
+
+[草稿规则](../apps/web-react/src/workbench/drafts/createDraftStatus.ts)分别决定能否执行历史操作、替换选区、操作文件，以及退出时是否提示。比如浮窗中未保存的文字需要在退出时保留，但仍允许用户在画布上选中其他记录。修改这些规则时同步核对[草稿组合测试](../tests/runtime/workbench-draft-status.test.mjs)。
 
 ## 验证
 
