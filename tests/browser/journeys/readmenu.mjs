@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {waitForPresentedView} from './linked.mjs';
 import {settle} from '../authoring/files.mjs';
 
 export async function run({page,step,openProject,dir,width}){
@@ -31,11 +32,7 @@ export async function run({page,step,openProject,dir,width}){
   }
   async function finish(next,n){
     assert.equal(await picker.inputValue(),next);
-    await page.waitForFunction(total=>{
-      const canvas=document.querySelector('.spatial-canvas-host canvas');
-      return canvas&&!canvas.closest('[inert]')&&!document.querySelector('.spatial-presentation-wait,.canvas-frame > .spatial-loading')&&
-        window.__spatialDebug?.diagnose().nodes.filter(n=>n.kind==='record'&&n.frame?.visible).length===total;
-    },n);
+    await waitForPresentedView(page,n);
     await settle(page);
     const frames=await page.evaluate(()=>{const frames=window.menuFrames;delete window.menuFrames;return frames;});
     observations.push({next,total:n,frames});

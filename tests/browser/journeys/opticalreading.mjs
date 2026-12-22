@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {waitForPresentedView} from './linked.mjs';
 import {settle} from '../authoring/files.mjs';
 
 export async function run({page,step,button,openProject}){
@@ -76,16 +77,22 @@ export async function run({page,step,button,openProject}){
     assert.equal(await line.count(),0);
   });
   const back=button('返回上一视点');
-  await step('返回未选中记录的原图总览，不替读者指定记录',async()=>{
-    await page.getByText('来路 2',{exact:true}).waitFor({timeout:3800});
-    await back.click();await settle(page);
+  async function checkOverview(){
+    await waitForPresentedView(page,69);
     assert.equal(await view.inputValue(),next);
     assert.equal(await reader.isVisible(),false);
+    assert.equal(await page.locator('.spatial-label[data-selected=true]').count(),0);
+  }
+  await step('返回未选中记录的原图总览，不替读者指定记录',async()=>{
+    await page.getByText('来路 2',{exact:true}).waitFor({timeout:3800});
+    await back.click();
+    await checkOverview();
   });
   await step('从总览续读，再沿来路返回最初的视图',async()=>{
     await resume();
-    assert.equal(await view.inputValue(),next);assert.equal(await reader.isVisible(),false);
-    await button('沿来路返回').click({timeout:4000});await settle(page);
+    await checkOverview();
+    await button('沿来路返回').click({timeout:4000});
+    await waitForPresentedView(page,52);
     assert.equal(await view.inputValue(),start);
   });
 }

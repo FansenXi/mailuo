@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 export const gravity='用引力解释天体运动',printing='1686 年呈交与印刷决定',halley='埃德蒙·哈雷';
 export const letter='哈雷致牛顿：报告呈交和印刷决定';
 
+// A view picker can already show the destination while the previous
+// WebGL frame is still visible. Wait for the destination to accept input.
+export async function waitForPresentedView(page,expectedRecords){
+  await page.waitForFunction(total=>{
+    const canvas=document.querySelector('.spatial-canvas-host canvas');
+    if(!canvas||canvas.closest('[inert]')||
+      document.querySelector('.spatial-presentation-wait,.canvas-frame > .spatial-loading,.canvas-frame[data-projection-pending=true]'))
+      return false;
+    const debug=window.__spatialDebug;
+    return debug?.snapshot()?.animating===false&&
+      debug.diagnose().nodes.filter(node=>node.kind==='record'&&node.frame?.visible).length===total;
+  },expectedRecords);
+}
+
 // In a zoomed view the HUD counts record centres inside the canvas. Check
 // that number independently from the full scene count after camera motion.
 export async function viewportCount(page,total){
