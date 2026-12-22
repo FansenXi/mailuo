@@ -41,7 +41,10 @@ import {createWriterActions} from './writing/createWriterActions';
 import {useTopicCommands} from './canvas/useTopicCommands';
 import {createBranchTransfer} from './canvas/createBranchTransfer';
 import {useWriterWindows} from './writing/useWriterWindows';
-import {useCanvasCommands} from './canvas/useCanvasCommands';
+import {createCanvasAccess} from './canvas/createCanvasAccess';
+import {createCanvasCommands} from './canvas/createCanvasCommands';
+import {createCanvasRename} from './records/createCanvasRename';
+import {useCanvasFocus} from './canvas/useCanvasFocus';
 
 export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel, edits: EditOperations){
   const {
@@ -115,7 +118,9 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     searchForm, transitions, live, session, selection, drafts, positions, positionScope, positionInput
   });
   const selectNode = useSelectNode({
-    transitions, relations, session, selection, positions, feedback, searchForm, layers, reader, viewport, lineSelection, deletion, catalogLabels, tools, history, views, authoredScene, readingPlan, layerFocus, linkDrawing, visits, relationEditor, selectionGuard
+    transitions, relations, session, selection, positions, feedback, searchForm, layers, reader, viewport,
+    lineSelection, deletion, catalogLabels, tools, history, views, authoredScene, readingPlan, layerFocus,
+    linkDrawing, visits, relationEditor, selectionGuard
   });
   const zoomTravel = createZoomTravel({
     layers, viewport, readingSelection, views, travel, selectedItems, readingPlan, authoredScene, visits,
@@ -137,7 +142,8 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     readingSelection, history, tools, positionScope, positionInput, modeSwitch, viewEntry, visits
   });
   const fieldRecovery = createFieldRecovery({
-    feedback, live, session, selection, creation, records, relations, sources, drafts, transitions, draftActions, fields, sourceEditor, relationEditor
+    feedback, live, session, selection, creation, records, relations, sources, drafts, transitions,
+    draftActions, fields, sourceEditor, relationEditor
   });
   const batchRecovery = createBatchRecovery({
     feedback, live, selection, searchForm, transitions
@@ -152,17 +158,21 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     feedback, selection, layers, styles, transitions, viewport, lineSelection
   });
   const recoveryActions = useRecoveryActions({
-    feedback, live, session, selection, drafts, history, tools, modeSwitch, viewNavigation, fieldRecovery, batchRecovery, positionRecovery, contextRecovery, layerRecovery
+    feedback, live, session, selection, drafts, history, tools, modeSwitch, viewNavigation, fieldRecovery,
+    batchRecovery, positionRecovery, contextRecovery, layerRecovery
   });
   const contextNavigation = useContextNavigation({
     research, viewport, selection, session, live, feedback, drafts, contextProjection, views, scene,
     authoredScene, modeSwitch, selectNode, viewNavigation
   });
   const searchReveal = useSearchReveal({
-    searchForm, feedback, session, selection, viewport, lineSelection, research, authoredScene, scene, inspectLine, finder, contextNavigation
+    searchForm, feedback, session, selection, viewport, lineSelection, research, authoredScene, scene,
+    inspectLine, finder, contextNavigation
   });
   const searchSelection = useSearchSelection({
-    searchForm, reader, dock, transitions, feedback, live, session, selection, viewport, creation, layers, catalog, views, catalogLabels, authoredScene, tools, history, readingPlan, scene, layerFocus, finder, selectNode, selectionGuard, searchReveal
+    searchForm, reader, dock, transitions, feedback, live, session, selection, viewport, creation, layers,
+    catalog, views, catalogLabels, authoredScene, tools, history, readingPlan, scene, layerFocus, finder,
+    selectNode, selectionGuard, searchReveal
   });
   const readingActions = useReadingActions({
     session, catalog, selection, research, viewport, reader, lineSelection, layers, feedback, searchForm, dock,
@@ -189,10 +199,15 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     authoredScene, tools, catalogLabels, views, selectedItems, readingPlan, readingSelection, citations,
     positionEditor, modeSwitch, recordSelection, availability, panels
   });
+  const canvasAccess = createCanvasAccess({
+    session, transitions, layers, files, lineSelection, relations, deletion, drafts, live, selection,
+    viewport, views, tools, catalogLabels, readingSelection, history, draftStatus, authoredScene,
+    availability
+  });
   const topicCommands = useTopicCommands({
-    transitions, drafts, live, session, viewport, files, relations, clipboard, selection, lineSelection,
-    catalog, feedback, layers, history, authoredScene, tools, catalogLabels, views, readingPlan, draftStatus,
-    readingSelection, modeSwitch, recordSelection, inspectLine, availability, recoveryActions
+    transitions, drafts, live, session, viewport, clipboard, selection, catalog, feedback, layers, history,
+    catalogLabels, views, readingPlan, draftStatus, modeSwitch, recordSelection, inspectLine,
+    recoveryActions, canvasAccess
   });
   const branchTransfer = createBranchTransfer({
     session, selection, clipboard, feedback, files, layers, live, catalog, views, history, authoredScene,
@@ -202,11 +217,18 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     layers, transitions, session, selection, dock, catalog, drafts, views, catalogLabels, selectedItems,
     history, topicCommands, writerActions, panels, recoveryActions
   });
-  const canvasCommands = useCanvasCommands({
-    session, transitions, layers, files, creation, searchForm, styles, clipboard, fusion, lineSelection,
-    relations, deletion, drafts, live, research, selection, viewport, reader, feedback, catalog, views, tools,
-    catalogLabels, readingSelection, history, draftStatus, authoredScene, layerFocus, removeSelection,
-    topicCommands, branchTransfer
+  const canvasRename = createCanvasRename({
+    session, layers, clipboard, selection, feedback, catalog, views, history
+  });
+  const canvasCommands = createCanvasCommands({
+    transitions, layers, searchForm, clipboard, lineSelection, selection, viewport, reader, authoredScene,
+    layerFocus, removeSelection, topicCommands, branchTransfer, canvasAccess, rename: canvasRename
+  });
+  useCanvasFocus({
+    session, transitions, layers, files, selection, viewport, reader, views, history, authoredScene,
+
+    canEditCanvasSelection: canvasCommands.canEditCanvasSelection,
+    topicDialogOpen: canvasCommands.topicDialogOpen
   });
 
   return {

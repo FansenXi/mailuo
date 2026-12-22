@@ -43,6 +43,10 @@ npm start
 
 [草稿规则](../apps/web-react/src/workbench/drafts/createDraftStatus.ts)分别决定能否执行历史操作、替换选区、操作文件，以及退出时是否提示。比如浮窗中未保存的文字需要在退出时保留，但仍允许用户在画布上选中其他记录。修改这些规则时同步核对[草稿组合测试](../tests/runtime/workbench-draft-status.test.mjs)。
 
+[切换选区](../apps/web-react/src/workbench/navigation/createSelectionGuard.ts)时，画布与搜索共用同一套草稿确认和过期检查。等待写入期间切换项目、改选同一记录的另一处显示或发起新搜索，都会使旧请求失效。[恢复协调器](../apps/web-react/src/workbench/drafts/useRecoveryActions.ts)核对回执并决定何时恢复队列。字段、批量编辑、位移、专题和图层各自恢复自己的输入。
+
+[工作区权限](../apps/web-react/src/workbench/project/createAvailability.ts)决定当前图层是否允许编辑。[画布操作条件](../apps/web-react/src/workbench/canvas/createCanvasAccess.ts)在此基础上区分新建主题与修改已有选择。菜单和快捷键使用[同一组命令](../apps/web-react/src/workbench/canvas/createCanvasCommands.ts)。重命名提交前由[记录编辑](../apps/web-react/src/workbench/records/createCanvasRename.ts)复核字段和所选显示，[画布焦点](../apps/web-react/src/workbench/canvas/useCanvasFocus.ts)只在投影就绪、用户还未转向其他控件时恢复。
+
 ## 验证
 
 [编辑器回归](../.github/workflows/mailuo-regression.yml)在拉取请求和主分支推送时运行。内核与浏览器使用独立的构建目录。本地运行时请顺序执行 `npm test` 和 `npm run build:project`，两个命令都会重写 `dist`。浏览器验收失败时保留步骤和截图三天。

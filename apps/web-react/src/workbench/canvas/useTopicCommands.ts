@@ -9,51 +9,40 @@ import type {TopicDraftSnapshot} from '../../topic-draft-queue';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';
-import type {Availability} from '../project/createAvailability';
 import type {RecoveryActions} from '../drafts/useRecoveryActions';
+import type {CanvasAccess} from './createCanvasAccess';
 
-type Inputs =
-  Pick<WorkbenchState,
-    'transitions' | 'drafts' | 'live' | 'session' | 'viewport' | 'files' | 'relations' | 'clipboard' |
-    'selection' | 'lineSelection' | 'catalog' | 'feedback' | 'layers'
-  > &
-  Pick<WorkspaceModel,
-    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'readingPlan' | 'draftStatus' |
-    'readingSelection'
-  > &
-  Pick<EditOperations, 'modeSwitch' | 'recordSelection' | 'inspectLine'> &
-  {availability: Availability; recoveryActions: RecoveryActions};
+type Inputs = Pick<
+  WorkbenchState,
+  'transitions' | 'drafts' | 'live' | 'session' | 'viewport' | 'clipboard' | 'selection' | 'catalog' | 'feedback' | 'layers'
+> &
+  Pick<WorkspaceModel, 'history' | 'catalogLabels' | 'views' | 'readingPlan' | 'draftStatus'> &
+  Pick<EditOperations, 'modeSwitch' | 'recordSelection' | 'inspectLine'> & {
+    recoveryActions: RecoveryActions;
+    canvasAccess: Pick<CanvasAccess, 'canStart' | 'canvasFocusReady' | 'showTopicActions'>;
+  };
 
 export function useTopicCommands({
   transitions: {mode},
-  drafts: {editorDraftDirty, pendingDraftAction},
+  drafts: {editorDraftDirty},
   live: {liveInputs, livePending, hasBatchPositionDraft},
-  session: {
-    draftSession, projectSessionId, ws, revision, externalRevision, latestWorkspace, revisionClock,
-    currentSession, projectReadOnly
-  },
-  viewport: {topicCanvas, spatialReady},
-  files: {projectPreparing},
-  relations: {participantReview, activeRelationRole},
+  session: {draftSession, projectSessionId, ws, revision, latestWorkspace, revisionClock, currentSession},
+  viewport: {topicCanvas},
   clipboard: {branchActivity, cutMark, setCutMark},
   selection: {canvasSelection, canvasSelectionRef, canvasRename},
-  lineSelection: {relationLineChoices},
   catalog: {snapshot},
   feedback: {setNotice},
-  layers: {layerActivity, layerWorkspaceMode},
-  history: {historyOutcome, projectService, historyPending, writingWorkspace, submitEdit},
-  authoredScene: {spatialProjectionPending},
-  tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode, canvasMoveMode, canvasLinkMode},
-  catalogLabels: {empty, selectedRelation, referenceRecordNames, canvasRoleName},
+  layers: {layerActivity},
+  history: {historyOutcome, projectService, writingWorkspace, submitEdit},
+  catalogLabels: {empty, referenceRecordNames, canvasRoleName},
   views: {authoringLayer, viewScopeId, authoredConfig},
   readingPlan: {wholeEditingLayerId},
   draftStatus: {historyDraftBlocked},
-  readingSelection: {activeRoute},
   modeSwitch: {changeMode},
   recordSelection: {selectAuthoredDisplay},
   inspectLine: {relationName},
-  availability: {layerToolsDisabled},
   recoveryActions: {recoverHistoryOutcome},
+  canvasAccess,
 }: Inputs) {
   // Canvas focus is explicit. A clean record form can release its mode for a
   // topic shortcut, while live inputs and uncommitted drafts keep ownership.
@@ -65,8 +54,7 @@ export function useTopicCommands({
       const canvas = topicCanvas.current?.querySelector('canvas');
       return !!canvas && !canvas.closest('[inert]') && canvas.getClientRects().length > 0;
     },
-    canvasFocusReady:
-      spatialReady && !spatialProjectionPending && !projectPreparing && !relationChoiceBusy && !participantReview && !canvasTypeLocked,
+    canvasFocusReady: canvasAccess.canvasFocusReady,
     onLocate: (node) => selectAuthoredDisplay(node, 'explore'),
     activity: branchActivity,
     session: projectSessionId,
@@ -80,24 +68,7 @@ export function useTopicCommands({
     config: authoredConfig,
     revision,
     selection: canvasSelection,
-    enabled:
-      !!ws &&
-      (!!authoredConfig || empty) &&
-      !layerToolsDisabled &&
-      topicMode &&
-      !canvasCreateMode &&
-      !canvasMoveMode &&
-      !historyDraftBlocked &&
-      !historyPending &&
-      !spatialProjectionPending &&
-      !livePending &&
-      !pendingDraftAction &&
-      !hasBatchPositionDraft &&
-      !externalRevision &&
-      !selectedRelation &&
-      !relationLineChoices.length &&
-      !activeRoute &&
-      !activeRelationRole,
+    enabled: canvasAccess.canStart && (!!authoredConfig || empty) && topicMode && !historyDraftBlocked && !hasBatchPositionDraft,
     recordMatchName: (id) => {
       const record = snapshot?.records.get(id);
       if (!record || !ws) return '';
@@ -110,7 +81,10 @@ export function useTopicCommands({
     roleName: canvasRoleName,
     onNotice: setNotice,
     cutSourceId:
-      cutMark?.session === draftSession && cutMark.revision === revision && cutMark.viewId === ws?.view.id && cutMark.nodes.length === 1
+      cutMark?.session === draftSession &&
+      cutMark.revision === revision &&
+      cutMark.viewId === ws?.view.id &&
+      cutMark.nodes.length === 1
         ? cutMark.nodes[0].id
         : undefined,
     clearCut: () => {
@@ -183,10 +157,8 @@ export function useTopicCommands({
     }
     return true;
   }
-  const showTopicActions =
-    !projectReadOnly && layerWorkspaceMode === 'edit' && !activeRoute && !canvasLinkMode && !canvasCreateMode && !canvasMoveMode;
 
-  return {topicMode, leaveRecordForTopic, topicTools, focusTopicCanvas, showTopicActions};
+  return {topicMode, leaveRecordForTopic, topicTools, focusTopicCanvas, showTopicActions: canvasAccess.showTopicActions};
 }
 
 export type TopicCommands = ReturnType<typeof useTopicCommands>;
