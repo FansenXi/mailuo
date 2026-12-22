@@ -47,6 +47,15 @@ export function useCanvasTools(host:ToolHost){
     relationChoiceGeneration.current++;
     setRelationChoice(undefined);
   }
+  function recoverCanvasLink(keepPending:boolean){
+    invalidateRelationChoice();
+    setCanvasTypeChoice(undefined);
+    if(keepPending)return;
+    setCanvasLinkCompletion(undefined);
+    setCanvasLinkStart(undefined);
+    setCanvasLinkRetry(undefined);
+    setCanvasLinkReveal(undefined);
+  }
   function cancelPendingCanvasLink(){
     invalidateRelationChoice();
     typeActivity.cancel();targetActivity.cancel();
@@ -109,6 +118,6 @@ export function useCanvasTools(host:ToolHost){
     canvasLinkRetry,setCanvasLinkRetry,canvasLinkReveal,setCanvasLinkReveal,canvasTypeChoice,setCanvasTypeChoice,
     canvasTypeBusy,canvasTypeLocked,canvasCommitPending,setCanvasCommitPending,canvasTargetChecking,
     canvasLinkCompletion,setCanvasLinkCompletion,relationChoice,setRelationChoice,relationChoiceGeneration,
-    relationChoiceBusy,referenceActivity,typeActivity,targetActivity,invalidateRelationChoice,resetCanvasLink,exitCanvasCreation,
+    relationChoiceBusy,referenceActivity,typeActivity,targetActivity,invalidateRelationChoice, recoverCanvasLink,resetCanvasLink,exitCanvasCreation,
   };
 }

@@ -1,3 +1,8 @@
+import {createFieldRecovery} from './drafts/createFieldRecovery';
+import {createBatchRecovery} from './search/createBatchRecovery';
+import {createPositionRecovery} from './canvas/createPositionRecovery';
+import {createContextRecovery} from './context/createContextRecovery';
+import {createLayerRecovery} from './layers/createLayerRecovery';
 import {createSelectionGuard} from './navigation/createSelectionGuard';
 import {useSearchReveal} from './search/useSearchReveal';
 import type {WorkbenchState} from './useWorkbenchState';
@@ -131,10 +136,23 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     feedback, transitions, live, drafts, positions, records, views, readingPlan, authoredScene, travel,
     readingSelection, history, tools, positionScope, positionInput, modeSwitch, viewEntry, visits
   });
+  const fieldRecovery = createFieldRecovery({
+    feedback, live, session, selection, creation, records, relations, sources, drafts, transitions, draftActions, fields, sourceEditor, relationEditor
+  });
+  const batchRecovery = createBatchRecovery({
+    feedback, live, selection, searchForm, transitions
+  });
+  const positionRecovery = createPositionRecovery({
+    feedback, live, session, positions, selection, records, transitions, positionInput, batchRecovery
+  });
+  const contextRecovery = createContextRecovery({
+    feedback, live, session, research, transitions, contextInput
+  });
+  const layerRecovery = createLayerRecovery({
+    feedback, selection, layers, styles, transitions, viewport, lineSelection
+  });
   const recoveryActions = useRecoveryActions({
-    feedback, live, session, positions, selection, searchForm, research, creation, records, relations, sources,
-    drafts, layers, styles, transitions, viewport, lineSelection, history, tools, draftActions, fields,
-    contextInput, positionInput, modeSwitch, sourceEditor, viewNavigation, relationEditor
+    feedback, live, session, selection, drafts, history, tools, modeSwitch, viewNavigation, fieldRecovery, batchRecovery, positionRecovery, contextRecovery, layerRecovery
   });
   const contextNavigation = useContextNavigation({
     research, viewport, selection, session, live, feedback, drafts, contextProjection, views, scene,

@@ -45,7 +45,7 @@ export function useTools({
     referenceActivity,
     typeActivity,
     targetActivity,
-    invalidateRelationChoice,
+    invalidateRelationChoice, recoverCanvasLink,
     resetCanvasLink,
     exitCanvasCreation,
   } = useCanvasTools({
@@ -65,7 +65,7 @@ export function useTools({
     canvasLinkReveal, setCanvasLinkReveal, canvasTypeChoice, setCanvasTypeChoice, canvasTypeBusy,
     canvasTypeLocked, canvasCommitPending, setCanvasCommitPending, canvasTargetChecking, canvasLinkCompletion,
     setCanvasLinkCompletion, relationChoice, setRelationChoice, relationChoiceGeneration, relationChoiceBusy,
-    referenceActivity, typeActivity, targetActivity, invalidateRelationChoice, resetCanvasLink,
+    referenceActivity, typeActivity, targetActivity, invalidateRelationChoice, recoverCanvasLink, resetCanvasLink,
     exitCanvasCreation
   };
 }
