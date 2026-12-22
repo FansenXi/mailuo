@@ -21,7 +21,7 @@ const suites = new Map([
     'branchpartial', 'fusionchoices', 'roleallocation', 'removal', 'quickdirection', 'layerreuse',
   ]],
   ['sources', [
-    'recordcitation', 'quoteplaces', 'sourcepriority', 'sourcepages', 'pinrestore', 'semanticroundtrip',
+    'recordcitation', 'quoteplaces', 'sourcepriority', 'sourcepages', 'pinrestore', 'semanticroundtrip', 'semanticcreation',
   ]],
   ['projects', [
     'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'productdiagnostics', 'diagnostics',
