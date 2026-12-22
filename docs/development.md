@@ -19,7 +19,7 @@ npm start
 
 ## 工作区分工
 
-[App](../apps/web-react/src/App.tsx) 显示首页时就启动[工作台](../apps/web-react/src/workbench/Workbench.tsx)加载。工作台组合工具栏、画布和面板。每次渲染按下表顺序组装数据和操作。功能模块声明自己读取的输入，组装函数负责连接它们。
+[App](../apps/web-react/src/App.tsx) 显示首页时就启动[工作台](../apps/web-react/src/workbench/Workbench.tsx)加载。模块完成求值后可直接渲染，只有打开项目时模块仍在加载才显示等待画面。生产版[首次操作验收](../tests/browser/journeys/firstopen.mjs)分别检查工作台已就绪和加载中两种情况，核对新建请求只发一次。工作台组合工具栏、画布和面板。每次渲染按下表顺序组装数据和操作。功能模块声明自己读取的输入，组装函数负责连接它们。
 
 | 入口 | 职责 | 典型改动 |
 | --- | --- | --- |

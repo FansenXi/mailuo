@@ -24,7 +24,7 @@ const suites = new Map([
     'recordcitation', 'quoteplaces', 'sourcepriority', 'sourcepages', 'pinrestore', 'semanticroundtrip', 'semanticcreation',
   ]],
   ['projects', [
-    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'productdiagnostics', 'diagnostics',
+    'outlinereuse', 'agentreview', 'readingexport', 'projectnaming', 'firstopen', 'productdiagnostics', 'diagnostics',
     'projectexit', 'chapterscope', 'displaycompat', 'outlineappend',
   ]],
   ['recovery', [
