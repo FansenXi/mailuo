@@ -19,7 +19,9 @@ type Inputs =
     'fusion' | 'lineSelection' | 'relations' | 'deletion' | 'drafts' | 'live' | 'research' | 'selection' |
     'viewport' | 'reader' | 'feedback' | 'catalog'
   > &
-  Pick<WorkspaceModel, 'views' | 'tools' | 'catalogLabels' | 'readingSelection' | 'history' | 'authoredScene'> &
+  Pick<WorkspaceModel,
+    'views' | 'tools' | 'catalogLabels' | 'readingSelection' | 'history' | 'draftStatus' | 'authoredScene'
+  > &
   Pick<EditOperations, 'layerFocus' | 'removeSelection'> &
   {topicCommands: TopicCommands; branchTransfer: BranchTransfer};
 
@@ -35,12 +37,12 @@ export function useCanvasCommands({
   searchForm: {reveal, setSearchPicked},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen, cutMark, branchActivity},
-  fusion: {fusionSelection, fusionDraftDirty},
+  fusion: {fusionSelection},
   lineSelection: {relationLineChoices, clearRelationSelection},
   relations: {activeRelationRole, participantReview},
   deletion: {deletePrompt, selectionDelete},
   drafts: {pendingDraftAction},
-  live: {recoveredLiveDraft, hasBatchPositionDraft, livePending},
+  live: {livePending},
   research: {restoreWriting},
   selection: {
     canvasRename, selectedNodeRenderId, setLinkPick, replaceSelection, canvasSelection, canvasSelectionRef,
@@ -54,9 +56,8 @@ export function useCanvasCommands({
   tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode, relationChoiceBusy, canvasTypeLocked},
   catalogLabels: {selectedRelation},
   readingSelection: {activeRoute},
-  history: {
-    historyOutcome, historyPending, historyDraftBlocked, writingWorkspace, submitEdit, projectService
-  },
+  history: {historyOutcome, historyPending, writingWorkspace, submitEdit, projectService},
+  draftStatus: {selectionDraftBlocked},
   authoredScene: {spatialProjectionPending, authoredCanvas, canvasLayerId},
   layerFocus: {adoptCanvasLayer},
   removeSelection: {previewSelectionDelete},
@@ -68,7 +69,7 @@ export function useCanvasCommands({
   const canEditCanvasSelection=!!ws&&!!authoredConfig&&mode==='explore'&&layerWorkspaceMode==='edit'&&!projectReadOnly&&!projectPreparing&&
     !canvasLinkMode&&!canvasMoveMode&&!canvasCreateMode&&!canvasCreateDraft&&!reveal&&!layerEditorOpen&&!stylePanelOpen&&!nodeStyleOpen&&!copyPanelOpen&&!cutPanelOpen&&
     !fusionSelection&&!selectedRelation&&!relationLineChoices.length&&!activeRoute&&!activeRelationRole&&!deletePrompt&&!selectionDelete&&!pendingDraftAction&&
-    !historyOutcome&&!historyPending&&!historyDraftBlocked&&!recoveredLiveDraft&&!hasBatchPositionDraft&&!fusionDraftDirty&&!externalRevision&&!spatialProjectionPending&&!livePending&&
+    !historyOutcome&&!historyPending&&!selectionDraftBlocked&&!externalRevision&&!spatialProjectionPending&&!livePending&&
     !restoreWriting&&!writingWorkspace.current&&!relationChoiceBusy&&!participantReview&&!canvasTypeLocked&&!canvasRename&&!topicTools.prompt;
   function currentLayerSelection(){
     return projectedLayerSelection(layerWorkspaceMode==='edit'?authoredCanvas.scene?.graph.nodes:undefined,canvasLayerId??undefined);

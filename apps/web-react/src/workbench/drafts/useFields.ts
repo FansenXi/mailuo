@@ -55,6 +55,7 @@ export function useFields({
       }
     },
   });
+
   useEffect(()=>{
     if(!editingSource||liveSourceGroup.current)return;
     const source=snapshot?.sources.get(editingSource.id);if(!source)return;

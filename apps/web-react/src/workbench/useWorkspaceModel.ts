@@ -1,4 +1,5 @@
 import type {WorkbenchState} from './useWorkbenchState';
+import {createDraftStatus} from './drafts/createDraftStatus';
 import {useHistory} from './project/useHistory';
 import {useTools} from './canvas/useTools';
 import {useProjectMenu} from './project/useProjectMenu';
@@ -22,6 +23,7 @@ export function useWorkspaceModel(state: WorkbenchState){
     live, catalog
   } = state;
 
+  const draftStatus = createDraftStatus({drafts, positions, layers, styles, research, live, fusion, dock, creation});
   const history = useHistory({
     positions, research, styles, layers, creation, drafts, session, transitions, records, relations, sources,
     searchForm, live, feedback, fusion, selection, clipboard
@@ -45,7 +47,7 @@ export function useWorkspaceModel(state: WorkbenchState){
   const travel = useTravel({
     session, catalog, searchForm, reader, layers, transitions, styles, clipboard, creation, fusion,
     lineSelection, deletion, drafts, files, live, selection, views, selectedItems, readingPlan, catalogLabels,
-    tools, history
+    tools, history, draftStatus
   });
   const readingSelection = useReadingSelection({
     transitions, layers, clipboard, lineSelection, searchForm, selection, session, catalog, catalogLabels,
@@ -54,7 +56,7 @@ export function useWorkspaceModel(state: WorkbenchState){
   const sourceIndex = useSourceIndex({sources, session, transitions, catalog, catalogLabels});
 
   return {
-    history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
+    draftStatus, history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
     contextProjection, scene, selectedItems, travel, readingSelection, sourceIndex
   };
 }

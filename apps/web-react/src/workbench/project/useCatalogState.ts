@@ -7,11 +7,10 @@ export function useCatalogState({session}: {session: Session}){
   const {ws} = session;
   const [readPanel]=useState(createPanelReader);
   const panelData=ws?readPanel(ws.editor):undefined;
-  const wsSnapshot=panelData?.snapshot;
+  const snapshot=panelData?.snapshot;
   function editorData(current:Workspace){return readPanel(current.editor);}
-  const snapshot=wsSnapshot;
 
-  return {panelData, wsSnapshot, editorData, snapshot};
+  return {panelData, snapshot, editorData};
 }
 
 export type Catalog = ReturnType<typeof useCatalogState>;

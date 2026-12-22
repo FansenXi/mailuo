@@ -15,7 +15,9 @@ type Inputs =
     'searchForm' | 'reader' | 'live' | 'dock' | 'selection' | 'transitions' | 'catalog' | 'schemaForm' |
     'viewport' | 'fusion'
   > &
-  Pick<WorkspaceModel, 'tools' | 'views' | 'authoredScene' | 'catalogLabels' | 'history' | 'readingSelection'> &
+  Pick<WorkspaceModel,
+    'tools' | 'views' | 'authoredScene' | 'catalogLabels' | 'draftStatus' | 'history' | 'readingSelection'
+  > &
   Pick<EditOperations, 'modeSwitch' | 'inspectLine' | 'sourceEditor'> &
   Pick<WorkspaceActions,
     'canvasCommands' | 'topicCommands' | 'layerChanges' | 'availability' | 'recordEditor' | 'searchSelection' |
@@ -49,7 +51,8 @@ export function WorkspaceMenus({
   views: {authoredConfig, authoringLayer, setManageViews},
   authoredScene: {canvasLayerId},
   catalogLabels: {firstNodeForm, empty, fieldReferences, selectedRecord, selectedName},
-  history: {historyDraftBlocked, historyOutcome},
+  draftStatus: {historyDraftBlocked},
+  history: {historyOutcome},
   readingSelection: {singleReader},
   modeSwitch: {changeMode, editTypes},
   inspectLine: {openRelationLine},

@@ -18,7 +18,8 @@ type Inputs =
     'selection' | 'lineSelection' | 'catalog' | 'feedback' | 'layers'
   > &
   Pick<WorkspaceModel,
-    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'readingPlan' | 'readingSelection'
+    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'readingPlan' | 'draftStatus' |
+    'readingSelection'
   > &
   Pick<EditOperations, 'modeSwitch' | 'recordSelection' | 'inspectLine'> &
   {availability: Availability; recoveryActions: RecoveryActions};
@@ -40,14 +41,13 @@ export function useTopicCommands({
   catalog: {snapshot},
   feedback: {setNotice},
   layers: {layerActivity, layerWorkspaceMode},
-  history: {
-    historyOutcome, projectService, historyDraftBlocked, historyPending, writingWorkspace, submitEdit
-  },
+  history: {historyOutcome, projectService, historyPending, writingWorkspace, submitEdit},
   authoredScene: {spatialProjectionPending},
   tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode, canvasMoveMode, canvasLinkMode},
   catalogLabels: {empty, selectedRelation, referenceRecordNames, canvasRoleName},
   views: {authoringLayer, viewScopeId, authoredConfig},
   readingPlan: {wholeEditingLayerId},
+  draftStatus: {historyDraftBlocked},
   readingSelection: {activeRoute},
   modeSwitch: {changeMode},
   recordSelection: {selectAuthoredDisplay},

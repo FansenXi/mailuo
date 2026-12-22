@@ -22,8 +22,8 @@ type Inputs =
   > &
   Pick<EditOperations, 'modeSwitch' | 'preview'> &
   Pick<WorkspaceActions,
-    'navigation' | 'availability' | 'visits' | 'searchSelection' | 'connectionStyle' | 'branchTransfer' |
-    'viewNavigation'
+    'navigation' | 'availability' | 'visits' | 'undoRedo' | 'searchSelection' | 'connectionStyle' |
+    'branchTransfer' | 'viewNavigation'
   > &
   {readingControls: ReadingControls; fileMenu: FileMenu; children: ReactNode};
 
@@ -54,8 +54,9 @@ export function WorkspaceHeader({
   modeSwitch: {changeMode},
   preview: {setPreviewMode},
   navigation: {requestNavigation},
-  availability: {canReturn, updateUndo},
+  availability: {canReturn},
   visits: {returnToPreviousLayerVisit},
+  undoRedo: {updateUndo},
   searchSelection: {openKnowledgeSearch},
   connectionStyle: {readingRelation},
   branchTransfer: {openCutPaste},

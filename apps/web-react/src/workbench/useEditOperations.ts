@@ -33,8 +33,8 @@ export function useEditOperations(state: WorkbenchState, model: WorkspaceModel){
     feedback, fusion, live, catalog
   } = state;
   const {
-    history, tools, views, positionScope, readingPlan, authoredScene, catalogLabels, scene, selectedItems,
-    travel
+    draftStatus, history, tools, views, positionScope, readingPlan, authoredScene, catalogLabels, scene,
+    selectedItems, travel
   } = model;
 
   const publishInput = createPublishInput({session, live, history});
@@ -107,15 +107,12 @@ export function useEditOperations(state: WorkbenchState, model: WorkspaceModel){
     lineSelection, searchForm, research, viewport, selection, records, positions, history, tools, draftActions,
     sourceEditor
   });
-  const projectBinding = createProjectBinding({
-    drafts, session, dock, live, positions, research, layers, styles, fusion, creation, selection, history,
-    authoredScene, openProject
-  });
+  createProjectBinding({drafts, session, selection, history, draftStatus, authoredScene, openProject});
 
   return {
     draftActions, viewEntry, viewInput, contextInput, choicePrompt, batchEdit, layerFocus, positionInput,
     recordSelection, fields, nodeCreation, citations, removeSelection, preview, positionEditor, batchPosition,
-    drag, activeLayer, schemaEditor, sourceEditor, modeSwitch, inspectLine, openProject, projectBinding
+    drag, activeLayer, schemaEditor, sourceEditor, modeSwitch, inspectLine, openProject
   };
 }
 

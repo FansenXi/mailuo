@@ -54,20 +54,20 @@ function App(){
     feedback, fusion, live, catalog
   } = state;
   const {
-    history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
+    draftStatus, history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
     contextProjection, scene, selectedItems, travel, readingSelection, sourceIndex
   } = model;
   const {
     draftActions, viewInput, contextInput, choicePrompt, batchEdit, layerFocus, positionInput, fields,
     nodeCreation, citations, removeSelection, preview, positionEditor, batchPosition, drag, activeLayer,
-    schemaEditor, sourceEditor, modeSwitch, inspectLine, projectBinding
+    schemaEditor, sourceEditor, modeSwitch, inspectLine
   } = edits;
   const {
-    linkDrawing, connectionStyle, navigation, lineOptions, finder, layerChanges, removal, relationEditor,
-    acceptChoice, semantics, availability, visits, selectNode, zoomTravel, visibility, recordEditor,
-    viewNavigation, recoveryActions, contextNavigation, searchSelection, readingActions, lineDetails,
-    sessionSync, batchFields, compare, contents, panels, writerActions, topicCommands, branchTransfer,
-    writerWindows, canvasCommands
+    undoRedo, linkDrawing, connectionStyle, navigation, lineOptions, finder, layerChanges, removal,
+    relationEditor, acceptChoice, semantics, availability, visits, selectNode, zoomTravel, visibility,
+    recordEditor, viewNavigation, recoveryActions, contextNavigation, searchSelection, readingActions,
+    lineDetails, sessionSync, batchFields, compare, contents, panels, writerActions, topicCommands,
+    branchTransfer, writerWindows, canvasCommands
   } = actions;
 
   const {startPage} = session;
@@ -76,7 +76,7 @@ function App(){
   if(startPage)return <WorkspaceStart onOpenProject={openProjectFromStart} onNewProject={newProjectFromStart} onImportWorkspace={importWorkspaceFromStart}/>;
   const fileMenu = createFileMenu({
     session, viewport, files, feedback, layers, research, creation, clipboard, catalogLabels, authoredScene,
-    history
+    draftStatus, history
   });
   const readingControls = createReadingControls({
     reader, selection, layers, readingPlan, readingSelection, travel, views, catalogLabels, availability,
@@ -98,21 +98,21 @@ function App(){
       <WorkspaceHeader {...{
         layers, relations, files, creation, styles, clipboard, dock, reader, session, drafts, transitions,
         live, lineSelection, research, searchForm, feedback, views, tools, readingPlan, history, projectMenu,
-        catalogLabels, readingSelection, modeSwitch, preview, navigation, availability, visits,
+        catalogLabels, readingSelection, modeSwitch, preview, navigation, availability, visits, undoRedo,
         searchSelection, connectionStyle, branchTransfer, viewNavigation, readingControls, fileMenu
       }}>
         <WorkspaceMenus {...{
           session, files, creation, layers, styles, clipboard, relations, research, searchForm, reader, live,
           dock, selection, transitions, catalog, schemaForm, viewport, fusion, tools, views, authoredScene,
-          catalogLabels, history, readingSelection, modeSwitch, inspectLine, sourceEditor, canvasCommands,
-          topicCommands, layerChanges, availability, recordEditor, searchSelection, relationEditor,
-          lineOptions, contextNavigation, panels, writerActions, fileMenu
+          catalogLabels, draftStatus, history, readingSelection, modeSwitch, inspectLine, sourceEditor,
+          canvasCommands, topicCommands, layerChanges, availability, recordEditor, searchSelection,
+          relationEditor, lineOptions, contextNavigation, panels, writerActions, fileMenu
         }}/>
       </WorkspaceHeader>
       <ProjectDialogs {...{
-        files, session, catalog, live, research, feedback, layers, dock, fusion, creation, styles, clipboard,
-        drafts, reader, searchForm, transitions, positions, views, catalogLabels, history, projectMenu,
-        modeSwitch, viewNavigation, navigation, fileMenu
+        files, session, catalog, live, research, feedback, layers, dock, creation, styles, clipboard, reader,
+        searchForm, transitions, drafts, views, catalogLabels, history, draftStatus, projectMenu, modeSwitch,
+        viewNavigation, navigation, fileMenu
       }}/>
       <RelationDialogs {...{
         relations, catalog, tools, catalogLabels, views, choicePrompt, inspectLine, linkDrawing, lineDetails,
@@ -234,7 +234,7 @@ function App(){
       <FusionDialog {...{fusion, session, selection, live, searchForm, feedback, history, availability}}/>
       <StyleDialogs {...{
         styles, session, catalog, lineSelection, live, dock, viewport, history, catalogLabels, viewInput,
-        inspectLine, projectBinding, positionEditor, connectionStyle, readingActions
+        inspectLine, positionEditor, connectionStyle, undoRedo, readingActions
       }}/>
       <TransferDialogs {...{
         clipboard, session, catalog, layers, selection, live, feedback, views, catalogLabels, history,

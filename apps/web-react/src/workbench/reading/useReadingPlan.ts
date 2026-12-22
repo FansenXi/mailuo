@@ -22,7 +22,7 @@ export function useReadingPlan({
   selection: {canvasSelectionScope, canvasSelection, selectedNodeRenderId, selected},
   session: {ws},
   searchForm: {reveal},
-  catalog: {wsSnapshot, panelData},
+  catalog: {snapshot, panelData},
   reader: {previewReading, pick},
   lineSelection: {selectedRelationId},
   views: {viewScopeId, authoredConfig, authoringLayer},
@@ -48,10 +48,10 @@ export function useReadingPlan({
   // enter the projection before the camera frames them.
   const readingRoutes=useMemo(()=>{
     const nodeDisplayId=pendingReadingFocus?.nodeDisplayId??readingSelectedDisplay?.id;
-    if(!authoredConfig||!ws||!wsSnapshot||!nodeDisplayId)return [];
-    return authoredReadingRoutes({config:authoredConfig,viewId:ws.view.id,nodeDisplayId,graph:wsSnapshot,
+    if(!authoredConfig||!ws||!snapshot||!nodeDisplayId)return [];
+    return authoredReadingRoutes({config:authoredConfig,viewId:ws.view.id,nodeDisplayId,graph:snapshot,
       schema:panelData!.schema,allowIncompleteRelations:true});
-  },[authoredConfig,ws,wsSnapshot,readingSelectedDisplay?.id,pendingReadingFocus?.nodeDisplayId]);
+  },[authoredConfig,ws,snapshot,readingSelectedDisplay?.id,pendingReadingFocus?.nodeDisplayId]);
   const previousLayerVisit=visitAt(layerVisits,layerVisits.length-1);
   // The label can name a visit in another view. Only a marker from this
   // view is eligible to steer this canvas during an outward wheel gesture.

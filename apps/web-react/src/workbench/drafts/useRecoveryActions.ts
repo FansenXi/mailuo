@@ -35,7 +35,7 @@ export function useRecoveryActions({
   },
   session: {
     draftSession, latestWorkspace, currentSession, setExternalRevision, setServiceUnavailable, revisionClock,
-    workspace, ws
+    ws
   },
   positions: {
     blockedPositionGroups, recoveredPositionGroups, batchPositionGroup, livePositionGroups,
@@ -166,11 +166,11 @@ export function useRecoveryActions({
     }catch(error){fail(error instanceof Error?error.message:String(error));}
   }
   useLayoutEffect(()=>{
-    const resume=inputResume.current;if(!resume||workspace!==resume.workspace)return;
+    const resume=inputResume.current;if(!resume||ws!==resume.workspace)return;
     if(resume.session!==currentSession())return;
     inputResume.current=undefined;liveInputs.resume(resume.session,resume.original,resume.outcome);
     trackResume();
-  },[workspace]);
+  },[ws]);
   function showPendingEntity(input:LiveInputReceipt,discardDraft=false){
     if(input.target.session!==draftSession||!ws)return;
     const currentContextHasInput=liveInputs.pending(draftSession).some(item=>item.target.kind==='context'&&item.target.path[0]===(contextDraftTarget??contextId)||item.target.kind==='context-pin'&&item.target.path[1]===(contextDraftTarget??contextId));

@@ -30,7 +30,7 @@ type Inputs =
 export function useOpenProject({
   session: {
     cacheKeyRef, latestWorkspace, checkpointTarget, setReadonlyCheckpointNotice, revisionClock,
-    setWorkspaceCacheKey, setProjectSessionId, setProjectReadOnly, importedDuringStartup, setWs,
+    setWorkspaceCacheKey, setProjectSessionId, setProjectReadOnly, importedDuringStartup, installWorkspace,
     pendingResumeFocus, resumeFocusGuard, setStartPage, startPage, setStartupError
   },
   catalog: {editorData},
@@ -97,7 +97,7 @@ export function useOpenProject({
     editors.restore(restored);
     cacheKeyRef.current=key;setWorkspaceCacheKey(key);setProjectSessionId(client.sessionId);
     setProjectReadOnly(snapshot.readOnly);
-    importedDuringStartup.current=true;setWs(data);
+    importedDuringStartup.current=true;installWorkspace(data);
     clearEditorDraft();clearLiteratureDrafts();setMode('explore');setLayerEditor(undefined);setStylePanelOpen(false);setNodeStyleOpen(false);setCopyDisplayIds(undefined);
     resetTools();setCanvasLinkCompletion(undefined);setCanvasCreateDraft(undefined);setDeletePrompt(undefined);
     setActiveRelationRole(null);setEditingRelation(undefined);setRelRoles({});setRelationValues({});loadSource('');

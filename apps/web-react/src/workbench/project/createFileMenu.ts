@@ -6,7 +6,7 @@ type Inputs =
   Pick<WorkbenchState,
     'session' | 'viewport' | 'files' | 'feedback' | 'layers' | 'research' | 'creation' | 'clipboard'
   > &
-  Pick<WorkspaceModel, 'catalogLabels' | 'authoredScene' | 'history'>;
+  Pick<WorkspaceModel, 'catalogLabels' | 'authoredScene' | 'draftStatus' | 'history'>;
 
 export function createFileMenu({
   session: {ws, projectReadOnly},
@@ -19,7 +19,8 @@ export function createFileMenu({
   clipboard: {copyPanelOpen},
   catalogLabels: {empty},
   authoredScene: {spatialProjectionPending},
-  history: {historyDraftBlocked, canPanelUndo, canPanelRedo, projectService},
+  draftStatus: {historyDraftBlocked},
+  history: {canPanelUndo, canPanelRedo, projectService},
 }: Inputs){
   const exportDisabled=!ws||empty||!spatialReady||spatialProjectionPending||projectPreparing;
   function exportCanvas(framing:'viewport'|'content'){

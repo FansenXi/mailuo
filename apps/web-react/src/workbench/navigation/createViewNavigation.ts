@@ -27,7 +27,7 @@ type Inputs =
 
 export function createViewNavigation({
   session: {
-    ws, workspaceCacheKey, projectSessionId, setWorkspace, currentSession, draftSession, latestWorkspace
+    ws, workspaceCacheKey, projectSessionId, setViewWorkspace, currentSession, draftSession, latestWorkspace
   },
   reader: {previewReading, setExpandedSummary, setPick, setPreviewReading, showReadingDock},
   catalog: {snapshot},
@@ -120,7 +120,7 @@ export function createViewNavigation({
     inspection.reset();
     setPreviewReading({...previewReading,viewScope:scope,layerId,scope:reading});
     if(fromSearch)showReadingDock('details',true);
-    if(next!==ws)setWorkspace(next);
+    if(next!==ws)setViewWorkspace(next);
   }
   function changeWorkspaceView(id:string,discardDraft=false,afterLive=false){
     const restoring=restoringContext.current;

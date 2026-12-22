@@ -19,7 +19,7 @@ export function DeletionDialogs({
   deletion: {
     selectionDelete, selectionConfirmation, deletePrompt, deletionConfirmation, deleteBusy, setDeletePrompt
   },
-  catalog: {wsSnapshot, snapshot, panelData},
+  catalog: {snapshot, panelData},
   session: {ws},
   catalogLabels: {referenceRecordNames, relationTypeName, canvasRoleName, referenceSourceNames},
   views: {layerName, authoredConfig, availableViews},
@@ -41,7 +41,7 @@ export function DeletionDialogs({
           {!!selectionDelete.displayPreview.branches.length&&<ul>{selectionDelete.displayPreview.branches.map(({displayId,branchId,relationId,layerId})=>{
             const display=authoredConfig?.relationDisplays.find(item=>item.id===displayId&&item.relationId===relationId);
             const branch=display?.branches.find(item=>item.id===branchId);
-            const semantic=wsSnapshot?.relations.get(relationId)?.mailuoSemantics?.items.find(item=>item.id===branch?.semanticId);
+            const semantic=snapshot?.relations.get(relationId)?.mailuoSemantics?.items.find(item=>item.id===branch?.semanticId);
             const name=semantic&&isGrouped(relationId)?relationTypeName(semantic.relationTypeId):relationName(relationId);
             const role=branch?canvasRoleName(relationId,branch.role,branch.semanticId):'找不到原分支';
             return <li key={JSON.stringify([displayId,branchId])}>{name} · {layerName(layerId)} · {role}</li>;

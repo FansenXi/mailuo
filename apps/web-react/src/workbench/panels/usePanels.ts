@@ -9,7 +9,7 @@ type Inputs =
     'styles' | 'clipboard' | 'fusion' | 'transitions' | 'layers' | 'deletion' | 'drafts' | 'searchForm' |
     'relations' | 'dock' | 'reader'
   > &
-  Pick<WorkspaceModel, 'tools' | 'positionScope' | 'history' | 'catalogLabels'>;
+  Pick<WorkspaceModel, 'tools' | 'positionScope' | 'draftStatus' | 'catalogLabels'>;
 
 export function usePanels({
   styles: {stylePanelOpen, nodeStyleOpen},
@@ -25,7 +25,7 @@ export function usePanels({
   reader: {previewReading},
   tools: {canvasLinkMode, canvasCreateMode},
   positionScope: {batchPositionOpen},
-  history: {historyDraftBlocked},
+  draftStatus: {historyDraftBlocked},
   catalogLabels: {referenceRecordNames},
 }: Inputs){
   // A placement preference cannot cover an editing tool or a confirmation.

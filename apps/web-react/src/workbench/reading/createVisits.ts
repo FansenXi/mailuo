@@ -25,7 +25,7 @@ export function createVisits({
   searchForm: {lookupOrigin, search, searchPicked, setPendingSearchEnter, setSearch, setSearchPicked},
   dock: {dockTab, setDockTab},
   reader: {previewReading, expandedSummary, showReadingDock, setPick, setPreviewReading, setExpandedSummary},
-  session: {ws, workspaceCacheKey, projectSessionId, setWorkspace},
+  session: {ws, workspaceCacheKey, projectSessionId, setViewWorkspace},
   layers: {
     layerWorkspaceMode, focusContextRenderIds, setLayerVisits, setFocusContextRenderIds, pendingLayerFocus,
     pendingLayerReturn, pendingAuthoringLayerFocus, skipAuthoringFocus, setAuthoringLayerId, setEditingReveal,
@@ -145,7 +145,7 @@ export function createVisits({
     if(scope!==previousLayerVisit.viewScope)return;
     if(target!==ws){
       if(!previewReading||!previousLayerVisit.reader)return;
-      setWorkspace(target);
+      setViewWorkspace(target);
       canvasSelectionScope.current=scope;
     }
     lookupOrigin.current=undefined;

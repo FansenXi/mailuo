@@ -16,7 +16,7 @@ type Inputs =
   {views: Views; readingPlan: ReadingPlan; history: History; tools: Tools};
 
 export function useAuthoredScene({
-  catalog: {panelData, wsSnapshot},
+  catalog: {panelData, snapshot},
   selection: {canvasSelection, selected, selectedNodeRenderId},
   session: {ws, revision, projectReadOnly, workspaceCacheKey, projectSessionId},
   layers: {layerWorkspaceMode},
@@ -35,11 +35,12 @@ export function useAuthoredScene({
     if(pendingReadingFocus?.nodeDisplayId)ids.add(pendingReadingFocus.nodeDisplayId);
     return ids;
   },[authoredConfig,canvasSelection,pendingReadingFocus?.nodeDisplayId]);
-  const legacyCanvas=useAuthoredCanvas(authoredConfig&&!versionedDepth?viewScopeId:undefined,ws?.view,wsSnapshot,ws?.presentation,selected,canvasReveal,authoredSessionLayers,canvasSchema,scopedDisplays,displayedPlan?.relationDisplayIds,revealedTopics);
+  const legacyCanvas=useAuthoredCanvas(authoredConfig&&!versionedDepth?viewScopeId:undefined,ws?.view,snapshot,ws?.presentation,selected,canvasReveal,authoredSessionLayers,canvasSchema,scopedDisplays,displayedPlan?.relationDisplayIds,revealedTopics);
   const versionedCanvas=useVersionedAuthoredCanvas(authoredConfig&&versionedDepth?viewScopeId:undefined,ws??undefined,revision,panelData,selected,canvasReveal,authoredSessionLayers,scopedDisplays,displayedPlan?.relationDisplayIds,revealedTopics,
     layerWorkspaceMode==='preview'&&scopedReading(displayedPlan?.scope)&&!!displayedPlan?.subjectRenderId,
     !projectReadOnly&&workspaceCacheKey==='remote:'+projectSessionId?projectSessionId:undefined,
     !!ws&&historyRestores.current.has(ws));
+
   const authoredCanvas=versionedDepth?versionedCanvas:legacyCanvas;
   const spatialProjectionPending=!!(versionedDepth&&authoredConfig&&!versionedCanvas.scene);
   const projectRevision=projectService.historyState()?.revision;
@@ -60,13 +61,13 @@ export function useAuthoredScene({
   // or renaming a layer changes the view but not its field values or paint.
   const canvasRegistry=versionedCanvas.registry;
   const authoredNodeStyles=useMemo(()=>{
-    if(!ws||!wsSnapshot||!authoredConfig)return undefined;
-    try{return {value:resolveAuthoredNodePaint(ws.view,wsSnapshot,canvasSchema!,{
-      recordName:id=>getName(wsSnapshot.records.get(id),ws.presentation)||'找不到原记录',
-      sourceName:id=>referenceText(wsSnapshot.sources.get(id)?.title)||'找不到原来源',
+    if(!ws||!snapshot||!authoredConfig)return undefined;
+    try{return {value:resolveAuthoredNodePaint(ws.view,snapshot,canvasSchema!,{
+      recordName:id=>getName(snapshot.records.get(id),ws.presentation)||'找不到原记录',
+      sourceName:id=>referenceText(snapshot.sources.get(id)?.title)||'找不到原来源',
     },canvasRegistry)};}
     catch(error){return {error:String(error)};}
-  },[canvasRegistry?.projection??ws?.view,canvasRegistry?.styles??ws?.presentation,wsSnapshot,canvasSchema,!!authoredConfig]);
+  },[canvasRegistry?.projection??ws?.view,canvasRegistry?.styles??ws?.presentation,snapshot,canvasSchema,!!authoredConfig]);
 
   return {
     canvasSchema, revealedTopics, versionedCanvas, authoredCanvas, spatialProjectionPending, projectRevision,

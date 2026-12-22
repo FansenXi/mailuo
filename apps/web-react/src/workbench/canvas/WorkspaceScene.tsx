@@ -26,7 +26,7 @@ export function WorkspaceScene({
   layers: {layerWorkspaceMode, focusContextRenderIds, layerEditorOpen, layerHistoryDraft},
   selection: {selectedNodeRenderId, selected, canvasSelection},
   dock: {setInspectorPlace, narrow, reducedMotion},
-  catalog: {wsSnapshot},
+  catalog: {snapshot},
   lineSelection: {selectedRelationId, selectedRelationRenderId},
   creation: {canvasCreateDraft},
   drafts: {pendingDraftAction},
@@ -87,7 +87,7 @@ export function WorkspaceScene({
       workLayerId={layerWorkspaceMode==='edit'&&wholeEditingLayerId&&temporaryLayers.has(wholeEditingLayerId)&&
         !canvasLinkMode&&!pickingRelationRole&&!searchSceneIds?.size?wholeEditingLayerId:undefined}
       focusContextRenderIds={focusContextRenderIds}
-      records={wsSnapshot!.records}
+      records={snapshot!.records}
       relations={relationsList}
       roleName={canvasRoleName}
       relationTypeName={relationTypeName}

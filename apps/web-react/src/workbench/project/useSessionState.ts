@@ -14,7 +14,7 @@ export function useSessionState(){
     const guard=watchEditResumeFocus();resumeFocusGuard.current=guard;
     return ()=>{guard.dispose();if(resumeFocusGuard.current===guard)resumeFocusGuard.current=undefined;};
   },[]);
-  const [workspace,setWorkspace]=useState<Workspace|null>(null);
+  const [ws,setViewWorkspace]=useState<Workspace|null>(null);
   const [revision,setRevisionValue]=useState(0),revisionClock=useRef(0);
   const setRevision=(advance:(value:number)=>number)=>{revisionClock.current=advance(revisionClock.current);setRevisionValue(revisionClock.current);};
   const [workspaceCacheKey,setWorkspaceCacheKey]=useState('remote:pending'),cacheKeyRef=useRef('remote:pending');
@@ -26,12 +26,12 @@ export function useSessionState(){
   // The service owns file and draft state. A transfer can change it without
   // changing the workspace. Ordinary edits already render with the new value.
   const [,refreshFileState]=useReducer((epoch:number)=>epoch+1,0);
-  const ws=workspace;
+  // Only installing a project revision advances the edit clock. Visiting a view only changes the displayed workspace.
   const latestWorkspace=useRef(ws);
   latestWorkspace.current=ws;
-  const setWs=(value:Workspace|null)=>{
+  const installWorkspace=(value:Workspace|null)=>{
     latestWorkspace.current=value;
-    setWorkspace(value);setRevision(previous=>previous+1);
+    setViewWorkspace(value);setRevision(previous=>previous+1);
   };
   const currentSession=()=>sessionKey(cacheKeyRef.current,projectWriteContext.current.sessionId);
   const draftSession=sessionKey(workspaceCacheKey,projectSessionId);
@@ -39,11 +39,11 @@ export function useSessionState(){
   const importedDuringStartup=useRef(false);
 
   return {
-    checkpointTarget, startPage, setStartPage, resumeFocusGuard, pendingResumeFocus, workspace, setWorkspace,
+    checkpointTarget, startPage, setStartPage, resumeFocusGuard, pendingResumeFocus, ws, setViewWorkspace,
     revision, revisionClock, workspaceCacheKey, setWorkspaceCacheKey, cacheKeyRef, externalRevision,
     setExternalRevision, serviceUnavailable, setServiceUnavailable, projectSessionId, setProjectSessionId,
     projectReadOnly, setProjectReadOnly, readonlyCheckpointNotice, setReadonlyCheckpointNotice,
-    projectWriteContext, refreshFileState, ws, latestWorkspace, setWs, currentSession, draftSession,
+    projectWriteContext, refreshFileState, latestWorkspace, installWorkspace, currentSession, draftSession,
     startupError, setStartupError, importedDuringStartup
   };
 }

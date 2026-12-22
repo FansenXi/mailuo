@@ -12,10 +12,10 @@ import type {FileMenu} from './createFileMenu';
 
 type Inputs =
   Pick<WorkbenchState,
-    'files' | 'session' | 'catalog' | 'live' | 'research' | 'feedback' | 'layers' | 'dock' | 'fusion' |
-    'creation' | 'styles' | 'clipboard' | 'drafts' | 'reader' | 'searchForm' | 'transitions' | 'positions'
+    'files' | 'session' | 'catalog' | 'live' | 'research' | 'feedback' | 'layers' | 'dock' | 'creation' |
+    'styles' | 'clipboard' | 'reader' | 'searchForm' | 'transitions' | 'drafts'
   > &
-  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'history' | 'projectMenu'> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'history' | 'draftStatus' | 'projectMenu'> &
   Pick<EditOperations, 'modeSwitch'> &
   Pick<WorkspaceActions, 'viewNavigation' | 'navigation'> &
   {fileMenu: FileMenu};
@@ -31,23 +31,22 @@ export function ProjectDialogs({
     projectSessionId, setReadonlyCheckpointNotice
   },
   catalog: {snapshot},
-  live: {livePending, recoveredLiveDraft, hasBatchPositionDraft},
-  research: {restoreWriting, queuedRestoreChoice, setQueuedRestoreChoice, contextHistoryDraft},
+  live: {livePending},
+  research: {restoreWriting, queuedRestoreChoice, setQueuedRestoreChoice},
   feedback: {notice},
   layers: {layerActivity, layerHistoryDraft, layerEditorOpen},
   dock: {editors, shortcuts, saveHost, setCheckpointHost},
-  fusion: {fusionDraftDirty},
   creation: {canvasCreateDraft},
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen},
-  drafts: {editorDraftDirty, pendingDraftAction, setPendingDraftAction, continueDraft},
   reader: {previewReading},
   searchForm: {reveal},
   transitions: {mode},
-  positions: {positionHistoryDraft},
+  drafts: {editorDraftDirty, pendingDraftAction, setPendingDraftAction, continueDraft},
   views: {authoredConfig, manageViews, viewScopeId, availableViews, setManageViews},
   catalogLabels: {relationTypes},
-  history: {projectService, writingWorkspace, historyDraftBlocked, historyOutcome},
+  history: {projectService, writingWorkspace, historyOutcome},
+  draftStatus: {selectionDraftBlocked, historyDraftBlocked, exitDraft},
   projectMenu: {projectName},
   modeSwitch: {discardEditorDraft},
   viewNavigation: {applyViewOperation},
@@ -75,9 +74,9 @@ export function ProjectDialogs({
       {projectPreparing&&<p role="status">正在保存当前工作区并准备项目…</p>}
       <ProjectFileControls blockedBy={layerActivity} open={projectPanelOpen} service={projectService} onRefreshSession={refreshProjectFromService}
         onHome={()=>{setProjectPanelOpen(false);requestNavigation('home');}}
-        refreshDisabled={editors.dirty||writingWorkspace.current||historyDraftBlocked||recoveredLiveDraft||hasBatchPositionDraft||fusionDraftDirty} saveRef={shortcuts.save} saveHost={saveHost} onShowFiles={()=>setProjectPanelOpen(true)}
+        refreshDisabled={editors.dirty||writingWorkspace.current||selectionDraftBlocked} saveRef={shortcuts.save} saveHost={saveHost} onShowFiles={()=>setProjectPanelOpen(true)}
         onFileChange={refreshFileState} shouldWarnBeforeUnload={()=>!allowNavigation.current} disabled={!!historyOutcome||restoreWriting||projectPreparing||projectName.editing||!!canvasCreateDraft||livePending||layerHistoryDraft||stylePanelOpen||nodeStyleOpen||copyPanelOpen}/>
-      {authoredConfig&&ws&&<button type="button" disabled={exportDisabled||!!historyOutcome||historyDraftBlocked||editorDraftDirty||!!livePending||externalRevision}
+      {authoredConfig&&ws&&<button type="button" disabled={exportDisabled||!!historyOutcome||historyDraftBlocked||!!livePending||externalRevision}
         onClick={()=>{setProjectPanelOpen(false);setSharing({session:draftSession,revision,viewId:ws.view.id});}}>分享交互图</button>}
       {previewReading&&<button type="button" disabled={exportDisabled} onClick={()=>exportCanvas('viewport')}>导出画布 PNG</button>}
       {!previewReading?.fromFile&&<div className="project-file-actions">
@@ -101,7 +100,7 @@ export function ProjectDialogs({
       <button type="button" onClick={()=>setPendingImportFile(undefined)}>取消</button>
     </section>}
     {pendingNavigation&&<ProjectExitDialog destination={pendingNavigation} project={projectFile} copy={requestedCopy}
-      unresolved={!!historyOutcome} draft={editors.dirty||editorDraftDirty||recoveredLiveDraft||positionHistoryDraft||contextHistoryDraft||hasBatchPositionDraft||fusionDraftDirty}
+      unresolved={!!historyOutcome} draft={exitDraft}
       onConfirm={continueNavigation} onCancel={()=>setPendingNavigation(undefined)}/>}
     {pendingDraftAction&&<section className="project-file-confirm" role="dialog" aria-label="未应用的编辑" onKeyDown={event=>{if(event.key==='Escape')setPendingDraftAction(undefined);}}>
       <p>当前编辑有尚未应用的内容。继续切换会放弃这些内容。</p>

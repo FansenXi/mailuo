@@ -11,6 +11,7 @@ import type {ReadingPlan} from './useReadingPlan';
 import type {CatalogLabels} from '../records/useCatalogLabels';
 import type {Tools} from '../canvas/useTools';
 import type {History} from '../project/useHistory';
+import type {DraftStatus} from '../drafts/createDraftStatus';
 
 type Inputs =
   Pick<WorkbenchState,
@@ -19,7 +20,7 @@ type Inputs =
   > &
   {
     views: Views; selectedItems: SelectedItems; readingPlan: ReadingPlan; catalogLabels: CatalogLabels;
-    tools: Tools; history: History;
+    tools: Tools; history: History; draftStatus: DraftStatus;
   };
 
 export function useTravel({
@@ -32,19 +33,20 @@ export function useTravel({
   styles: {stylePanelOpen, nodeStyleOpen},
   clipboard: {copyPanelOpen, cutPanelOpen},
   creation: {canvasCreateDraft},
-  fusion: {fusionSelection, fusionDraftDirty},
+  fusion: {fusionSelection},
   lineSelection: {relationLineChoices},
   deletion: {deletePrompt, selectionDelete},
   drafts: {pendingDraftAction},
   files: {projectPreparing},
-  live: {recoveredLiveDraft, hasBatchPositionDraft, livePendingRef},
+  live: {livePendingRef},
   selection: {selectedNodeRenderId},
   views: {authoredConfig, viewScopeId},
   selectedItems: {selectedNodeDisplay},
   readingPlan: {pendingReadingFocus, readingSelectedDisplay, readingRoutes, previousLayerVisit, heldPlane},
   catalogLabels: {referenceRecordNames, selectedRelation},
   tools: {canvasLinkMode, canvasMoveMode, canvasCreateMode},
-  history: {historyOutcome, historyDraftBlocked, writingWorkspace},
+  history: {historyOutcome, writingWorkspace},
+  draftStatus: {selectionDraftBlocked},
 }: Inputs){
   const routes=useMemo(()=>{
     if(!authoredConfig||!ws||!snapshot||!selectedNodeDisplay||reveal)return [];
@@ -71,7 +73,7 @@ export function useTravel({
     return mode==='explore'&&!canvasLinkMode&&!canvasMoveMode&&!canvasCreateMode&&!canvasCreateDraft&&!reveal&&
       !layerEditorOpen&&!stylePanelOpen&&!nodeStyleOpen&&!copyPanelOpen&&!cutPanelOpen&&!fusionSelection&&
       (!!replace||!selectedRelation)&&(replace==='reading-selection'||!relationLineChoices.length)&&!deletePrompt&&!selectionDelete&&!pendingDraftAction&&!projectPreparing&&!historyOutcome&&
-      !historyDraftBlocked&&!recoveredLiveDraft&&!hasBatchPositionDraft&&!fusionDraftDirty&&!writingWorkspace.current&&!livePendingRef.current;
+      !selectionDraftBlocked&&!writingWorkspace.current&&!livePendingRef.current;
   }
   // A single click can inspect the exposed landing without moving the camera.
   // Finish that step before offering any of the landing's own destinations.

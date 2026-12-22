@@ -21,7 +21,7 @@ type Inputs =
   {viewEntry: ViewEntry; layerFocus: LayerFocus};
 
 export function usePreview({
-  session: {workspaceCacheKey, projectSessionId, ws, latestWorkspace, setWorkspace},
+  session: {workspaceCacheKey, projectSessionId, ws, latestWorkspace, setViewWorkspace},
   selection: {
     canvasSelectionScope, replaceSelection, selected, selectedRecordRef, canvasSelectionRef,
     selectedNodeRenderId
@@ -129,7 +129,7 @@ export function usePreview({
       if(ws&&snapshot.viewId!==ws.view.id){
         const original=selectWorkspaceView(ws,snapshot.viewId);
         const scope=workspaceViewScope(workspaceCacheKey,projectSessionId,original);
-        setWorkspace(original);
+        setViewWorkspace(original);
         canvasSelectionScope.current=scope;
         if(snapshot.camera)pendingLayerReturn.current={viewScope:scope,camera:snapshot.camera};
       }else if(snapshot.camera&&spatialControls.current&&spatialReady)spatialControls.current.restoreCamera(snapshot.camera.state);

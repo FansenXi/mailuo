@@ -21,8 +21,8 @@ type Inputs =
     'live' | 'drafts' | 'session' | 'layers' | 'catalog' | 'dock' | 'selection' | 'feedback' | 'clipboard'
   > &
   Pick<WorkspaceModel,
-    'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'selectedItems' | 'readingPlan' |
-    'readingSelection'
+    'draftStatus' | 'history' | 'authoredScene' | 'tools' | 'catalogLabels' | 'views' | 'selectedItems' |
+    'readingPlan' | 'readingSelection'
   > &
   Pick<EditOperations, 'citations' | 'positionEditor' | 'modeSwitch' | 'recordSelection'> &
   {availability: Availability; panels: Panels};
@@ -40,7 +40,8 @@ export function createWriterActions({
   selection: {selectedRecordRef, canvasSelection},
   feedback: {setNotice},
   clipboard: {branchActivity},
-  history: {historyDraftBlocked, historyPending, writingWorkspace, submitEdit},
+  draftStatus: {historyDraftBlocked},
+  history: {historyPending, writingWorkspace, submitEdit},
   authoredScene: {spatialProjectionPending},
   tools: {canvasCreateMode, canvasMoveMode},
   catalogLabels: {workspaceCitations, selectedRecord, empty},

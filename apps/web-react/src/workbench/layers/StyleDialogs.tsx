@@ -9,8 +9,8 @@ import type {WorkspaceActions} from '../useWorkspaceActions';
 type Inputs =
   Pick<WorkbenchState, 'styles' | 'session' | 'catalog' | 'lineSelection' | 'live' | 'dock' | 'viewport'> &
   Pick<WorkspaceModel, 'history' | 'catalogLabels'> &
-  Pick<EditOperations, 'viewInput' | 'inspectLine' | 'projectBinding' | 'positionEditor'> &
-  Pick<WorkspaceActions, 'connectionStyle' | 'readingActions'>;
+  Pick<EditOperations, 'viewInput' | 'inspectLine' | 'positionEditor'> &
+  Pick<WorkspaceActions, 'connectionStyle' | 'undoRedo' | 'readingActions'>;
 
 export function StyleDialogs({
   styles: {
@@ -27,9 +27,9 @@ export function StyleDialogs({
   catalogLabels: {referenceRecordNames, canvasRoleName, relationTypes, referenceSourceNames},
   viewInput: {styleDraftView, styleRawDrafts, queueStyleEdit, queueStyleRaw},
   inspectLine: {relationName},
-  projectBinding: {styleHistoryReady, applyStyleHistory},
   positionEditor: {selectedStyleNode},
   connectionStyle: {lineStyleTarget},
+  undoRedo: {styleHistoryReady, applyStyleHistory},
   readingActions: {inspectSelection},
 }: Inputs){
   return <>

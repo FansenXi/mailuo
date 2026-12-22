@@ -17,10 +17,10 @@ export function useHistory({
   styles: {nodeHistoryDraft, edgeHistoryDraft},
   layers: {layerHistoryDraft, layerUntrackedDraft},
   creation: {canvasCreateDraft, canvasCreateDraftRef},
-  drafts: {draftClock, editorDraftDirtyRef, editorDraftDirty},
+  drafts: {draftClock, editorDraftDirtyRef},
   session: {
-    latestWorkspace, revisionClock, workspace, workspaceCacheKey, projectReadOnly, setWs, currentSession,
-    draftSession, ws
+    latestWorkspace, revisionClock, ws, workspaceCacheKey, projectReadOnly, installWorkspace, currentSession,
+    draftSession
   },
   transitions: {modeRef},
   records: {recordDraftTargetRef, typeIdRef},
@@ -54,8 +54,8 @@ export function useHistory({
   });
   const {historyState,historyError,setHistoryRetry,historyOutcome,setHistoryOutcome,historyRestores,
     recovery,resetOutcome,writingWorkspace,publish,submitEdit}=useWorkspaceHistory({
-    service:projectService,inputs:liveInputs,workspace,key:workspaceCacheKey,readOnly:projectReadOnly,
-    latest:()=>latestWorkspace.current,install:setWs,session:currentSession,
+    service:projectService,inputs:liveInputs,workspace:ws,key:workspaceCacheKey,readOnly:projectReadOnly,
+    latest:()=>latestWorkspace.current,install:installWorkspace,session:currentSession,
     confirm:message=>setNotice(message,'confirmation'),
     drafts:currentDraft,
     comparison:current=>{
@@ -70,13 +70,12 @@ export function useHistory({
   useEffect(()=>{projectService.cutSelection();setCutMark(undefined);setCutPanelOpen(false);},[projectService,draftSession]);
   const canPanelUndo=!historyOutcome&&!!ws&&historyState?.key===workspaceCacheKey&&historyState.canUndo;
   const canPanelRedo=!historyOutcome&&!!ws&&historyState?.key===workspaceCacheKey&&historyState.canRedo;
-  const historyDraftBlocked=editorDraftDirty||positionHistoryDraft||layerHistoryDraft||edgeHistoryDraft||nodeHistoryDraft||contextHistoryDraft;
   const historyPending=!!ws&&!projectReadOnly&&historyState?.key!==workspaceCacheKey;
 
   return {
     recoveryOtherDraftRef, serviceHost, projectService, currentDraft, historyError, setHistoryRetry,
     historyOutcome, setHistoryOutcome, historyRestores, recovery, resetOutcome, writingWorkspace, publish,
-    submitEdit, canPanelUndo, canPanelRedo, historyDraftBlocked, historyPending
+    submitEdit, canPanelUndo, canPanelRedo, historyPending
   };
 }
 

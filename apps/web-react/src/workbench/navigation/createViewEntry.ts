@@ -17,7 +17,7 @@ export function createViewEntry({
   research: {setContextId, setContextView, setUnitScope, setUnitTrail, setEntryAnchor},
   lineSelection: {clearRelationSelection},
   viewport: {setZoom},
-  session: {setWorkspace},
+  session: {setViewWorkspace},
   tools: {invalidateRelationChoice},
 }: Inputs){
   function enterEditorView(next:Workspace){
@@ -28,7 +28,7 @@ export function createViewEntry({
     if(mode==='position')setMode('explore');
     setContextId('');setContextView(undefined);setUnitScope(undefined);setUnitTrail([]);
     setEntryAnchor('');clearRelationSelection();setZoom(.62);
-    setWorkspace(next);
+    setViewWorkspace(next);
   }
 
   return {enterEditorView};

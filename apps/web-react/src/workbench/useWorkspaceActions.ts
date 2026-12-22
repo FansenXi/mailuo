@@ -1,6 +1,7 @@
 import type {WorkbenchState} from './useWorkbenchState';
 import type {WorkspaceModel} from './useWorkspaceModel';
 import type {EditOperations} from './useEditOperations';
+import {createUndoRedo} from './project/createUndoRedo';
 import {createLinkDrawing} from './relations/createLinkDrawing';
 import {useConnectionStyle} from './layers/useConnectionStyle';
 import {useResume} from './reading/useResume';
@@ -42,7 +43,7 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     live, catalog
   } = state;
   const {
-    history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
+    draftStatus, history, tools, projectMenu, views, positionScope, readingPlan, authoredScene, catalogLabels,
     contextProjection, scene, selectedItems, travel, readingSelection
   } = model;
   const {
@@ -51,6 +52,7 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     modeSwitch, inspectLine, openProject
   } = edits;
 
+  const undoRedo = createUndoRedo({layers, session, live, feedback, history, draftStatus, viewEntry});
   const linkDrawing = createLinkDrawing({
     selection, session, relations, live, drafts, transitions, feedback, tools, selectedItems, views,
     catalogLabels, history, modeSwitch, choicePrompt
@@ -95,9 +97,8 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     inspectLine, relationEditor
   });
   const availability = createAvailability({
-    layers, session, live, drafts, positions, styles, research, feedback, reader, relations, creation, files,
-    clipboard, fusion, searchForm, dock, history, travel, readingSelection, views, readingPlan, tools,
-    viewEntry
+    reader, layers, research, relations, creation, session, files, styles, clipboard, fusion, searchForm, dock,
+    live, travel, readingSelection, views, readingPlan, history, tools, draftStatus
   });
   const visits = createVisits({
     selection, searchForm, dock, reader, session, layers, viewport, catalog, feedback, lineSelection, deletion,
@@ -160,16 +161,16 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
   });
   const panels = usePanels({
     styles, clipboard, fusion, transitions, layers, deletion, drafts, searchForm, relations, dock, reader,
-    tools, positionScope, history, catalogLabels
+    tools, positionScope, draftStatus, catalogLabels
   });
   const writerActions = createWriterActions({
-    live, drafts, session, layers, catalog, dock, selection, feedback, clipboard, history, authoredScene,
-    tools, catalogLabels, views, selectedItems, readingPlan, readingSelection, citations, positionEditor,
-    modeSwitch, recordSelection, availability, panels
+    live, drafts, session, layers, catalog, dock, selection, feedback, clipboard, draftStatus, history,
+    authoredScene, tools, catalogLabels, views, selectedItems, readingPlan, readingSelection, citations,
+    positionEditor, modeSwitch, recordSelection, availability, panels
   });
   const topicCommands = useTopicCommands({
     transitions, drafts, live, session, viewport, files, relations, clipboard, selection, lineSelection,
-    catalog, feedback, layers, history, authoredScene, tools, catalogLabels, views, readingPlan,
+    catalog, feedback, layers, history, authoredScene, tools, catalogLabels, views, readingPlan, draftStatus,
     readingSelection, modeSwitch, recordSelection, inspectLine, availability, recoveryActions
   });
   const branchTransfer = createBranchTransfer({
@@ -183,16 +184,16 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
   const canvasCommands = useCanvasCommands({
     session, transitions, layers, files, creation, searchForm, styles, clipboard, fusion, lineSelection,
     relations, deletion, drafts, live, research, selection, viewport, reader, feedback, catalog, views, tools,
-    catalogLabels, readingSelection, history, authoredScene, layerFocus, removeSelection, topicCommands,
-    branchTransfer
+    catalogLabels, readingSelection, history, draftStatus, authoredScene, layerFocus, removeSelection,
+    topicCommands, branchTransfer
   });
 
   return {
-    linkDrawing, connectionStyle, navigation, lineOptions, finder, layerChanges, removal, relationEditor,
-    acceptChoice, semantics, availability, visits, selectNode, zoomTravel, visibility, recordEditor,
-    viewNavigation, recoveryActions, contextNavigation, searchSelection, readingActions, lineDetails,
-    sessionSync, batchFields, compare, contents, panels, writerActions, topicCommands, branchTransfer,
-    writerWindows, canvasCommands
+    undoRedo, linkDrawing, connectionStyle, navigation, lineOptions, finder, layerChanges, removal,
+    relationEditor, acceptChoice, semantics, availability, visits, selectNode, zoomTravel, visibility,
+    recordEditor, viewNavigation, recoveryActions, contextNavigation, searchSelection, readingActions,
+    lineDetails, sessionSync, batchFields, compare, contents, panels, writerActions, topicCommands,
+    branchTransfer, writerWindows, canvasCommands
   };
 }
 

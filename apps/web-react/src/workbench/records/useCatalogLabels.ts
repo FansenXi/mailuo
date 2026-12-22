@@ -17,7 +17,7 @@ type Inputs =
   {authoredScene: AuthoredScene; views: Views};
 
 export function useCatalogLabels({
-  catalog: {snapshot, panelData, wsSnapshot},
+  catalog: {snapshot, panelData},
   session: {ws},
   lineSelection: {selectedRelationId},
   selection: {selected},
@@ -43,13 +43,13 @@ export function useCatalogLabels({
   const relationTypeOptions=useMemo(()=>disambiguateOptions(relationTypes.map(type=>({id:type.id,label:type.label??'未命名关系类型',
     context:Object.entries(type.roles).map(([role,definition])=>roleLabel(role,definition.label)).slice(0,4).join('、'),
   }))),[relationTypes]);
-  const relationsList=useMemo(()=>wsSnapshot?[...wsSnapshot.relations.values()]:[],[wsSnapshot]);
+  const relationsList=useMemo(()=>snapshot?[...snapshot.relations.values()]:[],[snapshot]);
   const relationTypeName=useMemo(()=>(typeId:string)=>relationTypes.find(type=>type.id===typeId)?.label??typeId,[relationTypes]);
   const canvasRoleName=useMemo(()=>(relationId:string,role:string,semanticId?:string)=>{
-    const relation=wsSnapshot?.relations.get(relationId);
+    const relation=snapshot?.relations.get(relationId);
     const typeId=relation?.mailuoSemantics?.items.find(item=>item.id===semanticId)?.relationTypeId??relation?.typeId;
     return roleLabel(role,relationTypes.find(type=>type.id===typeId)?.roles[role]?.label);
-  },[wsSnapshot,relationTypes]);
+  },[snapshot,relationTypes]);
   const selectedRelation=snapshot?.relations.get(selectedRelationId);
   const selectedAppearances=appearances.get(selected)??0;
   const selectedRecord=snapshot?.records.get(selected),selectedName=getName(selectedRecord,ws?.presentation),chosenType=types.find(x=>x.id===typeId),chosenRelation=relationTypes.find(x=>x.id===relationType);

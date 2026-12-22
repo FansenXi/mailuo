@@ -21,7 +21,7 @@ export function useViews({
   },
   research: {queuedRestoreChoice},
   reader: {previewReading, previewEditSnapshot, setPreviewReading},
-  catalog: {wsSnapshot},
+  catalog: {snapshot},
   selection: {selected},
   dock: {restoredPinsSession, editors},
   searchForm: {lookupOrigin, setPendingSearchEnter},
@@ -41,8 +41,8 @@ export function useViews({
   const projectViews=readExchange(ws?.exchangeState)?.views;
   const appearances=useMemo(()=>recordAppearances(projectViews?.map(readAuthoredDisplay)??[]),[projectViews]);
   const selectedViewIndex=availableViews.findIndex(view=>view.id===selectedViewId);
-  const readerViews=useMemo(()=>previewReading&&wsSnapshot?readingViews(availableViews,wsSnapshot,selected):[],
-    [!!previewReading,availableViews,wsSnapshot,selected]);
+  const readerViews=useMemo(()=>previewReading&&snapshot?readingViews(availableViews,snapshot,selected):[],
+    [!!previewReading,availableViews,snapshot,selected]);
   const viewScopeId=ws?workspaceViewScope(workspaceCacheKey,projectSessionId,ws):undefined;
   useEffect(()=>{
     if(!projectSessionId||projectReadOnly||restoredPinsSession.current!==projectSessionId||workspaceCacheKey!==`remote:${projectSessionId}`)return;
