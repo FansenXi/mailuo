@@ -18,47 +18,16 @@ import {sameValue} from './value-equality.js';
 import type {HistoryAction,HistoryCommitResult,HistoryRequest,PreparedHistoryAction,WorkspaceHistoryApi,
   WorkspaceHistoryCheckpointReader,WorkspaceHistoryInspection,WorkspaceHistoryStore,WorkspaceSession} from './history-contract.js';
 
-type Workspace=Record<string,unknown>;
-interface Entry {action:Extract<HistoryAction,{kind:'edit'|'copy-selection'|'restore-checkpoint'}>;before:Workspace;after:Workspace;copyHistory?:CitationPreservingCopyHistory;
-  displacedFuture?:Entry[];}
-interface StoredReceipt {requestId:string;requestDigest:string;committedRevision:number;}
-interface State {workspaceId:string;revision:number;workspace:Workspace;past:Entry[];future:Entry[];receipts:StoredReceipt[];untrustedRequestIds?:string[];activeGroupId?:string;activeGroupOwner?:string;}
+import {object,nonempty,safeRevision,sameHistoryWorkspace,retainSchemaReminder,validateAction,validateState,
+  type Entry,type State,type StoredReceipt,type Workspace} from './history-state.js';
+import {createHistoryReceipts} from './history-receipts.js';
+
 interface Envelope {format:'mailuo-workspace-history-session';version:2|3;state:State|Record<string,unknown>;checksum:string;}
 interface CapturedSession {state:State;serialized:string;wire?:{parts:readonly string[];bytes:number};}
 interface WireStream {limit:number;parts?:readonly string[];}
 interface CapturedPlan {base:CapturedSession;request:HistoryRequest;requestDigest:string;edit?:State;}
 
-const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
-const nonempty=(value:unknown):value is string=>typeof value==='string'&&!!value.trim();
-const safeRevision=(value:unknown):value is number=>Number.isSafeInteger(value)&&Number(value)>=0;
 const clone=<T>(value:T):T=>structuredClone(value);
-// This project preference is not a content edit. A history entry keeps its
-// original snapshots and receipt, while undo/redo retain the current choice.
-function withoutSchemaReminder(workspace:Workspace):Workspace{
-  const preference=workspace.mailuoEditorPreferences;
-  if(!object(preference)||preference.format!=='mailuo-editor-preferences'||preference.version!==1||
-    typeof preference.schemaDropReminderDisabled!=='boolean')return workspace;
-  const result={...workspace},rest={...preference};delete rest.schemaDropReminderDisabled;
-  if(Object.keys(rest).length===2)delete result.mailuoEditorPreferences;else result.mailuoEditorPreferences=rest;
-  return result;
-}
-function sameHistoryWorkspace(a:Workspace,b:Workspace):boolean{return a===b||sameValue(withoutSchemaReminder(a),withoutSchemaReminder(b));}
-function retainSchemaReminder(target:Workspace,current:Workspace):Workspace{
-  const existing=current.mailuoEditorPreferences,prior=target.mailuoEditorPreferences;
-  if(existing===undefined&&prior===undefined)return target;
-  const recognized=(value:unknown)=>object(value)&&value.format==='mailuo-editor-preferences'&&value.version===1;
-  if(existing!==undefined&&!recognized(existing)){
-    if(!sameValue(existing,prior))throw Error('项目提醒设置包含无法识别的数据，无法安全撤销或重做');
-    return target;
-  }
-  if(prior!==undefined&&!recognized(prior))throw Error('项目提醒设置包含无法识别的数据，无法安全撤销或重做');
-  const result={...target},value=object(existing)?existing.schemaDropReminderDisabled:undefined;
-  if(value!==undefined&&typeof value!=='boolean')throw Error('项目提醒设置无效，无法安全撤销或重做');
-  const restored:Record<string,unknown>=object(prior)?{...prior}:{format:'mailuo-editor-preferences',version:1};
-  if(value===undefined)delete restored.schemaDropReminderDisabled;else restored.schemaDropReminderDisabled=value;
-  if(Object.keys(restored).length===2)delete result.mailuoEditorPreferences;else result.mailuoEditorPreferences=restored;
-  return result;
-}
 function canonicalChildren(value:unknown,encode:(child:unknown)=>string):string{
   if(Array.isArray(value))return `[${value.map(encode).join(',')}]`;
   if(object(value))return `{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${encode(value[key])}`).join(',')}}`;
@@ -139,27 +108,14 @@ export async function digestHistoryCheckpoint(workspaceId:string,checkpointId:st
   requireJsonValue(workspace,'checkpoint workspace');
   return digest(canonical({workspaceId,checkpointId,workspace}));
 }
-// Only an internally validated, deeply frozen list can prove its prefix on
-// the next publication. Bind its provenance as well as its receipt entries.
-const verifiedReceipts=new WeakMap<readonly StoredReceipt[],string[]>();
-function rememberReceiptPrefix(state:State){
-  if(state.untrustedRequestIds&&deeplyFrozen.has(state.receipts)&&deeplyFrozen.has(state.untrustedRequestIds))
-    verifiedReceipts.set(state.receipts,state.untrustedRequestIds);
-}
-// Planning, publication and replay all query the same request. A miss
-// belongs to one exact, privately verified receipt list. A reload, append
-// or competing session has a different list, even at the same revision.
-// Keep only the last small ID, never the list, a request or a store.
-let lastMissing:WeakMap<readonly StoredReceipt[],string>|undefined;
-export function findHistoryReceipt(receipts:readonly StoredReceipt[],requestId:string){
-  if(typeof requestId==='string'&&lastMissing?.get(receipts)===requestId)return;
-  for(let i=0;i<receipts.length;i++){
-    const receipt=receipts[i]!;
-    if(receipt.requestId===requestId)return receipt;
-  }
-  if(verifiedReceipts.has(receipts)&&typeof requestId==='string'&&requestId.length<=256)
-    lastMissing=new WeakMap([[receipts,requestId]]);
-}
+
+// Session/inspection workspaces are deeply read-only by contract. Freeze
+// private snapshots in place, visiting each shared subtree once. A caller's
+// shallow Object.freeze is never sufficient proof of deep immutability.
+const deeplyFrozen=new WeakSet<object>();
+const {findHistoryReceipt,rememberReceiptPrefix,appendReceipt,validateReceipts}=createHistoryReceipts(deeplyFrozen,freeze);
+export {findHistoryReceipt};
+
 interface EnvelopeOptions {compact?:boolean;fragments?:boolean;previous?:StoredReceipt[];}
 function planSessionEnvelope(state:State,{compact=false,fragments=compact,previous}:EnvelopeOptions={}){
   // This is a private state assembled from checked JSON snapshots and
@@ -167,7 +123,7 @@ function planSessionEnvelope(state:State,{compact=false,fragments=compact,previo
   // clone and round-trip every historical snapshot on each keystroke.
   const complete=compact?state:expanded(state);
   const saved=complete.untrustedRequestIds?complete:{...complete,untrustedRequestIds:[]};
-  validateState(saved,previous);
+  validateState(saved,validateReceipts,previous);
   const payload=compact?frozenPayload(saved):saved;
   if(compact)rememberReceiptPrefix(saved);
   const compactParts=fragments?canonicalCompact(payload):undefined;
@@ -231,25 +187,6 @@ export function diagnoseCheckpointCitationResources(workspace:unknown):{kind:'ci
     return [];
   }catch(error){return [{kind:'citation-resources',message:error instanceof Error?error.message:String(error)}]}
 }
-const actionKeys={
-  edit:['kind','operations','groupId','cancelGroup'],
-  'copy-selection':['kind','plan'],
-  'restore-checkpoint':['kind','checkpointId','checkpointDigest'],
-  undo:['kind'],redo:['kind'],
-};
-const sha256Pattern=/^[a-f0-9]{64}$/;
-function validateAction(value:unknown):asserts value is HistoryAction{
-  if(!object(value)||typeof value.kind!=='string'||!Object.hasOwn(actionKeys,value.kind))
-    throw Error('invalid history request action');
-  const allowed=actionKeys[value.kind as keyof typeof actionKeys];
-  for(const key in value){
-    if(Object.hasOwn(value,key)&&!allowed.includes(key))throw Error('invalid history request action');
-  }
-  if(value.kind==='edit'&&(!Array.isArray(value.operations)||value.groupId!==undefined&&!nonempty(value.groupId)||
-      value.cancelGroup!==undefined&&(value.cancelGroup!==true||!nonempty(value.groupId)||value.operations.length!==0))||value.kind==='copy-selection'&&!object(value.plan)||
-    value.kind==='restore-checkpoint'&&(!nonempty(value.checkpointId)||typeof value.checkpointDigest!=='string'||!sha256Pattern.test(value.checkpointDigest)))
-    throw Error('invalid history request action');
-}
 
 /** Hash the complete JSON request using the same canonical form as stored receipts. */
 export async function digestHistoryRequest(request:unknown):Promise<string>{
@@ -263,93 +200,6 @@ export async function digestHistoryRequest(request:unknown):Promise<string>{
   requireJsonValue(request,'history request');
   if(!sameValue(request,captured))throw Error('history request changed during digest');
   return result;
-}
-function validReceipt(item:StoredReceipt){
-  return object(item)&&nonempty(item.requestId)&&typeof item.requestDigest==='string'&&sha256Pattern.test(item.requestDigest)&&
-    safeRevision(item.committedRevision);
-}
-// Receipts are dense, private arrays. Allocate their final storage once
-// both when preparing the successor and when replaying the transition.
-function appendReceipt(receipts:readonly StoredReceipt[],added:StoredReceipt,compact=false):StoredReceipt[]{
-  const result=new Array<StoredReceipt>(receipts.length+1);
-  for(let i=0;i<receipts.length;i++)result[i]=receipts[i]!;
-  result[receipts.length]=added;
-  // Every copied element of this private prefix is already deeply frozen.
-  // Replay only compares its temporary list and never needs to freeze it.
-  if(compact&&deeplyFrozen.has(receipts)){
-    freeze(added);
-    Object.freeze(result);deeplyFrozen.add(result);
-  }
-  return result;
-}
-function checkedAppend(state:State,previous:StoredReceipt[]){
-  if(previous.length+1!==state.revision||!state.untrustedRequestIds||
-    verifiedReceipts.get(previous)!==state.untrustedRequestIds)return false;
-  const added=state.receipts[previous.length]!;
-  if(!validReceipt(added)||added.committedRevision!==state.revision)return false;
-  for(let i=0;i<previous.length;i++){
-    const receipt=previous[i]!;
-    if(state.receipts[i]!==receipt||receipt.requestId===added.requestId)return false;
-  }
-  return true;
-}
-function validateReceipts(state:State,previous?:StoredReceipt[]){
-  if(previous&&checkedAppend(state,previous))return;
-  // The length is checked first. Revision numbers must cover 1..N once
-  // each, but the serialized receipts can legitimately be out of order.
-  const ids=new Set<string>(),revisions=new Uint8Array(state.receipts.length);
-  for(let i=0;i<state.receipts.length;i++){
-    const item=state.receipts[i]!;
-    if(!validReceipt(item)||item.committedRevision<1||item.committedRevision>state.revision||
-      ids.has(item.requestId)||revisions[item.committedRevision-1])throw Error('invalid history session receipt');
-    ids.add(item.requestId);revisions[item.committedRevision-1]=1;
-  }
-  if(state.untrustedRequestIds!==undefined&&(!Array.isArray(state.untrustedRequestIds)||
-    new Set(state.untrustedRequestIds).size!==state.untrustedRequestIds.length||state.untrustedRequestIds.some(id=>!ids.has(id))))
-    throw Error('invalid untrusted history receipts');
-}
-function validateState(value:unknown,previous?:StoredReceipt[]):asserts value is State{
-  if(!object(value)||!nonempty(value.workspaceId)||!safeRevision(value.revision)||!object(value.workspace)||
-    !Array.isArray(value.past)||!Array.isArray(value.future)||!Array.isArray(value.receipts))throw Error('invalid history session');
-  const state=value as unknown as State;
-  if(state.receipts.length!==state.revision)throw Error('invalid history session receipts');
-  validateReceipts(state,previous);
-  if((state.activeGroupId===undefined)!==(state.activeGroupOwner===undefined))throw Error('invalid active history group owner');
-  if(state.activeGroupId!==undefined&&(!nonempty(state.activeGroupId)||!nonempty(state.activeGroupOwner)||state.future.length!==0||
-    state.past.at(-1)?.action.kind!=='edit'||(state.past.at(-1)?.action as {groupId?:string}).groupId!==state.activeGroupId))
-    throw Error('invalid active history group');
-  function validateEntry(entry:Entry,depth=0){
-    if(depth>100)throw Error('invalid nested history entry');
-    if(!object(entry)||!object(entry.before)||!object(entry.after)||entry.before.id!==state.workspace.id||entry.after.id!==state.workspace.id)
-      throw Error('invalid history entry or workspace identity');
-    validateAction(entry.action);
-    if(entry.action.kind!=='edit'&&entry.action.kind!=='copy-selection'&&entry.action.kind!=='restore-checkpoint')throw Error('invalid history entry action');
-    if(entry.action.kind==='edit'&&entry.action.cancelGroup)throw Error('invalid grouped history entry');
-    if(entry.action.kind==='copy-selection'&&!object(entry.copyHistory))throw Error('invalid copy history entry');
-    if(entry.displacedFuture!==undefined){
-      if(entry.action.kind!=='edit'||!entry.action.groupId||!Array.isArray(entry.displacedFuture))throw Error('invalid grouped history future');
-      let cursor=entry.before;
-      for(let i=entry.displacedFuture.length-1;i>=0;i--){
-        const future=entry.displacedFuture[i]!;
-        validateEntry(future,depth+1);if(!sameHistoryWorkspace(cursor,future.before))throw Error('invalid grouped history future baseline');cursor=future.after;
-      }
-    }
-  }
-  for(let i=0;i<state.past.length;i++)validateEntry(state.past[i]!);
-  for(let i=0;i<state.future.length;i++)validateEntry(state.future[i]!);
-  let cursor:Workspace|undefined;
-  for(let i=0;i<state.past.length;i++){
-    const entry=state.past[i]!;
-    if(cursor&&!sameHistoryWorkspace(cursor,entry.before))throw Error('history entries are not contiguous');
-    cursor=entry.after;
-  }
-  if(cursor&&!sameHistoryWorkspace(cursor,state.workspace))throw Error('history baseline changed');
-  cursor=state.workspace;
-  for(let i=state.future.length-1;i>=0;i--){
-    const entry=state.future[i]!;
-    if(!sameHistoryWorkspace(cursor,entry.before))throw Error('redo history baseline changed');
-    cursor=entry.after;
-  }
 }
 // A single weak reference reuses a live, private snapshot for an exact
 // byte-for-byte baseline. Reading storage, verifying public imports and
@@ -542,7 +392,7 @@ async function parseState(serialized:string,local=false,proof?:ReadProof):Promis
     typeof envelope.checksum!=='string'||!/^[a-f0-9]{64}$/.test(envelope.checksum)||!object(envelope.state))throw Error('invalid history session envelope');
   if(envelope.checksum!==await digest(canonical(envelope.state)))throw Error('history session checksum mismatch');
   const state=envelope.version===3?transformHistoryStacks(envelope.state,false):envelope.state;
-  validateState(state);
+  validateState(state,validateReceipts);
   if(envelope.version!==1&&!Array.isArray(state.untrustedRequestIds))throw Error('missing history receipt provenance');
   await checkSnapshot(state.workspace);
   if(proof&&envelope.version===3)proof.compactChecksum=envelope.checksum;
@@ -801,10 +651,7 @@ async function applyAction(state:State,action:HistoryAction,focusOwner?:string,r
   else{delete next.activeGroupId;delete next.activeGroupOwner;}
   return {state:next,changes:ownedChanges?changes:clone(changes)};
 }
-// Session/inspection workspaces are deeply read-only by contract. Freeze
-// private snapshots in place, visiting each shared subtree once. A caller's
-// shallow Object.freeze is never sufficient proof of deep immutability.
-const deeplyFrozen=new WeakSet<object>();
+
 function frozenPayload(state:State){
   const payload=packHistory(state);
   payload.past=historyWindow.pack(state.past,payload.past);
