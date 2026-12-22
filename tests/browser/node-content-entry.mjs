@@ -1,4 +1,4 @@
-import acceptanceSite from './acceptance-site.cjs';
+import {acceptanceSite} from './sites.cjs';
 // Run after npm run build:acceptance with MAILUO_CONTENT_PROJECT set to the bird-route project.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';

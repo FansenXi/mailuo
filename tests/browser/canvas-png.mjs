@@ -1,4 +1,4 @@
-import acceptanceSite from './acceptance-site.cjs';
+import {acceptanceSite} from './sites.cjs';
 // Run after building the project. MAILUO_EDGE may name a Chromium executable.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';

@@ -1,4 +1,5 @@
 'use strict';
+const {productSite}=require('./sites.cjs');
 
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -24,7 +25,7 @@ async function main() {
   const before = (await store.inspect()).record.serialized;
   const server = await createProjectServer({
     root: directory,
-    site: process.env.MAILUO_TEST_SITE || path.join(root, 'apps/web-react/dist'),
+    site: process.env.MAILUO_TEST_SITE || productSite,
     token: randomUUID()
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

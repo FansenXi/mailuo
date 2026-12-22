@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {productSite as site} from './sites.cjs';
 import {randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {createProjectServer} from '../../tools/local-project-server.mjs';
@@ -137,7 +137,6 @@ async function save(dialog) {
   await button(dialog,await dialog.getAttribute('aria-label')==='再加一种关系'?'确认添加':'保存更改').click();
   await dialog.waitFor({state:'hidden'});
 }
-const site=fileURLToPath(new URL('../../apps/web-react/dist/',import.meta.url));
 const root=await mkdtemp(join(tmpdir(),'mailuo-browser-semantics-'));
 const server=await createProjectServer({root,site,token:randomUUID()});
 let browser,page;

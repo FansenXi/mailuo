@@ -1,5 +1,5 @@
 'use strict';
-const acceptanceSite=require('./acceptance-site.cjs');
+const {acceptanceSite}=require('./sites.cjs');
 
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process');

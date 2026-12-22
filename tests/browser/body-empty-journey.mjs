@@ -1,3 +1,4 @@
+import {productSite} from './sites.cjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {createProjectServer} from '../../tools/local-project-server.mjs';
@@ -7,7 +8,7 @@ import {join,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 const output=resolve(process.argv[2]);await mkdir(output,{recursive:true});
 const root=await mkdtemp(join(tmpdir(),'mailuo-empty-'));
-const server=await createProjectServer({root,site:process.env.MAILUO_SERVICE_SITE||resolve('apps/web-react/dist'),token:randomUUID()});
+const server=await createProjectServer({root,site:process.env.MAILUO_SERVICE_SITE||productSite,token:randomUUID()});
 await new Promise((ok,fail)=>server.on('error',fail).listen(0,'127.0.0.1',ok));
 const browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE||'/usr/bin/chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
 try{

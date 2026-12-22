@@ -1,4 +1,5 @@
 'use strict';
+const {productSite}=require('./sites.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright-core');
 const root=process.cwd(),evidence=process.env.MAILUO_BROWSER_EVIDENCE,baseline=process.env.REUSE_BASELINE==='1';
@@ -21,7 +22,7 @@ async function run(){
  const semanticBytes=await fs.readFile('tests/fixtures/projects/semantic-demo.mlproj'),form=structuredClone((await codec.decodeProject(semanticBytes)).workspace),fc=form.views[0].authoredDisplay;
  fc.relationDisplays=fc.relationDisplays.filter(d=>d.layerId!=='layer:people');fc.nodeDisplays.push({...fc.nodeDisplays.find(n=>n.id==='node:a:people'),id:'node:a:duplicate'});fc.nodeDisplays=fc.nodeDisplays.filter(n=>n.id!=='node:b:people');
  const sessions={unique:await makeSession(variant),ambiguous:await makeSession(ambiguous),semantic:await authority.open(semanticBytes),form:await makeSession(form)};
- const server=await createProjectServer({root:dir,site:process.env.MAILUO_SERVICE_SITE||path.join(root,'apps/web-react/dist'),token:crypto.randomBytes(32).toString('hex')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const server=await createProjectServer({root:dir,site:process.env.MAILUO_SERVICE_SITE||productSite,token:crypto.randomBytes(32).toString('hex')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE||'/usr/bin/chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  async function enter(name){const page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'});page.setDefaultTimeout(20000);await page.goto(`http://127.0.0.1:${server.address().port}/?project-session=${sessions[name].sessionId}`);await page.locator('.spatial-canvas-host canvas').waitFor();await page.getByRole('button',{name:'编辑图层',exact:true}).click();const panel=page.getByRole('complementary',{name:'图层编辑器'});await panel.getByLabel('正在编辑的图层').selectOption('layer:people');await panel.getByLabel('引用已有关系',{exact:true}).selectOption('relation:letter');await panel.getByRole('button',{name:'添加连线',exact:true}).scrollIntoViewIfNeeded();return {page,panel};}
  async function snapshot(session){return (await authority.snapshot(session.sessionId,session.clientId)).workspace;}

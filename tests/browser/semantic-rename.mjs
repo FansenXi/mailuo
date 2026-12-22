@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {productSite as site} from './sites.cjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {createProjectServer} from '../../tools/local-project-server.mjs';
@@ -34,7 +34,7 @@ const raw=Buffer.from(JSON.stringify(workspace));
 const manifest={format:'mailuo-project',formatVersion:1,projectId:workspace.id,name:'语义名称测试',resources:[{kind:'workspace',path:'workspace.json',size:raw.length,sha256:createHash('sha256').update(raw).digest('hex')}]};
 const input=Buffer.from(await encodeProject({manifest,resources:new Map([['workspace.json',raw]])}));
 const root=await mkdtemp(join(tmpdir(),'semantic-rename-'));
-const server=await createProjectServer({root,site:fileURLToPath(new URL('../../apps/web-react/dist/',import.meta.url)),token:randomUUID()});
+const server=await createProjectServer({root,site,token:randomUUID()});
 let browser,page,baseline;
 async function open(bytes){
   await page.goto('http://127.0.0.1:'+server.address().port);

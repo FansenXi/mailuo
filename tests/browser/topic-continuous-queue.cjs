@@ -1,5 +1,5 @@
 'use strict';
-const acceptanceSite=require('./acceptance-site.cjs');
+const {acceptanceSite}=require('./sites.cjs');
 
 // npm run build:acceptance && MAILUO_EDGE=/usr/bin/chromium node tests/browser/topic-continuous-queue.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process');

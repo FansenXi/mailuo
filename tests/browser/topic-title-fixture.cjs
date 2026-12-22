@@ -1,5 +1,5 @@
 'use strict';
-const acceptanceSite=require('./acceptance-site.cjs');
+const {acceptanceSite}=require('./sites.cjs');
 
 const fs = require('node:fs'),
   path = require('node:path'),

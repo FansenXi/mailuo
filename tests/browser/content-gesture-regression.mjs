@@ -1,4 +1,4 @@
-import acceptanceSite from './acceptance-site.cjs';
+import {acceptanceSite} from './sites.cjs';
 // Run after npm run build:acceptance with MAILUO_NEWTON_PROJECT set to the Newton project.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';

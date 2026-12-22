@@ -1,4 +1,4 @@
-import acceptanceSite from '../acceptance-site.cjs';
+import {acceptanceSite,productSite} from '../sites.cjs';
 // node tests/browser/journeys/run.mjs reading /absolute/evidence/directory 1440
 import {mkdtemp,rm,mkdir,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -14,8 +14,7 @@ const width=Number(size),height=width===1024?768:900;
 if(!output||!/^\w+$/.test(name)||![1024,1440].includes(width))throw Error('Specify journey, evidence root and 1440 or 1024');
 const {run,product=false}=await import('./'+name+'.mjs');
 const file=path=>fileURLToPath(new URL(path,import.meta.url));
-const site=product?file('../../../apps/web-react/dist/'):
-  acceptanceSite;
+const site=product?productSite:acceptanceSite;
 const dir=resolve(output,name+'-'+width);
 await mkdir(resolve(output),{recursive:true});
 await mkdir(dir);

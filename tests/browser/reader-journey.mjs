@@ -1,4 +1,4 @@
-import acceptanceSite from './acceptance-site.cjs';
+import {acceptanceSite} from './sites.cjs';
 // After npm run build:acceptance: node tests/browser/reader-journey.mjs /tmp/newton-reader [wide|narrow]
 // Run both sizes by default. A new directory per viewport protects earlier evidence.
 import assert from 'node:assert/strict';

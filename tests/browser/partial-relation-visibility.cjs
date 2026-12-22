@@ -1,4 +1,5 @@
 'use strict';
+const {productSite}=require('./sites.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {pathToFileURL}=require('node:url'),{chromium}=require(process.env.MAILUO_PLAYWRIGHT_MODULE||'playwright-core');
 const root=process.cwd(),source=process.env.MAILUO_PARTIAL_FIXTURE,evidence=process.env.MAILUO_BROWSER_EVIDENCE;
@@ -25,7 +26,7 @@ async function main(){
     }
     sessions[variant]=await authority.open(await codec.encodeProject(await codec.replaceProjectWorkspace(project,new TextEncoder().encode(JSON.stringify(ws)))));
   }
-  const server=await createProjectServer({root:dir,site:path.join(root,'apps/web-react/dist'),token:crypto.randomBytes(32).toString('hex')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const server=await createProjectServer({root:dir,site:productSite,token:crypto.randomBytes(32).toString('hex')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader'],...(process.env.MAILUO_EDGE?{executablePath:process.env.MAILUO_EDGE}:{channel:'msedge'})});
   try{if(evidence)await fs.mkdir(evidence,{recursive:true});
     for(const [width,height] of [[1440,900],[1024,768]]){

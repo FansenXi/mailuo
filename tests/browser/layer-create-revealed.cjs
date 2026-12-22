@@ -1,5 +1,5 @@
 'use strict';
-const acceptanceSite=require('./acceptance-site.cjs');
+const {acceptanceSite}=require('./sites.cjs');
 
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {pathToFileURL}=require('node:url'),{chromium}=require(process.env.MAILUO_PLAYWRIGHT_MODULE||'playwright-core');
