@@ -9,7 +9,7 @@ import {attachGestures} from './gestures.js';
 import {wheelDeparture, type WheelReadingFrame} from '../../wheel-route.js';
 import type {GestureHandle} from './gestures.js';
 import {titleContainsPoint} from './label-placement.js';
-import type {ScreenPositionEntry} from './LabelLayer.js';
+import type {ScreenPositionEntry} from './label-contracts.js';
 import {screenToLayer3D} from '../../canvas-node-coordinates.js';
 import {isHitFocusEligible} from '../focus-layer.js';
 import {readingOrbitLimits, readingStop} from '../pyramid.js';

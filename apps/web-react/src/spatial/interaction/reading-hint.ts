@@ -2,7 +2,7 @@ import type {LabelRect} from './label-collision.js';
 import {controlRects} from './label-placement.js';
 import type {LabelLine} from './edge-label-placement.js';
 import {placeRelationPreview as placeHint} from './relation-preview-placement.js';
-import type {ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionTable} from './label-contracts.js';
 
 export {placeHint};
 

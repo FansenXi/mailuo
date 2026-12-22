@@ -1,7 +1,7 @@
 import type {LabelRect} from './label-collision.js';
 import type {LabelLine} from './edge-label-placement.js';
 import {showHint} from './reading-hint.js';
-import type {ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionTable} from './label-contracts.js';
 
 /** Keyboard, caption and stroke hover all resolve through the same display.
  * A display may have two branches, even when only one owns the button. */

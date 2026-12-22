@@ -14,7 +14,7 @@ import {placeLinkEnds} from './relation-marks.js';
 import {captionTrace} from './relation-trace.js';
 import type {LabelRecord} from '../contracts.js';
 import {placeEdgeLabels,type EdgeLabelPlacement} from './edge-label-placement.js';
-import type {ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionTable} from './label-contracts.js';
 import {authoredRelationLabelFont,visualTokens} from '../visual-tokens.js';
 import type {SpatialRuntime} from '../runtime.js';
 import type {SelectRelationLine} from '../../network-display.js';

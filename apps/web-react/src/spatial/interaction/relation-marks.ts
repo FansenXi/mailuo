@@ -1,6 +1,6 @@
 import {LabelCollisionIndex,type LabelRect} from './label-collision.js';
 import {markWidth,markHeight as height,markGap as gap} from './relation-pairs.js';
-import type {ScreenPositionEntry,ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionEntry,ScreenPositionTable} from './label-contracts.js';
 
 export interface LinkPair {key:number;ends:readonly string[];}
 interface Mark extends LabelRect {key:number;end:string;}

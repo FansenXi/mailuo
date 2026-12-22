@@ -1,7 +1,7 @@
 import {useLayoutEffect, useRef} from 'react';
 import type {LabelRecord, SpatialCanvasProps} from '../contracts.js';
 import type {AuthoredEdgeFieldHandle} from '../scene/AuthoredEdgeField.js';
-import type {ScreenPositionEntry, ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionEntry, ScreenPositionTable} from './label-contracts.js';
 
 export function useOverlayTargets(props: SpatialCanvasProps) {
   const probeRef = useRef<

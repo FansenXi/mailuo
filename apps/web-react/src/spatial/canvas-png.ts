@@ -1,5 +1,5 @@
 import {textCanvas} from './text-canvas.js';
-import type {ScreenPositionTable} from './interaction/LabelLayer.js';
+import type {ScreenPositionTable} from './interaction/label-contracts.js';
 type ContentFrame={
   records:readonly {renderId:string;layerId:string;topic?:unknown}[];
   labels:ScreenPositionTable;

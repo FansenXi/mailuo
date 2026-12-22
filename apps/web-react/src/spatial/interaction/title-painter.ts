@@ -1,7 +1,7 @@
 import type {SpatialNode} from '../../../../../packages/spatial-engine/src/index.js';
 import type {LabelRecord} from '../contracts.js';
 import type {canvasButtonGroup} from './canvas-button-group.js';
-import type {LabelLayerProps,ScreenPositionEntry} from './LabelLayer.js';
+import type {LabelLayerProps,ScreenPositionEntry} from './label-contracts.js';
 import type {KeyStrip} from './relation-pairs.js';
 import type {LabelRect} from './label-collision.js';
 import {TITLE_PADDING_X,TITLE_PADDING_Y,type TopicTitleSize,type placeEditingTopicTitle} from './label-placement.js';

@@ -1,6 +1,6 @@
 import type {SpatialCanvasProps,SpatialAdapterResult} from '../contracts.js';
 import type {SpatialRuntime} from '../runtime.js';
-import type {ScreenPositionTable} from './LabelLayer.js';
+import type {ScreenPositionTable} from './label-contracts.js';
 import type {CameraRig} from './CameraRig.js';
 import {semanticHits} from '../../authored-edge-semantics.js';
 import {readingTargetAt} from './reading-targets.js';
