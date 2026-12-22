@@ -4,10 +4,12 @@ import {type ProjectInitialLayer} from '../../project-service';
 import {type LayerWorkspaceMode} from '../../layer-input-mode';
 import {type CanvasSelectionItem} from '../../../../../packages/view-engine/src/index.js';
 import {emptyVisits, type VisitStack} from '../../visit-stack';
+import {useLayoutConfirmation} from '../../useLayoutConfirmation';
 import {type LayerEditorIntent} from '../navigation/selection-types';
 import {type LayerVisit, type LayerCamera, type PendingAuthoringLayerFocus, type VisitFrame} from '../reading/visit-types';
 
 export function useLayersState(){
+  const {confirmPositionChange,confirmManualLayout,layoutDialog}=useLayoutConfirmation();
   const [layerWorkspaceMode,setLayerWorkspaceMode]=useState<LayerWorkspaceMode>('edit');
   const [layerEditor,setLayerEditor]=useState<LayerEditorIntent>();
   const layerEditorOpen=!!layerEditor;
@@ -33,13 +35,14 @@ export function useLayersState(){
   const authoringLayerRef=useRef<string|undefined>(undefined);
 
   return {
-    layerWorkspaceMode, setLayerWorkspaceMode, layerEditor, setLayerEditor, layerEditorOpen,
-    initialLayerPreview, setInitialLayerPreview, layerActivity, layerHistoryDraft, setLayerHistoryDraft,
-    layerOtherHistoryDraft, setLayerOtherHistoryDraft, layerPositionOtherDraft, setLayerPositionOtherDraft,
-    layerUntrackedDraft, setLayerUntrackedDraft, layerVisits, setLayerVisits, routeReveal, setRouteReveal,
-    editingReveal, setEditingReveal, focusContextRenderIds, setFocusContextRenderIds, layerCameraCache,
-    layerSelectionCache, skipAuthoringFocus, pendingAuthoringLayerFocus, pendingLayerFocus, pendingLayerReturn,
-    authoringLayerId, setAuthoringLayerId, authoringLayerRef
+    confirmPositionChange, confirmManualLayout, layoutDialog, layerWorkspaceMode, setLayerWorkspaceMode,
+    layerEditor, setLayerEditor, layerEditorOpen, initialLayerPreview, setInitialLayerPreview, layerActivity,
+    layerHistoryDraft, setLayerHistoryDraft, layerOtherHistoryDraft, setLayerOtherHistoryDraft,
+    layerPositionOtherDraft, setLayerPositionOtherDraft, layerUntrackedDraft, setLayerUntrackedDraft,
+    layerVisits, setLayerVisits, routeReveal, setRouteReveal, editingReveal, setEditingReveal,
+    focusContextRenderIds, setFocusContextRenderIds, layerCameraCache, layerSelectionCache, skipAuthoringFocus,
+    pendingAuthoringLayerFocus, pendingLayerFocus, pendingLayerReturn, authoringLayerId, setAuthoringLayerId,
+    authoringLayerRef
   };
 }
 

@@ -34,6 +34,7 @@ export function useResearchState({session, transitions}: {session: Session; tran
   const context=ws?.contexts?.find(item=>item.context.id===contextId);
   const scopedSection=unitScope&&unitScope.contextId===contextId?context?.sections.find(section=>section.id===unitScope.sectionId):undefined;
   const contextPolicy=useMemo(()=>ws?.view.contextProjection?parseContextProjectionConfig(ws.view.contextProjection):null,[ws?.view]);
+  const [contextView,setContextView]=useState<{contextId:string;viewId:string}>();
 
   return {
     resumedContext, contextRestorePlans, contextHistoryDraft, contextRestoreDraftGuard, restoringContext,
@@ -41,7 +42,7 @@ export function useResearchState({session, transitions}: {session: Session; tran
     contextDraftDirtyRef, contextContentDirtyRef, reportContextDraft, requestedPin, setRequestedPin,
     liveContextGroups, contextId, setContextId, contextRestoreTarget, unitScope, setUnitScope, unitTrail,
     setUnitTrail, entryAnchor, setEntryAnchor, contextEntry, setContextEntry, context, scopedSection,
-    contextPolicy
+    contextPolicy, contextView, setContextView
   };
 }
 

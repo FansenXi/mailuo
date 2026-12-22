@@ -12,12 +12,18 @@ export function useLineSelectionState(){
   const [relationPanelSide,setRelationPanelSide]=useState<'left'|'right'>('right');
   const relationFinderSelection=useRef<{trigger:HTMLElement;focusPending:boolean}|undefined>(undefined);
   const relationInspector=useRef<HTMLDivElement>(null);
+  function clearRelationSelection(){
+    latestLine.current=undefined;
+    setRelationSelection(undefined);setRelationLineChoices([]);
+    setRemovingBranch(undefined);
+    relationFinderSelection.current=undefined;
+  }
   const latestLine=useRef<{displayId:string;branchId?:string}|undefined>(undefined);
 
   return {
     removingBranch, setRemovingBranch, relationSelection, setRelationSelection, selectedRelationId,
     selectedRelationRenderId, relationLineChoices, setRelationLineChoices, relationPanelSide,
-    setRelationPanelSide, relationFinderSelection, relationInspector, latestLine
+    setRelationPanelSide, relationFinderSelection, relationInspector, clearRelationSelection, latestLine
   };
 }
 
