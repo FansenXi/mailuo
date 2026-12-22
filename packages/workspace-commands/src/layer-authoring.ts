@@ -1,6 +1,7 @@
 import {WorkspaceEditor,type EditOperation} from '../../command-engine/src/index.js';
 import type {AuthoredDisplayConfig,AuthoredRelationBranch,AuthoredViewNodeDisplay,ViewDefinition,GraphSnapshot,RelationEntity} from '../../core-model/src/index.js';
-import {AUTHORED_DISPLAY_KEY,inspectAuthoredDisplay,ViewEditor} from '../../view-engine/src/index.js';
+import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
+import {AUTHORED_DISPLAY_KEY,inspectAuthoredDisplay,readAuthoredDisplay,ViewEditor} from '../../view-engine/src/index.js';
 import {sameValue} from './value-equality.js';
 
 export type LayerCreationDisplay=
@@ -13,7 +14,8 @@ export interface CoordinatedLayerHistoryEntry {
 }
 
 function creationTarget(beforeGraph:GraphSnapshot,beforeView:ViewDefinition,input:LayerCreationInput){
-  const inspection=inspectAuthoredDisplay(beforeView);
+  const immutable=hasFrozenJsonProof(beforeView)&&readAuthoredDisplay(beforeView);
+  const inspection=immutable?{status:'authored' as const,config:immutable}:inspectAuthoredDisplay(beforeView);
   if(inspection.status==='occupied'||inspection.status==='absent'&&!input.initialConfig)throw Error('a supported layer configuration is required');
   if(inspection.status==='authored'&&input.initialConfig)throw Error('cannot replace an existing layer configuration');
   const config=inspection.status==='authored'?inspection.config:structuredClone(input.initialConfig!),display=input.display;

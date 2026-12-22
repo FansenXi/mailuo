@@ -19,6 +19,7 @@ export class StructuralDependencyError extends Error{
   }
 }
 const lost=<T>(before:readonly T[],after:readonly T[],key:(v:T)=>string)=>{
+  if(before===after)return [];
   const retained=new Set(after.map(key));return before.filter(item=>!retained.has(key(item)));
 };
 
@@ -38,10 +39,15 @@ export function planStructuralViewChange(before:Json,candidate:Json,viewId:strin
   if(old&&!next)return {candidate,removed:[viewId],bindings:[],blockers:['作者图层数据不能替换为无法识别的结构']};
   if(!old||!next)return {candidate,removed:[],bindings:[],blockers:[]};
   const layers=lost(old.layers,next.layers,x=>x.id),nodes=lost(old.nodeDisplays,next.nodeDisplays,x=>x.id),
-    displays=lost(old.relationDisplays,next.relationDisplays,x=>x.id),transitions=lost(old.transitions??[],next.transitions??[],x=>x.id);
+    transitions=lost(old.transitions??[],next.transitions??[],x=>x.id);
   const nextDisplays=new Map(next.relationDisplays.map(x=>[x.id,x]));
-  const branches=old.relationDisplays.flatMap(display=>lost(display.branches,nextDisplays.get(display.id)?.branches??[],x=>x.id).map(branch=>({displayId:display.id,branch})));
-  const binding=compareDisplayBindings(before,candidate,target,old,next);
+  const displays=old.relationDisplays.filter(display=>!nextDisplays.has(display.id));
+  const branches=old.relationDisplays.flatMap(display=>{
+    const target=nextDisplays.get(display.id);
+    if(display===target)return [];
+    return lost(display.branches,target?.branches??[],x=>x.id).map(branch=>({displayId:display.id,branch}));
+  });
+  const binding=compareDisplayBindings(before,candidate,target,old,next,nextDisplays);
   if(!layers.length&&!nodes.length&&!displays.length&&!transitions.length&&!branches.length)return {candidate,removed:[],bindings:binding.changes,blockers:binding.blockers};
   const blockers:string[]=[...binding.blockers];
   const layerIds=new Set(layers.map(x=>x.id)),nodeIds=new Set(nodes.map(x=>x.id)),displayIds=new Set(displays.map(x=>x.id)),

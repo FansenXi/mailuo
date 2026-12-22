@@ -3,7 +3,7 @@ import {retainTopicParents} from '../dist/view-engine/src/topic-integrity.js';
 import {requireJsonValue} from '../dist/workspace-commands/src/json-data.js';
 import {SchemaRegistry} from '../dist/schema-engine/src/index.js';
 import {WorkspaceEditor} from '../dist/command-engine/src/index.js';
-import {inspectAuthoredDisplay,inspectAuthoredLayerDepths,inspectAuthoredLayerSpaces,createAuthoredLayerWithDepth,createInitialAuthoredLayer,ensureAuthoredLayerSpaces,planAuthoredLayerRemoval,planNodeDisplayOffset,setAuthoredLayerSpace} from '../dist/view-engine/src/index.js';
+import {readAuthoredDisplay,inspectAuthoredDisplay,inspectAuthoredLayerDepths,inspectAuthoredLayerSpaces,createAuthoredLayerWithDepth,createInitialAuthoredLayer,ensureAuthoredLayerSpaces,planAuthoredLayerRemoval,planNodeDisplayOffset,setAuthoredLayerSpace} from '../dist/view-engine/src/index.js';
 import {synchronizeSemanticDisplay} from '../dist/view-engine/src/semantic-display.js';
 import {directPair} from '../dist/core-model/src/relation-semantics.js';
 import {IncrementalLayout} from '../dist/layout-engine/src/index.js';
@@ -259,7 +259,8 @@ export async function planCanvasNodeAction(current,intent,createId,arrangement){
   const view=workspaceStartingViews(decoded.views).find(item=>item.id===intent?.viewId);
   if(!view)throw Error('当前视图已不存在');
   const plan=planCanvasNodeIntent(decoded,view,intent.input,createId);
-  const before=inspectAuthoredDisplay(view);
+  const existing=readAuthoredDisplay(view);
+  const before=existing?{status:'authored',config:existing}:inspectAuthoredDisplay(view);
   const created=planNewLayerDisplay(decoded.snapshot,view,plan.input);
   let config=withInitialLayerDepths(before,created);
   // Older manual layers can lack a persisted space. Capture the pre-edit

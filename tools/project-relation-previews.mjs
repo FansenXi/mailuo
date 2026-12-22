@@ -1,7 +1,7 @@
 import {workspaceDigest} from './commit-workspace.mjs';
 import {randomUUID} from 'node:crypto';
 import {requireJsonValue} from '../dist/workspace-commands/src/versioned-batch.js';
-import {inspectAuthoredDisplay} from '../dist/view-engine/src/index.js';
+import {inspectAuthoredDisplay,readAuthoredDisplay,inspectAuthoredLayerDepths,inspectAuthoredLayerSpaces} from '../dist/view-engine/src/index.js';
 import {relationDisplayBindings} from '../dist/view-engine/src/relation-display-bindings.js';
 import {synchronizeSemanticDisplay} from '../dist/view-engine/src/semantic-display.js';
 import {directPair} from '../dist/core-model/src/relation-semantics.js';
@@ -129,6 +129,26 @@ export async function relationCandidates({current}, input) {
   return input.verifyWorkspace === true ? {workspaceSha256: workspaceDigest(current.workspace), candidates} : candidates;
 }
 
+// Direct and reviewed links share one history action. Resolve participant
+// IDs from the chosen displays again in the view transaction. History needs
+// only the new branches, not the full display setting on every link.
+export function canvasLinkAction(view, planned) {
+  const {display, graphOperations} = planned;
+  const relation = graphOperations.find(op => op.type === 'relation.upsert')?.value;
+  const config = readAuthoredDisplay(view);
+  if (!config || display.kind !== 'relation' || !relation || relation.id !== display.relationId)
+    throw Error('连线计划无效');
+  const depths = inspectAuthoredLayerDepths(config), spaces = inspectAuthoredLayerSpaces(config);
+  if (depths.issues.length || spaces.issues.length) throw Error('图层深度或坐标设置无效，请先检查图层。');
+  const {id, layerId, relationId} = display;
+  const branches = display.branches.map(({id, role, nodeDisplayId}) => ({id, role, nodeDisplayId}));
+  return {kind: 'edit', operations: [
+    ...graphOperations,
+    {type: 'project.preference.canvas-link-type', typeId: relation.typeId},
+    {type: 'view.edit', viewId: view.id, operations: [{type: 'relation-display.add', id, layerId, relationId, branches}]},
+  ]};
+}
+
 export async function previewCanvasLink({session, api, clientId, current}, input) {
   requirePreviewId(input.requestId);
   const intent = structuredClone(input.intent);
@@ -184,15 +204,7 @@ export async function previewCanvasLink({session, api, clientId, current}, input
     sourceBranchId: `branch:${randomUUID()}`,
     targetBranchId: `branch:${randomUUID()}`,
   });
-  const config = planNewLayerDisplay(decoded.snapshot, view, planned);
-  const action = {
-    kind: 'edit',
-    operations: [
-      ...planned.graphOperations,
-      {type: 'project.preference.canvas-link-type', typeId},
-      {type: 'view.edit', viewId: view.id, operations: [{type: 'view.setting', key: 'authoredDisplay', value: config}]},
-    ],
-  };
+  const action = canvasLinkAction(view, planned);
   await preparePreview(api, current, input.requestId, action);
   const previewId = randomUUID();
   registerPreview(session, previewId, {

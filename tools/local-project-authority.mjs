@@ -13,7 +13,6 @@ import {workspaceStartingViews} from '../dist/workspace-commands/src/structural-
 import {isDirectLayerEdit} from '../dist/workspace-commands/src/layer-intent.js';
 import {inspectLiveContextPin} from '../dist/workspace-commands/src/live-context-pin.js';
 import {planDirectCanvasLink} from '../dist/workspace-commands/src/canvas-link.js';
-import {planNewLayerDisplay} from '../dist/workspace-commands/src/layer-authoring.js';
 import {canvasNodeRequestIds} from '../dist/workspace-commands/src/canvas-node-create.js';
 import {resolvePresentation, resolveRecordLabel} from '../dist/presentation-engine/src/index.js';
 import {HistoryReadBeforePublishError, createNodeWorkspaceHistoryStore} from './workspace-history-node-store.mjs';
@@ -29,7 +28,7 @@ import {readLayerGeometry, projectSession, fieldFocus, planFieldAction, planLaye
 import {captureVisibility, captureWorkspaceRequest, captureDirectSourceCreation, captureDirectCanvasNode, captureDirectCanvasLink, captureDirectPositionOffset, captureDirectRecordCreation} from './project-edit-requests.mjs';
 import {registerPreview, preparePreview, preparedPreview} from './project-preview-store.mjs';
 import {previewCopy, previewDeletion, previewRecordCreation, previewFusion, previewCanvasNode} from './project-record-previews.mjs';
-import {previewParticipants, previewRelationCreation, relationCandidates, previewCanvasLink, previewRelationReference} from './project-relation-previews.mjs';
+import {canvasLinkAction, previewParticipants, previewRelationCreation, relationCandidates, previewCanvasLink, previewRelationReference} from './project-relation-previews.mjs';
 import {previewPositionOffset, previewDisplayMove, previewLayerAction, previewViewAction, previewInitialLayer, previewLiveStyle} from './project-view-previews.mjs';
 import {previewContext, previewInstanceImport, previewFieldIntent, previewSourceAuthoring, schemaImpact, previewSchemaMigration} from './project-content-previews.mjs';
 
@@ -712,11 +711,7 @@ export class LocalProjectAuthority {
         if(!view)throw Error('当前视图已不存在');
         const planned=planDirectCanvasLink(decoded,view,input.intent,current.workspace.mailuoEditorPreferences,input.requestId);
         if(!planned)throw Error('关系需要选择或补全，请重新选择两端');
-        const relation=planned.graphOperations.find(op=>op.type==='relation.upsert');
-        if(!relation)throw Error('连线计划无效');
-        const config=planNewLayerDisplay(decoded.snapshot,view,planned);
-        action={kind:'edit',operations:[...planned.graphOperations,{type:'project.preference.canvas-link-type',typeId:relation.value.typeId},
-          {type:'view.edit',viewId:view.id,operations:[{type:'view.setting',key:'authoredDisplay',value:config}]}]};
+        action=canvasLinkAction(view,planned);
       }else if(mode==='direct-position-offset'){
         const plan=await planPositionOffset(group=>activeEditBaselineForSession(api,current,group,current.revision),current,input.intent);
         if(!plan.directSafe||plan.unchanged||plan.requiresConfirmation.length)throw Error('移动需要预览或确认，请重新操作。');

@@ -19,13 +19,16 @@ export function analyzeRetainedBindings(before:Json,candidate:Json,viewId:string
 
 /** Both display configurations have already been checked for this view. */
 export function compareDisplayBindings(before:Json,candidate:Json,newView:ViewDefinition,
-  old:AuthoredDisplayConfig,next:AuthoredDisplayConfig):{changes:BindingChange[];blockers:string[]}{
+  old:AuthoredDisplayConfig,next:AuthoredDisplayConfig,
+  nextDisplays=new Map(next.relationDisplays.map(item=>[item.id,item]))):{changes:BindingChange[];blockers:string[]}{
   const viewId=newView.id;
   const changes:BindingChange[]=[];
   for(const display of old.relationDisplays){
-    const target=next.relationDisplays.find(item=>item.id===display.id);if(!target)continue;
+    const target=nextDisplays.get(display.id);
+    if(!target||target===display)continue;
+    const byId=new Map(target.branches.map(branch=>[branch.id,branch]));
     for(const branch of display.branches){
-      const newBranch=target.branches.find(item=>item.id===branch.id);if(!newBranch)continue;
+      const newBranch=byId.get(branch.id);if(!newBranch)continue;
       if(display.relationId!==target.relationId||branch.role!==newBranch.role||branch.participantId!==newBranch.participantId||branch.nodeDisplayId!==newBranch.nodeDisplayId)
         changes.push({viewId,displayId:display.id,branchId:branch.id,relationId:display.relationId,participantId:branch.participantId,nodeDisplayId:branch.nodeDisplayId,
           participantChanged:branch.participantId!==newBranch.participantId,displayChanged:branch.nodeDisplayId!==newBranch.nodeDisplayId,relationChanged:display.relationId!==target.relationId});
