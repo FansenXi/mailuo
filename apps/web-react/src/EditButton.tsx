@@ -1,6 +1,6 @@
 import {forwardRef,useSyncExternalStore,useRef,useState,type ComponentPropsWithoutRef} from 'react';
 
-import type {EditActivity} from './edit-activity';
+import type {EditActivity,EditPending} from './edit-activity';
 
 const idle=()=>false;
 const noOwner=()=>undefined;
@@ -8,7 +8,7 @@ const noSubscription=()=>()=>{};
 export function useEditOwner(activity?:EditActivity){
   return useSyncExternalStore(activity?.subscribe??noSubscription,activity?.current??noOwner,noOwner);
 }
-export function useEditPending(activity?:EditActivity){
+export function useEditPending(activity?:EditPending){
   return useSyncExternalStore(activity?.subscribe??noSubscription,activity?.pending??idle,idle);
 }
 

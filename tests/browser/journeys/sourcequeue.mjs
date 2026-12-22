@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {download} from '../authoring/files.mjs';
+import {holdEdit} from './holdedit.mjs';
 
 export async function run(ctx,{lostReply=false,legacy=false}={}){
   const {page,button,step,dir}=ctx;
@@ -17,6 +18,7 @@ export async function run(ctx,{lostReply=false,legacy=false}={}){
   };
   const draft=async()=>[await title.inputValue(),await uri.inputValue()];
   const data={requests:[]};
+  let exports=0;
   const save=()=>writeFile(join(dir,'source-requests.json'),JSON.stringify(data,null,2));
   // Simulate an older handshake. The actual writes, history and all later
   // responses still come from the running project service.
@@ -34,6 +36,7 @@ export async function run(ctx,{lostReply=false,legacy=false}={}){
   const handled=Promise.withResolvers(),release=Promise.withResolvers();
   page.on('request',request=>{
     const op=new URL(request.url()).pathname.split('/').at(-1);
+    if(op==='export')exports++;
     if(!['preview-source-authoring','commit-source-authoring'].includes(op))return;
     const {requestId,expectedRevision,direct,intent}=request.postDataJSON();
     data.requests.push({op,requestId,expectedRevision,direct:direct===true,title:intent.value.title});
@@ -65,18 +68,32 @@ export async function run(ctx,{lostReply=false,legacy=false}={}){
       data.after=await draft();await save();assert.deepEqual(data.after,second);
       assert.ok(await create.isVisible());
     });
-    await step('按回车提交第二条，核对两次写入和撤销边界',async()=>{
+    let both;
+    await step('按回车提交第二条，核对两次写入',async()=>{
       await uri.press('Enter');
       await page.locator('details.source-entry summary').filter({hasText:second[0]}).first().waitFor();
       await ready();assert.deepEqual(await draft(),['','']);
-      const copy=async label=>{const w=await download(ctx,label);return w;};
-      const both=await copy('两条来源');
+      both=await download(ctx,'两条来源');
       assert.deepEqual(both.sources.map(s=>[s.title,s.uri]),[first,second]);
       assert.notEqual(both.sources[0].id,both.sources[1].id);
-      await button('撤销').click();await ready();
-      assert.deepEqual((await copy('一次撤销')).sources,[both.sources[0]]);
+    });
+    const undo=button('撤销'),beforeUndo=exports;
+    const request=await holdEdit(ctx,{
+      stepName:'撤销提交期间禁止下载旧版本，保存快捷键也不能发起导出',
+      endpoint:'commit',control:undo,action:()=>undo.click(),
+      repeat:async()=>{
+        assert.ok(await button('下载副本').isDisabled(),'撤销期间不能下载未确认的版本');
+        await page.keyboard.press('Control+s');
+        assert.equal(await button('关闭项目文件').isVisible(),false);
+      },
+    });
+    assert.equal(request.action.kind,'undo');
+    assert.equal(exports,beforeUndo,'保存快捷键不能在撤销期间请求旧版本');
+    await step('撤销后立即下载，重做后核对两次写入和草稿',async()=>{
+      await ready();
+      assert.deepEqual((await download(ctx,'一次撤销')).sources,[both.sources[0]]);
       await button('重做').click();await ready();
-      assert.deepEqual(await copy('一次重做'),both);
+      assert.deepEqual(await download(ctx,'一次重做'),both);
       const commits=data.requests.filter(x=>x.op==='commit-source-authoring');
       assert.deepEqual(commits.map(x=>x.title),lostReply?[first[0],first[0],second[0]]:[first[0],second[0]]);
       if(lostReply)assert.deepEqual(commits[0],commits[1]);

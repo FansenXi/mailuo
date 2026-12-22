@@ -31,3 +31,4 @@ export function createEditActivity(){
   };
 }
 export type EditActivity=ReturnType<typeof createEditActivity>;
+export type EditPending=Pick<EditActivity,'pending'|'subscribe'>;

@@ -1,3 +1,4 @@
+import {createEditActivity,type EditPending} from './edit-activity.js';
 import type {AuthoredArrangement} from '../../../packages/spatial-engine/src/authored-arrangement.js';
 import {rememberEdit} from './recent-session.js';
 import {CommitWorkspaceText,confirmsEditGroup,snapshotSha256} from './commit-workspace';
@@ -105,7 +106,15 @@ export class ProjectService {
   readonly #directOffsetPlans=new DirectPlans<ProjectPositionOffsetPreview>();
    #fileGeneration=0;
    #mutation=0;
-   #editing=false;
+  // File choices become invalid as soon as a write starts. Expose the
+  // same lock to file controls without giving them ownership of the write.
+  readonly #writes=createEditActivity();
+  readonly writes:EditPending={pending:this.#writes.pending,subscribe:this.#writes.subscribe};
+  #beginWrite(){
+    const release=this.#writes.acquire();
+    if(!release)throw Error('请等待当前工作区操作完成');
+    return release;
+  }
    #cutUncertain=false;
   #host:()=>ProjectServiceHost;
   constructor(host:()=>ProjectServiceHost){this.#host=host;}
@@ -131,7 +140,7 @@ export class ProjectService {
   async renameProject(name:string):Promise<void>{
     const remote=this.#remote;
     if(!remote||!this.isActive())throw Error('项目会话已切换');
-    if(this.#editing||remote.pending)throw Error('请先处理尚未确认的修改');
+    if(this.#writes.pending()||remote.pending)throw Error('请先处理尚未确认的修改');
     this.#mutation++;
     const previousName=remote.name;
     const result=await remote.client.post<{name:string}>('rename-project',{name,expectedName:previousName});
@@ -139,7 +148,7 @@ export class ProjectService {
     remote.name=result.name;remote.snapshot={...remote.snapshot,name:result.name};
     if(result.name!==previousName)rememberEdit(remote.snapshot.projectId,remote.client.sessionId,remote.snapshot.revision);
   }
-  hasUnconfirmedEdit():boolean {return this.#editing||!!this.#remote?.pending;}
+  hasUnconfirmedEdit():boolean {return this.#writes.pending()||!!this.#remote?.pending;}
   hasBackup():boolean{return !!this.#remote?.file?.backup;}
   isActive():boolean {return !!this.#remote&&this.#host().sessionId===this.#remote.client.sessionId;}
   isDirty():boolean {
@@ -151,7 +160,7 @@ export class ProjectService {
   choice():ProjectChoice {const h=this.#host();return Object.freeze({generation:this.#fileGeneration,mutation:this.#mutation,revision:h.revision,draftRevision:h.draftRevision,
     cacheKey:h.cacheKey,sessionId:h.sessionId,workspaceId:h.workspace?.id});}
   #workspaceCurrent(choice:ProjectChoice,h:ProjectServiceHost):boolean {
-    return !this.#editing&&this.#fileGeneration===choice.generation&&this.#mutation===choice.mutation&&h.revision===choice.revision&&
+    return !this.#writes.pending()&&this.#fileGeneration===choice.generation&&this.#mutation===choice.mutation&&h.revision===choice.revision&&
       h.cacheKey===choice.cacheKey&&h.sessionId===choice.sessionId&&h.workspace?.id===choice.workspaceId;
   }
   choiceCurrent(choice:ProjectChoice,requireNoDraft=false):boolean {
@@ -230,17 +239,17 @@ export class ProjectService {
     if(!remote)throw Error('项目服务尚未连接');
     if(remote.pending)throw new ProjectEditOutcomeError('unknown');
     if(submission.kind==='plan'){
-      if(!current||host.readOnly||this.#editing||remote.snapshot.revision!==submission.revision)
+      if(!current||host.readOnly||this.#writes.pending()||remote.snapshot.revision!==submission.revision)
         throw Error('工作区已变化，请重新预览。');
     }else{
-      if(!current||host.readOnly||this.#editing||!matchesSnapshot(current,remote.snapshot))
+      if(!current||host.readOnly||this.#writes.pending()||!matchesSnapshot(current,remote.snapshot))
         throw Error('工作区与项目服务不一致，请保留输入');
       if(submission.canCommit&&!submission.canCommit())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
     }
     const encoded=new CommitWorkspaceText('projection'),{client,snapshot}=remote;
     let received:PendingSubmission|undefined;
     let result:RemoteCommitResult|undefined;
-    this.#editing=true;
+    const release=this.#beginWrite();
     this.#mutation++;
     try{
       if(submission.kind==='plan'){
@@ -274,7 +283,7 @@ export class ProjectService {
       const outcome=result?.status==='committed'?'committed':'unknown';
       if(this.#remote===remote)this.#host().outcome(outcome);
       throw new ProjectEditOutcomeError(outcome,true);
-    }finally{this.#editing=false;}
+    }finally{release();}
   }
   async previewCopy(request:CitationPreservingCopyRequest):Promise<ProjectCopyPreview>{
     const remote=this.#remote,host=this.#host();
@@ -804,7 +813,7 @@ export class ProjectService {
   async refreshCurrent(canAdopt:()=>boolean):Promise<{state:ProjectHistoryState;workspace:Workspace}>{
     if(this.#remote){
       const remote=this.#remote,current=this.#host().workspace,choice=this.choice();
-      if(!current||this.#editing||remote.pending||!canAdopt())throw Error('请先处理尚未生效的输入，草稿仍然保留。');
+      if(!current||this.#writes.pending()||remote.pending||!canAdopt())throw Error('请先处理尚未生效的输入，草稿仍然保留。');
       const snapshot=await remote.client.snapshot();
       if(this.#remote!==remote||!this.choiceCurrent(choice,true)||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
       const captured=await remote.reader.open(snapshot);
@@ -820,8 +829,8 @@ export class ProjectService {
       const remote=this.#remote,current=this.#host().workspace,client=remote.client;
       const pending=remote.pending?.kind==='action'?remote.pending.request:undefined;
       const plan=remote.pending?.kind==='plan'?remote.pending:undefined;
-      if(!current||this.#editing||!pending&&!plan||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
-      this.#editing=true;
+      if(!current||this.#writes.pending()||!pending&&!plan||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
+      const release=this.#beginWrite();
       try{
         let result:RemoteCommitResult;
         try{result=pending?await client.commit(pending):await client.commitPlan(plan!.path,plan!.request);}
@@ -866,7 +875,7 @@ export class ProjectService {
         if(result.status==='committed')rememberEdit(result.projectId,fresh.sessionId,later?undefined:result.revision);
         return {state:this.historyState()!,workspace,outcome:result.status==='committed'?'committed':'not-committed',focusContinues,
           ...(later&&result.status==='committed'?{superseded:true}:{})};
-      }finally{this.#editing=false;}
+      }finally{release();}
     }
     throw Error('项目服务尚未连接');
   }

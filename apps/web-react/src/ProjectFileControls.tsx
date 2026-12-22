@@ -27,7 +27,8 @@ export function openFailure(error:unknown):string{return `无法打开项目：$
 
 export function ProjectFileControls({open,service,saveHost,saveRef,onShowFiles,onFileChange,onDirtyChange,shouldWarnBeforeUnload,
   disabled:inactive=false,blockedBy,onRefreshSession,refreshDisabled,onHome}:ProjectFileControlsProps){
-  const disabled=useEditPending(blockedBy)||inactive;
+  const writing=useEditPending(service.writes);
+  const disabled=useEditPending(blockedBy)||writing||inactive;
   const [,refresh]=useState(0),[busy,setBusy]=useState(false),[switchRequest,setSwitchRequest]=useState<SwitchRequest>();
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[pickerFailed,setPickerFailed]=useState(false);
   const input=useRef<HTMLInputElement>(null),busyRef=useRef(false),choice=useRef<ProjectChoice|undefined>(undefined);
@@ -39,7 +40,7 @@ export function ProjectFileControls({open,service,saveHost,saveRef,onShowFiles,o
   useEffect(()=>{setNotice('');},[model.revision]);
   useEffect(()=>{if(!open)setSwitchRequest(undefined);},[open]);
   useEffect(()=>{if(!dirty&&!model.pendingDraft)return;const onBefore=(event:BeforeUnloadEvent)=>{if(warn.current?.()===false)return;event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',onBefore);return()=>window.removeEventListener('beforeunload',onBefore);},[dirty,model.pendingDraft]);
-  function begin(){if(disabled||blockedBy?.pending()||busyRef.current)return false;busyRef.current=true;setBusy(true);setError('');setNotice('');return true;}
+  function begin(){if(disabled||service.writes.pending()||blockedBy?.pending()||busyRef.current)return false;busyRef.current=true;setBusy(true);setError('');setNotice('');return true;}
   function end(){busyRef.current=false;setBusy(false);refresh(x=>x+1);}
   async function adopt(file:File,handle:ProjectPickerHandle|undefined,expected:ProjectChoice){
     const bytes=new Uint8Array(await file.arrayBuffer());
