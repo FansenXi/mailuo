@@ -1,6 +1,4 @@
-import {useEffect} from 'react';
-import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
-import {workspaceHas} from '../../workspace';
+import {useRef, useEffect} from 'react';
 import {inspectAuthoredDisplay, updateCanvasSelection} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, readingContextOf} from '../../preview-reading';
 import type {SelectOptions} from '../navigation/selection-types';
@@ -10,26 +8,37 @@ import type {EditOperations} from '../useEditOperations';
 import type {LinkDrawing} from '../relations/createLinkDrawing';
 import type {Visits} from '../reading/createVisits';
 import type {RelationEditor} from '../relations/createRelationEditor';
+import type {SelectionGuard} from '../navigation/createSelectionGuard';
 
-type Inputs =
-  Pick<WorkbenchState,
-    'transitions' | 'relations' | 'live' | 'session' | 'selection' | 'drafts' | 'positions' | 'feedback' |
-    'searchForm' | 'layers' | 'reader' | 'viewport' | 'lineSelection' | 'deletion'
-  > &
-  Pick<WorkspaceModel,
-    'catalogLabels' | 'positionScope' | 'tools' | 'history' | 'views' | 'authoredScene' | 'readingPlan'
-  > &
-  Pick<EditOperations, 'positionInput' | 'layerFocus'> &
-  {linkDrawing: LinkDrawing; visits: Visits; relationEditor: RelationEditor};
+type Inputs = Pick<
+  WorkbenchState,
+  | 'transitions'
+  | 'relations'
+  | 'session'
+  | 'selection'
+  | 'positions'
+  | 'feedback'
+  | 'searchForm'
+  | 'layers'
+  | 'reader'
+  | 'viewport'
+  | 'lineSelection'
+  | 'deletion'
+> &
+  Pick<WorkspaceModel, 'catalogLabels' | 'tools' | 'history' | 'views' | 'authoredScene' | 'readingPlan'> &
+  Pick<EditOperations, 'layerFocus'> & {
+    linkDrawing: LinkDrawing;
+    visits: Visits;
+    relationEditor: RelationEditor;
+    selectionGuard: SelectionGuard;
+  };
 
 export function useSelectNode({
-  transitions: {mode, transitionIntent, modeRef, selectCanvasRecordRef, setMode},
+  transitions: {mode, setMode},
   relations: {activeRelationRole, setActiveRelationRole},
-  live: {livePending, liveQueue},
-  session: {draftSession, ws, currentSession, latestWorkspace, revisionClock},
+  session: {draftSession, ws, latestWorkspace, revisionClock},
   selection: {canvasSelectionRef, selected, replaceSelection, setLinkPick},
-  drafts: {literatureDraftsRef, draftClock, requestDraftAction, clearLiteratureDrafts},
-  positions: {positionHistoryDraft, setPositionHistoryDraft, setPlacingPosition, setPositionDisplayId},
+  positions: {setPlacingPosition, setPositionDisplayId},
   feedback: {setNotice},
   searchForm: {setSearchPicked},
   layers: {layerWorkspaceMode, pendingLayerFocus, pendingLayerReturn},
@@ -38,22 +47,28 @@ export function useSelectNode({
   lineSelection: {clearRelationSelection},
   deletion: {setDeletePrompt},
   catalogLabels: {relationDraftType, referenceRecordNames},
-  positionScope: {positionOwner},
   tools: {
-    canvasLinkMode, targetActivity, canvasTypeLocked, canvasLinkStart, setCanvasLinkStart,
-    invalidateRelationChoice, setCanvasLinkRetry, setCanvasLinkReveal
+    canvasLinkMode,
+    targetActivity,
+    canvasTypeLocked,
+    canvasLinkStart,
+    setCanvasLinkStart,
+    invalidateRelationChoice,
+    setCanvasLinkRetry,
+    setCanvasLinkReveal,
   },
   history: {writingWorkspace},
   views: {viewScopeId, authoredConfig},
   authoredScene: {authoredCanvas, canvasLayerId},
   readingPlan: {displayedPlan},
-  positionInput: {hasActiveCoordinateInput},
   layerFocus: {adoptCanvasLayer},
   linkDrawing: {finishCanvasLink},
   visits: {inspectReadingDisplay},
   relationEditor: {addRelationParticipant},
+  selectionGuard,
 }: Inputs) {
-  const relationRolePick = mode === 'relation' && activeRelationRole !== null ? relationDraftType?.roles[activeRelationRole] : undefined;
+  const relationRolePick =
+    mode === 'relation' && activeRelationRole !== null ? relationDraftType?.roles[activeRelationRole] : undefined;
   const pickingRelationRole = !!relationRolePick;
   useEffect(() => {
     if (!pickingRelationRole) return;
@@ -64,71 +79,8 @@ export function useSelectNode({
     return () => window.removeEventListener('keydown', cancelPick);
   }, [pickingRelationRole]);
   function selectCanvasRecord(id: string | null, renderId?: string, additive = false, options: SelectOptions = {}) {
-    const {discardPosition = false, afterLive = false, discardLiterature = false, fromSearch = false} = options;
-    const intent = afterLive ? transitionIntent.current : ++transitionIntent.current;
-    if (!afterLive && livePending) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        selection = structuredClone(canvasSelectionRef.current),
-        sourceMode = modeRef.current;
-      void liveQueue.current.then(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        if (
-          intent === transitionIntent.current &&
-          session === currentSession() &&
-          latestWorkspace.current?.view.id === viewId &&
-          sameValue(selection, canvasSelectionRef.current) &&
-          modeRef.current === sourceMode
-        )
-          selectCanvasRecordRef.current?.(id, renderId, additive, {...options, afterLive: true});
-      });
-      return;
-    }
-    if (
-      !discardLiterature &&
-      mode === 'record' &&
-      Object.values(literatureDraftsRef.current).some((value) => !!value.trim()) &&
-      id !== selected
-    ) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        selection = structuredClone(canvasSelectionRef.current),
-        revision = draftClock.current;
-      requestDraftAction({kind: 'record', session, recordId: selected}, true, 'target', () => {
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          !sameValue(selection, canvasSelectionRef.current) ||
-          draftClock.current !== revision ||
-          (id && !workspaceHas(latestWorkspace.current, 'records', id))
-        )
-          return;
-        clearLiteratureDrafts();
-        selectCanvasRecordRef.current?.(id, renderId, additive, {...options, afterLive: true, discardLiterature: true});
-      });
-      return;
-    }
-    if (!discardPosition && positionHistoryDraft && !hasActiveCoordinateInput() && id !== selected) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        selection = structuredClone(canvasSelectionRef.current),
-        revision = draftClock.current;
-      requestDraftAction(positionOwner, true, 'target', () => {
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          !sameValue(selection, canvasSelectionRef.current) ||
-          draftClock.current !== revision ||
-          (id && !workspaceHas(latestWorkspace.current, 'records', id))
-        )
-          return;
-        setPositionHistoryDraft(false);
-        selectCanvasRecordRef.current?.(id, renderId, additive, {...options, afterLive: true, discardPosition: true});
-      });
-      return;
-    }
+    const {fromSearch = false} = options;
+    if (selectionGuard.defer(id, options, (next) => selectLatest.current(id, renderId, additive, {...options, ...next}))) return;
     if (canvasLinkMode) {
       if (!id || !renderId || !ws || writingWorkspace.current || targetActivity.pending() || canvasTypeLocked) return;
       const current = latestWorkspace.current,
@@ -136,7 +88,8 @@ export function useSelectNode({
       const node =
         inspected?.status === 'authored' && current?.view.id === ws.view.id
           ? inspected.config.nodeDisplays.find(
-              (candidate) => candidate.entityId === id && JSON.stringify(['node-display', current.view.id, candidate.id]) === renderId,
+              (candidate) =>
+                candidate.entityId === id && JSON.stringify(['node-display', current.view.id, candidate.id]) === renderId,
             )
           : undefined;
       if (!node || !current) {
@@ -199,7 +152,9 @@ export function useSelectNode({
         selectedDisplay && 'nodeDisplayId' in selectedDisplay && selectedDisplay.entityId === id
           ? {id: selectedDisplay.nodeDisplayId, layerId: selectedDisplay.layerId}
           : renderId && ws
-            ? authoredConfig?.nodeDisplays.find((node) => node.entityId === id && nodeDisplayRenderId(ws.view.id, node.id) === renderId)
+            ? authoredConfig?.nodeDisplays.find(
+                (node) => node.entityId === id && nodeDisplayRenderId(ws.view.id, node.id) === renderId,
+              )
             : undefined;
       const next = updateCanvasSelection(
         previous,
@@ -214,7 +169,8 @@ export function useSelectNode({
         const target =
           lead && clicked && leadRenderId === renderId
             ? clicked
-            : lead && authoredConfig.nodeDisplays.find((node) => node.id === lead.nodeDisplayId && node.entityId === lead.recordId);
+            : lead &&
+              authoredConfig.nodeDisplays.find((node) => node.id === lead.nodeDisplayId && node.entityId === lead.recordId);
         if (lead && !target) return;
         if (!inspectReadingDisplay(target, fromSearch, !!options.pick)) return;
       }
@@ -222,7 +178,8 @@ export function useSelectNode({
       if (options.pick && leadRenderId) {
         // Picking a peer in focus mode must not rebuild its fan under the
         // pointer. In overhead, a preview on the rim is not a dive.
-        const holdFocus = displayedPlan?.scope === 'focus' && authoredCanvas.scene?.graph.nodes.some((n) => n.renderId === leadRenderId);
+        const holdFocus =
+          displayedPlan?.scope === 'focus' && authoredCanvas.scene?.graph.nodes.some((n) => n.renderId === leadRenderId);
         const holdPlane = displayedPlan?.scope === 'overhead' && displayedPlan.layerId !== clicked?.layerId;
         const held = options.pick === 'select' && (holdFocus || holdPlane) ? displayedPlan : undefined;
         setPick({
@@ -276,8 +233,8 @@ export function useSelectNode({
     if (!id) return;
     addRelationParticipant(activeRelationRole, id);
   }
-  selectCanvasRecordRef.current = selectCanvasRecord;
-
+  const selectLatest = useRef(selectCanvasRecord);
+  selectLatest.current = selectCanvasRecord;
   return {relationRolePick, pickingRelationRole, selectCanvasRecord};
 }
 

@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect} from 'react';
+import {useRef, useEffect, useLayoutEffect} from 'react';
 import type {RecordEntity} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {workspaceRecord, workspaceHas} from '../../workspace';
@@ -8,65 +8,67 @@ import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';
 import type {Finder} from './useFinder';
-import type {ContextNavigation} from '../context/useContextNavigation';
 import type {SelectNode} from '../canvas/useSelectNode';
+import type {SelectionProgress} from '../navigation/selection-types';
+import type {SelectionGuard} from '../navigation/createSelectionGuard';
+import type {SearchReveal} from './useSearchReveal';
 
-type Inputs =
-  Pick<WorkbenchState,
-    'searchForm' | 'reader' | 'dock' | 'transitions' | 'feedback' | 'live' | 'session' | 'selection' |
-    'drafts' | 'positions' | 'viewport' | 'lineSelection' | 'research' | 'creation' | 'layers' | 'catalog'
-  > &
-  Pick<WorkspaceModel,
-    'views' | 'catalogLabels' | 'positionScope' | 'authoredScene' | 'tools' | 'history' | 'readingPlan' |
-    'scene'
-  > &
-  Pick<EditOperations, 'positionInput' | 'layerFocus' | 'inspectLine'> &
-  {finder: Finder; contextNavigation: ContextNavigation; selectNode: SelectNode};
+type Inputs = Pick<
+  WorkbenchState,
+  | 'searchForm'
+  | 'reader'
+  | 'dock'
+  | 'transitions'
+  | 'feedback'
+  | 'live'
+  | 'session'
+  | 'selection'
+  | 'viewport'
+  | 'creation'
+  | 'layers'
+  | 'catalog'
+> &
+  Pick<WorkspaceModel, 'views' | 'catalogLabels' | 'authoredScene' | 'tools' | 'history' | 'readingPlan' | 'scene'> &
+  Pick<EditOperations, 'layerFocus'> & {
+    finder: Finder;
+    selectNode: SelectNode;
+    selectionGuard: SelectionGuard;
+    searchReveal: SearchReveal;
+  };
 
 export function useSearchSelection({
   searchForm: {
-    focusSearchOnOpen, knowledgeSearch, setRelationsOnly, search, currentSearch, reveal, setSearch,
-    pendingRevealFocus, setReveal, pendingRevealRestore, lookupOrigin, setPendingSearchEnter,
-    pendingSearchEnter
+    focusSearchOnOpen,
+    knowledgeSearch,
+    setRelationsOnly,
+    search,
+    lookupOrigin,
+    setPendingSearchEnter,
+    pendingSearchEnter,
   },
   reader: {hierarchyOpen, previewReading, showReadingDock},
   dock: {dockTab, setDockTab, editorHierarchy, setHierarchyPlace},
-  transitions: {transitionIntent, modeRef, chooseSearchResultRef, mode, setMode, chooseSearchDisplayRef},
+  transitions: {transitionIntent, modeRef, setMode},
   feedback: {setNotice},
-  live: {livePending, liveQueue},
-  session: {draftSession, ws, latestWorkspace, currentSession},
-  selection: {selectedRecordRef, canvasSelectionRef, selected, selectRecordId, selectedNodeRenderId},
-  drafts: {literatureDraftsRef, draftClock, requestDraftAction, clearLiteratureDrafts},
-  positions: {positionHistoryDraft, setPositionHistoryDraft},
-  viewport: {spatialReady, spatialControls, zoom, setZoom},
-  lineSelection: {
-    selectedRelationId, selectedRelationRenderId, relationPanelSide, clearRelationSelection,
-    setRelationPanelSide
-  },
-  research: {
-    contextId, contextView, unitScope, unitTrail, entryAnchor, setContextId, setContextView, setUnitScope,
-    setUnitTrail, setEntryAnchor
-  },
+  live: {livePending},
+  session: {draftSession, ws, latestWorkspace},
+  selection: {canvasSelectionRef, selectedNodeRenderId},
+  viewport: {spatialControls},
   creation: {canvasCreateDraftRef},
   layers: {authoringLayerRef, layerWorkspaceMode, setAuthoringLayerId},
   catalog: {snapshot},
   views: {authoredConfig, viewScopeId},
   catalogLabels: {referenceRecordNames},
-  positionScope: {positionOwner},
   authoredScene: {authoredCanvas},
   tools: {canvasLinkMode, targetActivity, canvasTypeLocked},
   history: {writingWorkspace},
   readingPlan: {wholeEditingLayerId, lastVisibleLayer},
-  scene: {projection, renderView},
-  positionInput: {hasActiveCoordinateInput},
+  scene: {projection},
   layerFocus: {focusLayerForTarget},
-  inspectLine: {openRelationLine},
-  finder: {
-    searchDisplayHits, searchIndex, searchVisibility, searchAdapters, canLocateDisplay, foldedDisplays,
-    searchMatches
-  },
-  contextNavigation: {focusContextRecord},
+  finder: {searchDisplayHits, searchIndex, searchVisibility, searchAdapters, canLocateDisplay, foldedDisplays, searchMatches},
   selectNode: {pickingRelationRole, selectCanvasRecord},
+  selectionGuard,
+  searchReveal,
 }: Inputs) {
   useLayoutEffect(() => {
     if (!focusSearchOnOpen.current) return;
@@ -85,9 +87,18 @@ export function useSearchSelection({
     if (previewReading) showReadingDock('hierarchy', true);
     else if (!editorHierarchy) setHierarchyPlace('docked');
   }
-  function chooseSearchResult(record: RecordEntity, discardPosition = false, afterLive = false, discardLiterature = false) {
-    const intent = afterLive ? transitionIntent.current : ++transitionIntent.current;
-    if (authoredConfig) {
+  const {endReveal} = searchReveal;
+  const latest = useRef(selectResult);
+  latest.current = selectResult;
+  function chooseSearchResult(record: RecordEntity) {
+    selectResult(record);
+  }
+  function chooseSearchDisplay(record: RecordEntity, displayId: string, additive: boolean) {
+    selectResult(record, displayId, additive);
+  }
+
+  function selectResult(record: RecordEntity, displayId?: string, additive = false, progress: SelectionProgress = {}) {
+    if (displayId === undefined && authoredConfig) {
       const displays = authoredConfig.nodeDisplays.filter((node) => node.entityId === record.id);
       if (displays.length > 1) {
         const hits = searchDisplayHits.get(record.id);
@@ -97,218 +108,42 @@ export function useSearchSelection({
             ? (searchIndex?.byRecord.get(record.id)?.filter((item) => hits.has(item.id)) ?? [])
             : [];
         const destination = matching.length === 1 ? matching[0]?.node : undefined;
-        if (destination) chooseSearchDisplay(record, destination.id, false, afterLive, discardPosition, discardLiterature);
-        else setNotice('请选择搜索结果中的具体显示。');
-        return;
-      }
-      if (displays.length === 1) {
-        chooseSearchDisplay(record, displays[0]!.id, false, afterLive, discardPosition, discardLiterature);
-        return;
-      }
+        if (!destination) {
+          ++transitionIntent.current;
+          setNotice('请选择搜索结果中的具体显示。');
+          return;
+        }
+        displayId = destination.id;
+      } else if (displays.length === 1) displayId = displays[0]!.id;
     }
-    if (!afterLive && livePending) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        query = search,
-        selection = selectedRecordRef.current,
-        canvas = structuredClone(canvasSelectionRef.current),
-        sourceMode = modeRef.current;
-      void liveQueue.current.then(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const current = latestWorkspace.current,
-          latest = workspaceRecord(current, record.id);
-        if (
-          intent === transitionIntent.current &&
-          session === currentSession() &&
-          current?.view.id === viewId &&
-          currentSearch.current === query &&
-          selectedRecordRef.current === selection &&
-          sameValue(canvas, canvasSelectionRef.current) &&
-          modeRef.current === sourceMode &&
-          latest
-        )
-          chooseSearchResultRef.current?.(latest, discardPosition, true, discardLiterature);
-      });
+    if (displayId !== undefined && canvasLinkMode && (targetActivity.pending() || canvasTypeLocked || writingWorkspace.current))
       return;
-    }
     if (
-      !discardLiterature &&
-      mode === 'record' &&
-      Object.values(literatureDraftsRef.current).some((value) => !!value.trim()) &&
-      record.id !== selected
-    ) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        query = search,
-        selection = selectedRecordRef.current,
-        revision = draftClock.current;
-      requestDraftAction({kind: 'record', session, recordId: selected}, true, 'target', () => {
-        const latest = workspaceRecord(latestWorkspace.current, record.id);
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          currentSearch.current !== query ||
-          selectedRecordRef.current !== selection ||
-          draftClock.current !== revision ||
-          !latest
-        )
-          return;
-        clearLiteratureDrafts();
-        chooseSearchResultRef.current?.(latest, discardPosition, true, true);
-      });
+      selectionGuard.defer(
+        record.id,
+        progress,
+        (next) => {
+          const latestRecord = workspaceRecord(latestWorkspace.current, record.id);
+          if (latestRecord) latest.current(latestRecord, displayId, additive, next);
+        },
+        search,
+      )
+    )
+      return;
+    if (displayId === undefined) {
+      if (progress.discardPosition && modeRef.current === 'position') setMode('explore');
+      searchReveal.revealRecord(record);
       return;
     }
-    if (!discardPosition && record.id !== selected && positionHistoryDraft && !hasActiveCoordinateInput()) {
-      const session = draftSession,
-        viewId = ws?.view.id,
-        query = search,
-        selection = selectedRecordRef.current,
-        canvas = structuredClone(canvasSelectionRef.current),
-        revision = draftClock.current;
-      requestDraftAction(positionOwner, true, 'target', () => {
-        const latest = workspaceRecord(latestWorkspace.current, record.id);
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          currentSearch.current !== query ||
-          selectedRecordRef.current !== selection ||
-          !sameValue(canvas, canvasSelectionRef.current) ||
-          draftClock.current !== revision ||
-          !latest
-        )
-          return;
-        setPositionHistoryDraft(false);
-        if (modeRef.current === 'position') setMode('explore');
-        chooseSearchResultRef.current?.(latest, true, true, discardLiterature);
-      });
-      return;
-    }
-    const status = searchVisibility(record);
-    if (status.locatable === false) return;
-    if (!reveal && status.visible) {
-      // Preserve the existing search selection behavior for semantic views; topic entry owns its camera move.
-      if (ws?.view.semanticProjection !== undefined) selectRecordId(record.id);
-      else focusContextRecord(record.id);
-      setSearch('');
-      return;
-    }
-    if (!spatialReady || !spatialControls.current || (!authoredCanvas.scene && !searchAdapters)) {
-      setNotice('画布尚未就绪，请稍后重试');
-      return;
-    }
-    const camera = {mode: '3d' as const, state: spatialControls.current!.cameraState()};
-    const previous = reveal ?? {
-      recordId: record.id,
-      selected,
-      selectedRelationId,
-      selectedRelationRenderId,
-      relationPanelSide,
-      contextId,
-      contextView,
-      unitScope,
-      zoom,
-      unitTrail: [...unitTrail],
-      entryAnchor,
-      camera,
-    };
-    pendingRevealFocus.current = record.id;
-    setReveal({...previous, recordId: record.id, layerId: status.layerId});
-    selectRecordId(record.id);
-    clearRelationSelection();
-    setSearch('');
-  }
-  chooseSearchResultRef.current = chooseSearchResult;
-  function chooseSearchDisplay(
-    record: RecordEntity,
-    displayId: string,
-    additive: boolean,
-    afterLive = false,
-    discardPosition = false,
-    discardLiterature = false,
-  ) {
-    if (canvasLinkMode && (targetActivity.pending() || canvasTypeLocked || writingWorkspace.current)) return;
-    const intent = afterLive ? transitionIntent.current : ++transitionIntent.current;
     const current = latestWorkspace.current,
       inspected = current && inspectAuthoredDisplay(current.view),
       config = inspected?.status === 'authored' ? inspected.config : undefined;
     if (!current || !config || !workspaceHas(current, 'records', record.id)) return;
-    const session = draftSession,
-      query = search,
-      viewId = current.view.id;
-    if (!afterLive && livePending) {
-      const selection = selectedRecordRef.current,
-        canvas = structuredClone(canvasSelectionRef.current),
-        sourceMode = modeRef.current;
-      void liveQueue.current.then(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const latest = workspaceRecord(latestWorkspace.current, record.id);
-        if (
-          intent === transitionIntent.current &&
-          session === currentSession() &&
-          latestWorkspace.current?.view.id === viewId &&
-          currentSearch.current === query &&
-          selectedRecordRef.current === selection &&
-          sameValue(canvas, canvasSelectionRef.current) &&
-          modeRef.current === sourceMode &&
-          latest
-        )
-          chooseSearchDisplayRef.current?.(latest, displayId, additive, true, discardPosition, discardLiterature);
-      });
-      return;
-    }
+    const viewId = current.view.id;
     const display = config.nodeDisplays.find((item) => item.id === displayId && item.entityId === record.id);
     const layer = display && config.layers.find((item) => item.id === display.layerId);
     if (!display || !layer) return;
     const renderId = JSON.stringify(['node-display', viewId, display.id]);
-    if (
-      !discardLiterature &&
-      mode === 'record' &&
-      Object.values(literatureDraftsRef.current).some((value) => !!value.trim()) &&
-      record.id !== selected
-    ) {
-      const selection = selectedRecordRef.current,
-        revision = draftClock.current;
-      requestDraftAction({kind: 'record', session, recordId: selected}, true, 'target', () => {
-        const latest = workspaceRecord(latestWorkspace.current, record.id);
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          currentSearch.current !== query ||
-          selectedRecordRef.current !== selection ||
-          draftClock.current !== revision ||
-          !latest
-        )
-          return;
-        clearLiteratureDrafts();
-        chooseSearchDisplayRef.current?.(latest, displayId, additive, true, discardPosition, true);
-      });
-      return;
-    }
-    if (!discardPosition && positionHistoryDraft && !hasActiveCoordinateInput() && record.id !== selected) {
-      const selection = selectedRecordRef.current,
-        canvas = structuredClone(canvasSelectionRef.current),
-        revision = draftClock.current;
-      requestDraftAction(positionOwner, true, 'target', () => {
-        const latest = workspaceRecord(latestWorkspace.current, record.id);
-        if (
-          intent !== transitionIntent.current ||
-          session !== currentSession() ||
-          latestWorkspace.current?.view.id !== viewId ||
-          currentSearch.current !== query ||
-          selectedRecordRef.current !== selection ||
-          !sameValue(canvas, canvasSelectionRef.current) ||
-          draftClock.current !== revision ||
-          !latest
-        )
-          return;
-        setPositionHistoryDraft(false);
-        chooseSearchDisplayRef.current?.(latest, displayId, additive, true, true, discardLiterature);
-      });
-      return;
-    }
     if (!canLocateDisplay(layer.visible, renderId, display.id)) {
       setNotice('该显示当前不可见。');
       return;
@@ -349,38 +184,6 @@ export function useSearchSelection({
       spatialControls.current?.locate(record.id, renderId, undefined, {visibleOnly: true});
     }
   }
-  chooseSearchDisplayRef.current = chooseSearchDisplay;
-  function endReveal() {
-    if (!reveal) return;
-    pendingRevealFocus.current = undefined;
-    spatialControls.current?.restoreCamera(reveal.camera.state);
-    pendingRevealRestore.current = reveal;
-    setReveal(undefined);
-    selectRecordId(reveal.selected);
-    setContextId(reveal.contextId);
-    setContextView(reveal.contextView);
-    setUnitScope(reveal.unitScope);
-    setUnitTrail(reveal.unitTrail);
-    setEntryAnchor(reveal.entryAnchor);
-    setRelationPanelSide(reveal.relationPanelSide);
-    setZoom(reveal.zoom);
-  }
-  useEffect(() => {
-    const id = pendingRevealFocus.current;
-    if (!id || !reveal || reveal.recordId !== id || selected !== id || !spatialReady) return;
-    pendingRevealFocus.current = undefined;
-    if (!spatialControls.current?.locate(id)) {
-      setNotice('无法在当前画布定位该对象，已返回原视图');
-      endReveal();
-    }
-  }, [reveal, selected, spatialReady, projection, renderView]);
-  useEffect(() => {
-    const previous = pendingRevealRestore.current;
-    if (!previous || reveal || selected !== previous.selected || contextId !== previous.contextId) return;
-    pendingRevealRestore.current = undefined;
-    spatialControls.current?.restoreCamera(previous.camera.state);
-    openRelationLine(previous.selectedRelationId, previous.selectedRelationRenderId);
-  }, [reveal, selected, contextId, renderView]);
   // Save the dock before typing changes its tab or query. Typing alone never adds history.
   function rememberLookupOrigin() {
     if (layerWorkspaceMode !== 'preview' || !viewScopeId) return;
@@ -439,8 +242,12 @@ export function useSearchSelection({
   ]);
 
   return {
-    openKnowledgeSearch, chooseSearchResult, chooseSearchDisplay, endReveal, rememberLookupOrigin,
-    queueSearchResult
+    openKnowledgeSearch,
+    chooseSearchResult,
+    chooseSearchDisplay,
+    endReveal,
+    rememberLookupOrigin,
+    queueSearchResult,
   };
 }
 

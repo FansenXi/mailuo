@@ -6,10 +6,12 @@ export type PreviewRelationTarget = {relationId: string; renderId: string; layer
 export type PreviewEditTarget = {node: AuthoredViewNodeDisplay} | PreviewRelationTarget;
 export type ModeContinuation = (() => void) | {select: () => void};
 export type Mode = 'explore' | 'record' | 'relation' | 'schema' | 'source' | 'context' | 'position';
-export type SelectOptions = {
+export type SelectionProgress = {
   discardPosition?: boolean;
   afterLive?: boolean;
   discardLiterature?: boolean;
+};
+export type SelectOptions = SelectionProgress & {
   fromSearch?: boolean;
   pick?: 'select' | 'center';
 };

@@ -1,3 +1,5 @@
+import {createSelectionGuard} from './navigation/createSelectionGuard';
+import {useSearchReveal} from './search/useSearchReveal';
 import type {WorkbenchState} from './useWorkbenchState';
 import type {WorkspaceModel} from './useWorkspaceModel';
 import type {EditOperations} from './useEditOperations';
@@ -104,10 +106,11 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     selection, searchForm, dock, reader, session, layers, viewport, catalog, feedback, lineSelection, deletion,
     authoredScene, selectedItems, views, readingPlan, travel, layerFocus, openProject, availability
   });
+  const selectionGuard = createSelectionGuard({
+    searchForm, transitions, live, session, selection, drafts, positions, positionScope, positionInput
+  });
   const selectNode = useSelectNode({
-    transitions, relations, live, session, selection, drafts, positions, feedback, searchForm, layers, reader,
-    viewport, lineSelection, deletion, catalogLabels, positionScope, tools, history, views, authoredScene,
-    readingPlan, positionInput, layerFocus, linkDrawing, visits, relationEditor
+    transitions, relations, session, selection, positions, feedback, searchForm, layers, reader, viewport, lineSelection, deletion, catalogLabels, tools, history, views, authoredScene, readingPlan, layerFocus, linkDrawing, visits, relationEditor, selectionGuard
   });
   const zoomTravel = createZoomTravel({
     layers, viewport, readingSelection, views, travel, selectedItems, readingPlan, authoredScene, visits,
@@ -137,11 +140,11 @@ export function useWorkspaceActions(state: WorkbenchState, model: WorkspaceModel
     research, viewport, selection, session, live, feedback, drafts, contextProjection, views, scene,
     authoredScene, modeSwitch, selectNode, viewNavigation
   });
+  const searchReveal = useSearchReveal({
+    searchForm, feedback, session, selection, viewport, lineSelection, research, authoredScene, scene, inspectLine, finder, contextNavigation
+  });
   const searchSelection = useSearchSelection({
-    searchForm, reader, dock, transitions, feedback, live, session, selection, drafts, positions, viewport,
-    lineSelection, research, creation, layers, catalog, views, catalogLabels, positionScope, authoredScene,
-    tools, history, readingPlan, scene, positionInput, layerFocus, inspectLine, finder, contextNavigation,
-    selectNode
+    searchForm, reader, dock, transitions, feedback, live, session, selection, viewport, creation, layers, catalog, views, catalogLabels, authoredScene, tools, history, readingPlan, scene, layerFocus, finder, selectNode, selectionGuard, searchReveal
   });
   const readingActions = useReadingActions({
     session, catalog, selection, research, viewport, reader, lineSelection, layers, feedback, searchForm, dock,
