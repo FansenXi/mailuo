@@ -106,11 +106,44 @@ export async function run({page,button,step,openProject,dir}){
       await download(kind+'-取消','original');
     });
     if(blocker)continue;
-    await step('再次操作并确认删除 · '+label,async()=>{
-      if(kind==='record')await page.getByRole('button',{name:/^共享记录 · \d+ 处$/}).click();
-      await button(action).click();
-      await button(confirm,dialog).click();
-      await dialog.waitFor({state:'hidden'});
+    if(kind==='display'){
+      const command=button(confirm,dialog);
+      const path='**/commit-deletion';
+      let release,requests=0;
+      const responseGate=new Promise(resolve=>{release=resolve;});
+      const holdResponse=async route=>{
+        requests++;
+        const response=await route.fetch();
+        await responseGate;
+        await route.fulfill({response});
+      };
+      await page.route(path,holdResponse);
+      try{
+        await step('保留移除范围和确认焦点，回执到达前不能重复提交',async()=>{
+          await button(action).click();
+          await command.click();
+          await dialog.locator('button[aria-busy="true"]').waitFor({timeout:5000});
+          assert.ok(await command.evaluate(el=>el===document.activeElement));
+          assert.match(await dialog.innerText(),/3 条关系分支/);
+          assert.ok(await button('取消',dialog).isDisabled());
+          await page.keyboard.press('Enter');
+          await page.keyboard.press('Escape');
+          assert.ok(await dialog.isVisible());
+        });
+      }finally{
+        release();
+        await dialog.waitFor({state:'hidden'});
+        await page.unroute(path,holdResponse);
+      }
+      assert.equal(requests,1);
+    }
+    await step('核对删除结果 · '+label,async()=>{
+      if(kind!=='display'){
+        if(kind==='record')await page.getByRole('button',{name:/^共享记录 · \d+ 处$/}).click();
+        await button(action).click();
+        await button(confirm,dialog).click();
+        await dialog.waitFor({state:'hidden'});
+      }
       await layers(kind);
       await download(kind+'-确认',kind);
     });

@@ -50,8 +50,8 @@ export function DeletionDialogs({
                 选择了 {selectionDelete.displayIds.length} 处显示、{selectionDelete.recordIds.length} 条不同的记录。
               </p>
             )}
-            {selectionDelete.pending ? (
-              <p>{selectionDelete.pending === 'preview' ? '正在检查影响…' : '正在提交…'}</p>
+            {selectionDelete.pending === 'preview' ? (
+              <p>正在检查影响…</p>
             ) : selectionDelete.displayPreview ? (
               <>
                 <ul>
@@ -202,10 +202,16 @@ export function DeletionDialogs({
             {selectionDelete.error && <p role="alert">{selectionDelete.error}</p>}
           </div>
           <div>
-            {!selectionDelete.pending &&
+            {/* Keep the reviewed scope and the invoking button mounted while its request is in flight. */}
+            {selectionDelete.pending !== 'preview' &&
               !selectionDelete.error &&
               (selectionDelete.displayPreview || selectionDelete.sharedPreview?.canCommit) && (
-                <EditButton type="button" className="zoom-chip destructive-action" onAction={() => confirmSelectionDelete()}>
+                <EditButton
+                  type="button"
+                  className="zoom-chip destructive-action"
+                  aria-disabled={selectionDelete.pending === 'commit' || undefined}
+                  onAction={confirmSelectionDelete}
+                >
                   确认{selectionDelete.mode === 'display' ? '移除显示' : '删除节点'}
                 </EditButton>
               )}{' '}
