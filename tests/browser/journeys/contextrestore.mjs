@@ -77,6 +77,25 @@ export async function run(ctx){
   });
   const drawing=page.getByRole('region',{name:'专题布局预览'});
   const mark=button('艾萨克·牛顿',drawing);
+  // A placed caption can explicitly set visibility and accept pointer events.
+  // Check the real controls and hit testing, not only the canvas wrapper.
+  async function assertTopicOwnsCanvas(){
+    await mark.waitFor();
+    const leaked=await drawing.evaluate(topic=>{
+      const map=topic.closest('.canvas-frame').querySelector('.spatial-workspace');
+      const controls=map.querySelectorAll('[data-relation-caption],.spatial-label');
+      return {mounted:controls.length,visible:Array.from(controls).filter(el=>
+        el.checkVisibility({visibilityProperty:true,opacityProperty:true})).length,
+        hits:Array.from(controls).filter(el=>{
+          const {left,top,width,height}=el.getBoundingClientRect();
+          const target=document.elementFromPoint(left+width/2,top+height/2);
+          return target&&map.contains(target);
+        }).length};
+    });
+    assert.ok(leaked.mounted>0);
+    assert.equal(leaked.visible,0,'专题中不应显示底图控件');
+    assert.equal(leaked.hits,0,'专题中不应命中底图控件');
+  }
   const center=async el=>{
     const box=await el.boundingBox();
     assert.ok(box);return {x:box.x+box.width/2,y:box.y+box.height/2};
@@ -96,6 +115,7 @@ export async function run(ctx){
   await step('对恢复后的专题应用 ELK 局部分层布局，核对两位成员的坐标',async()=>{
     await layout.click();await button('应用 ELK 局部分层布局').click();
     await enabled('使用原布局');
+    await assertTopicOwnsCanvas();
     const saved=await save('局部分层布局');
     const view=positions(saved);
     assert.equal(view.algorithm,'elk-layered');
@@ -131,7 +151,7 @@ export async function run(ctx){
     await drawing.waitFor({state:'hidden'});
     await measure('回到图层');
     assert.deepEqual(frames['回到图层'],frames['布局前']);
-    await layout.click();await mark.waitFor();
+    await layout.click();await assertTopicOwnsCanvas();
     assert.deepEqual(await center(mark),JSON.parse(await readFile(join(dir,'preview.json'),'utf8')).moved);
   });
   await step('使用原布局，已固定的位置保留，其余局部布局撤除',async()=>{

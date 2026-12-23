@@ -1,4 +1,10 @@
-.canvas-frame > .topic-host:not(:empty) ~ * {visibility:hidden;pointer-events:none}
+/* Keep the canvas mounted at its current size. Descendants such as relation
+   captions manage their own visibility and must not escape the inactive view. */
+.canvas-frame > .topic-host:not(:empty) ~ * {
+  content-visibility:hidden;
+  visibility:hidden;
+  pointer-events:none;
+}
 .topic-host:empty {display:none}
 .topic-plane {
   position:absolute;inset:0;display:grid;grid-template-rows:54px minmax(0,1fr) 54px;
