@@ -5,7 +5,7 @@ import type {EditOperations} from '../useEditOperations';
 import type {WorkspaceActions} from '../useWorkspaceActions';
 
 type Inputs =
-  Pick<WorkbenchState, 'viewport' | 'files' | 'relations' | 'transitions' | 'layers' | 'styles'> &
+  Pick<WorkbenchState, 'viewport' | 'dock' | 'files' | 'relations' | 'transitions' | 'layers' | 'styles'> &
   Pick<WorkspaceModel, 'tools' | 'authoredScene'> &
   Pick<EditOperations, 'positionEditor'> &
   Pick<WorkspaceActions, 'selectNode'> &
@@ -13,6 +13,7 @@ type Inputs =
 
 export function CanvasFrame({
   viewport: {topicCanvas},
+  dock: {setTopicHost},
   files: {projectPreparing},
   relations: {participantReview, activeRelationRole},
   transitions: {mode},
@@ -38,6 +39,8 @@ export function CanvasFrame({
         data-creating-node={canvasCreateMode ? 'true' : undefined}
         data-placing-node={placement ? 'true' : undefined}
       >
+        {/* Only mounting a preview changes its siblings' visibility. */}
+        <div className="topic-host" ref={setTopicHost} />
         {children}
       </main>
     </>

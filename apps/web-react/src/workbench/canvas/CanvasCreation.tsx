@@ -8,7 +8,7 @@ import type {WorkspaceActions} from '../useWorkspaceActions';
 type Inputs =
   Pick<WorkbenchState,
     'transitions' | 'session' | 'files' | 'layers' | 'styles' | 'clipboard' | 'records' | 'sources' |
-    'creation' | 'viewport' | 'live' | 'drafts' | 'dock'
+    'creation' | 'viewport' | 'live' | 'drafts'
   > &
   Pick<WorkspaceModel, 'catalogLabels' | 'selectedItems' | 'views' | 'history'> &
   Pick<EditOperations, 'modeSwitch' | 'nodeCreation' | 'draftActions'> &
@@ -29,7 +29,6 @@ export function CanvasCreation({
   viewport: {spatialControls},
   live: {canvasInputs},
   drafts: {touchEditorDraft},
-  dock: {setTopicHost},
   catalogLabels: {empty, emptyTitle, types, workspaceCitations, referenceSourceNames},
   selectedItems: {semanticConfig},
   views: {viewScopeId},
@@ -140,7 +139,6 @@ export function CanvasCreation({
           onEmpty={() => setCanvasCreateDraft(undefined)}
         />
       )}
-      <div className="topic-host" ref={setTopicHost} />
     </>
   );
 }

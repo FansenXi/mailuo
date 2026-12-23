@@ -131,7 +131,7 @@ export default function Workbench({state, model, edits, actions}: Inputs) {
         }}/>
       </HierarchyDock>
       <CanvasFrame {...{
-        viewport, files, relations, transitions, layers, styles, tools, authoredScene, positionEditor,
+        viewport, dock, files, relations, transitions, layers, styles, tools, authoredScene, positionEditor,
         selectNode
       }}>
         <CanvasToolbar {...{
@@ -151,7 +151,7 @@ export default function Workbench({state, model, edits, actions}: Inputs) {
         }}/>
         <CanvasCreation {...{
           transitions, session, files, layers, styles, clipboard, records, sources, creation, viewport, live,
-          drafts, dock, catalogLabels, selectedItems, views, history, modeSwitch, nodeCreation, draftActions,
+          drafts, catalogLabels, selectedItems, views, history, modeSwitch, nodeCreation, draftActions,
           topicCommands, availability, writerActions, navigation
         }}/>
       </CanvasFrame>
