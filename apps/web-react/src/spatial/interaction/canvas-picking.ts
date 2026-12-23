@@ -97,7 +97,7 @@ export function createCanvasPicker({container,rigRef,adapterRef,propsRef,runtime
     for(const edge of projection.edges)edges.set(edge.renderId,edge);
     indexed=projection;
   };
-  const focusEdgesAt=(point:{x:number;y:number},relationIds:ReadonlySet<string>|undefined|null)=>{
+  const focusEdgesAt=(point:{x:number;y:number},relationIds:SpatialCanvasProps['relationIds']|null)=>{
     const runtime=runtimeRef.current,adapter=adapterRef.current;
     if(!runtime||!adapter||relationIds!==null&&!relationIds?.size)return {raw:[],focused:[],foreground:[]};
     const focusLayerId=hitFocusLayerId();

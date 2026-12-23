@@ -1,24 +1,8 @@
 import {useId,useRef,useState} from 'react';
 import {isSubmitEnter} from './keyboard-submit';
 
-export interface ReferenceOption {id:string;label:string;context?:string;}
-
-/** Equal display names are distinguished with human-readable metadata when available. */
-export function disambiguateOptions<Option extends ReferenceOption>(list:readonly Option[]):Option[]{
-  const counts=new Map<string,number>();
-  for(const item of list)counts.set(item.label,(counts.get(item.label)??0)+1);
-  if(counts.size===list.length)return list.slice();
-  const contextual=list.map(item=>({...item,label:counts.get(item.label)!>1&&item.context?`${item.label} · ${item.context}`:item.label}));
-  counts.clear();
-  for(const item of contextual)counts.set(item.label,(counts.get(item.label)??0)+1);
-  const positions=new Map<string,number>();
-  return contextual.map(item=>{
-    if(counts.get(item.label)===1)return item;
-    const position=(positions.get(item.label)??0)+1;
-    positions.set(item.label,position);
-    return {...item,label:`${item.label} · 同名第 ${position} 条`};
-  });
-}
+import type {ReferenceOption} from './reference-labels';
+export {disambiguateOptions,type ReferenceOption} from './reference-labels';
 
 export function ReferenceSelect({label,id,value,options,onChange,placeholder='未选择',compact=false,autoFocus=false}:{
   label:string;id?:string;value:string;options:readonly ReferenceOption[];onChange:(value:string)=>void;placeholder?:string;compact?:boolean;autoFocus?:boolean;

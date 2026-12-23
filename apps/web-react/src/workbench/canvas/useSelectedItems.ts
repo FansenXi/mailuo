@@ -21,7 +21,7 @@ export function useSelectedItems({
   searchForm: {setSearchPicked},
   viewport: {latestNodeDisplay},
   history: {projectService},
-  views: {viewScopeId, authoredConfig},
+  views: {viewScopeId, nodeById, authoredConfig},
   authoredScene: {authoredCanvas},
 }: Inputs) {
   useEffect(() => {
@@ -45,12 +45,12 @@ export function useSelectedItems({
     }
     const current = canvasSelectionRef.current;
     if (!current.length) return;
-    const retained = liveDisplaySelection(authoredConfig, current);
+    const retained = liveDisplaySelection(authoredConfig, current, nodeById);
     if (retained.length === current.length) return;
     replaceSelection(retained);
     setSearchPicked((previous) => previous.filter((id) => retained.some((item) => item.renderId === id)));
     latestNodeDisplay.current = retained.at(-1)?.nodeDisplayId;
-  }, [viewScopeId, authoredConfig, canvasSelection, replaceSelection]);
+  }, [viewScopeId, nodeById, authoredConfig, canvasSelection, replaceSelection]);
   const pickedOrigin =
     linkPick && linkPick.selection === canvasSelection && linkPick.scope === viewScopeId && linkPick.revision === revision
       ? canvasSelection[0]

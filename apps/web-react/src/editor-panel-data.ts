@@ -1,3 +1,4 @@
+import {finish} from '../../../packages/core-model/src/work-steps.ts';
 import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {Workspace} from './workspace';
 
@@ -58,15 +59,28 @@ export function displayLabels(displays:readonly AuthoredViewNodeDisplay[],record
 // The layer directory follows display ownership, not record identity. Preserve
 // author order within each layer and leave orphan diagnostics to the view.
 export function groupLayerDisplays(config:AuthoredDisplayConfig|undefined){
+  return finish(indexLayerDisplays(config)).layerGroups;
+}
+
+export function* indexLayerDisplays(config:AuthoredDisplayConfig|undefined){
+  const nodeById=new Map<string,AuthoredViewNodeDisplay>();
+  let scanned=0;
   const groups=new Map<string,{
     nodes:AuthoredViewNodeDisplay[];
     relations:AuthoredDisplayConfig['relationDisplays'][number][];
   }>();
-  if(!config)return groups;
+  if(!config)return {layerGroups:groups,nodeById};
   for(const layer of config.layers)groups.set(layer.id,{nodes:[],relations:[]});
-  for(const node of config.nodeDisplays)groups.get(node.layerId)?.nodes.push(node);
-  for(const line of config.relationDisplays)groups.get(line.layerId)?.relations.push(line);
-  return groups;
+  for(const node of config.nodeDisplays){
+    if((++scanned&1023)===0)yield;
+    nodeById.set(node.id,node);
+    groups.get(node.layerId)?.nodes.push(node);
+  }
+  for(const line of config.relationDisplays){
+    if((++scanned&1023)===0)yield;
+    groups.get(line.layerId)?.relations.push(line);
+  }
+  return {layerGroups:groups,nodeById};
 }
 
 type LayerRows={id:string;label:string}[];

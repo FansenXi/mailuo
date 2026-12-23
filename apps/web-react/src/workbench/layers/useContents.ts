@@ -28,7 +28,7 @@ export function useContents({
   selection: {canvasSelection, canvasSelectionRef, replaceSelection},
   live: {liveQueue},
   feedback: {setNotice},
-  views: {authoredConfig, authoringLayer, layerGroups},
+  views: {authoredConfig, authoringLayer, nodeById, layerGroups},
   catalogLabels: {referenceRecordNames, relationTypes},
   contextProjection: {sceneGraph},
   inspectLine: {relationName},
@@ -59,14 +59,13 @@ export function useContents({
       }
     if (partial.size) return `完整 ${complete.size} · 仅部分角色 ${partial.size}`;
   }, [authoringLayer, sceneGraph]);
-  const layerSelectionCounts = useMemo(() => selectedLayers(authoredConfig, canvasSelection), [authoredConfig, canvasSelection]);
+  const layerSelectionCounts = useMemo(() => selectedLayers(authoredConfig, canvasSelection, nodeById), [authoredConfig, canvasSelection, nodeById]);
   const selectionSize = useMemo(() => new Set(canvasSelection.map((item) => item.recordId)).size, [canvasSelection]);
   const similarDisplays = useMemo(() => {
     if (!ws || !snapshot || !authoredConfig || canvasSelection.length !== 1) return [];
-    const current = authoredConfig.nodeDisplays.find(
-      (node) => node.id === canvasSelection[0]?.nodeDisplayId && node.entityId === canvasSelection[0]?.recordId,
-    );
-    if (!current) return [];
+    const picked = canvasSelection[0];
+    const current = picked?.nodeDisplayId && nodeById.get(picked.nodeDisplayId);
+    if (!current || current.entityId !== picked.recordId) return [];
     const name = getName(snapshot.records.get(current.entityId), ws.presentation).trim().toLocaleLowerCase();
     if (!name) return [];
     let separated: string[][];
@@ -85,7 +84,7 @@ export function useContents({
       const other = getName(snapshot.records.get(node.entityId), ws.presentation);
       return similarRecordNames(name, other);
     });
-  }, [ws, snapshot, authoredConfig, canvasSelection, layerGroups]);
+  }, [ws, snapshot, authoredConfig, canvasSelection, nodeById, layerGroups]);
   const similarGroups = useMemo(() => {
     const groups = new Map<string, typeof similarDisplays>();
     for (const node of similarDisplays) {

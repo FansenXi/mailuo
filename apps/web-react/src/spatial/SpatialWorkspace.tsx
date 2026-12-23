@@ -42,7 +42,7 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
   const previousError=useRef<string|null>(null);
   const handleRef=useRef<SpatialHandle|null>(null);
   const previousAdapter=useRef<{scope:string|undefined;value:SpatialAdapterResult}|undefined>(undefined);
-  const relationIds=useMemo(()=>new Set(props.relations.map(relation=>relation.id)),[props.relations]);
+  const relationIds=useMemo(()=>props.relationIndex??new Set(props.relations.map(relation=>relation.id)),[props.relationIndex,props.relations]);
 
   // The resolver owns every style target. Only paint this frame’s branches.
   // Without one, the unprepared view, records and relations are the inputs.

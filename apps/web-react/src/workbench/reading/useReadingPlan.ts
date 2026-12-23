@@ -25,7 +25,7 @@ export function useReadingPlan({
   catalog: {snapshot, panelData},
   reader: {previewReading, pick},
   lineSelection: {selectedRelationId},
-  views: {viewScopeId, authoredConfig, authoringLayer},
+  views: {viewScopeId, authoredConfig, nodeById, authoringLayer},
   tools: {canvasLinkReveal, canvasLinkMode, canvasMoveMode, canvasCreateMode},
 }: Inputs) {
   const revealedRouteLayer = routeReveal && routeReveal.viewScope === viewScopeId ? routeReveal.layerId : undefined;
@@ -40,8 +40,9 @@ export function useReadingPlan({
         wholeEditingLayerId,
         pendingReadingFocus,
         canvasLinkReveal?.viewScope === viewScopeId ? canvasLinkReveal : undefined,
+        nodeById,
       ),
-    [authoredConfig, canvasSelection, wholeEditingLayerId, pendingReadingFocus, canvasLinkReveal, viewScopeId],
+    [authoredConfig, nodeById, canvasSelection, wholeEditingLayerId, pendingReadingFocus, canvasLinkReveal, viewScopeId],
   );
   const revealedEditingLayer =
     wholeEditingLayerId ?? (authoringLayer && selectedHiddenLayers.has(authoringLayer.id) ? authoringLayer.id : undefined);
@@ -51,9 +52,9 @@ export function useReadingPlan({
     () => {
       if (!authoredConfig || !selectedNodeRenderId || !ws) return;
       const displayId = displayFromRenderId(ws.view.id, selectedNodeRenderId);
-      return displayId === undefined ? undefined : authoredConfig.nodeDisplays.find(node => node.id === displayId);
+      return displayId === undefined ? undefined : nodeById.get(displayId);
     },
-    [authoredConfig, selectedNodeRenderId, ws],
+    [authoredConfig, nodeById, selectedNodeRenderId, ws],
   );
   // Track the last single, concrete topic. Closing a panel, clearing the
   // selection or inspecting a temporary result must not erase that place.
@@ -162,7 +163,7 @@ export function useReadingPlan({
   const heldPlane = activePick?.held?.scope === 'overhead' ? activePick.held : undefined;
   function heldReadingFocus() {
     const id = activePick?.held?.subjectDisplayId;
-    const node = id && authoredConfig?.nodeDisplays.find((n) => n.id === id);
+    const node = id && nodeById.get(id);
     return node ? {displayId: node.id, recordId: node.entityId} : undefined;
   }
   const authoredSessionLayers = displayedPlan?.revealLayerIds ?? selectedHiddenLayers;

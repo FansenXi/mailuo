@@ -429,7 +429,7 @@ test('catalog preparation is scoped to an exact revision, skipping a frame canno
   assert.equal(catalog.read(moved),current);
   for(const ws of [workspace,moved,duplicate]){
     const incremental=catalog.read(ws),fresh=api.createWorkspaceCatalog().read(ws);
-    for(const key of ['referenceRecordNames','referenceSourceNames','layerGroups','appearances'])
+    for(const key of ['referenceRecordNames','referenceSourceNames','layerGroups','nodeById','appearances','relationsList'])
       assert.deepEqual([...incremental[key]],[...fresh[key]]);
     assert.deepEqual(incremental.index.options,fresh.index.options);
   }

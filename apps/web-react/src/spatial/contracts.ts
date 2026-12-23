@@ -365,7 +365,7 @@ export interface SpatialCanvasProps extends ReadingInteraction,EmptyWorkspace {
   nodeDrag?:CanvasNodeDrag;
   selectedRelationId?:string|null;
   selectedRelationRenderId?:string|null;
-  relationIds?:ReadonlySet<string>;
+  relationIds?:Pick<ReadonlySet<string>,'size'|'has'>;
   onSelectRelation?:SelectRelationLine;
   suppressDoubleSelectNavigation?:boolean;
   onHover?:(recordId:string|null)=>void;
@@ -408,6 +408,7 @@ export interface SpatialWorkspaceProps extends ReadingInteraction,EmptyWorkspace
   readingContext?:ReadingContext;
   records:ReadonlyMap<ID,RecordEntity>;
   relations:readonly RelationEntity[];
+  relationIndex?:ReadonlyMap<ID,RelationEntity>;
   roleName?:(relationId:string,role:string,semanticId?:string)=>string;
   relationTypeName?:(typeId:string)=>string;
   selectedId:string|null;

@@ -415,7 +415,7 @@ export function useCanvasGestures(props: SpatialCanvasProps, {
     };
     // Hover and tap use one ordered hit test. A second mesh-only picker would
     // continually clear a highlighted thread or caption between pointer moves.
-    const creationLineTarget = (point: {x: number; y: number}, ids: ReadonlySet<string> | undefined) => {
+    const creationLineTarget = (point: {x: number; y: number}, ids: SpatialCanvasProps['relationIds']) => {
       const edges = focusEdgesAt(point, ids);
       return edges.focused.length ? 'existing' : edges.raw.length ? 'blocked' : undefined;
     };

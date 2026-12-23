@@ -16,7 +16,7 @@ type Inputs =
   {authoredScene: AuthoredScene; views: Views};
 
 export function useCatalogLabels({
-  catalog: {snapshot, panelData, directory: {index, referenceRecordNames, referenceSourceNames}},
+  catalog: {snapshot, panelData, directory: {index, relationsList, referenceRecordNames, referenceSourceNames}},
   session: {ws},
   lineSelection: {selectedRelationId},
   selection: {selected},
@@ -77,7 +77,6 @@ export function useCatalogLabels({
       ),
     [relationTypes],
   );
-  const relationsList = useMemo(() => (snapshot ? [...snapshot.relations.values()] : []), [snapshot]);
   const relationTypeName = useMemo(
     () => (typeId: string) => relationTypes.find((type) => type.id === typeId)?.label ?? typeId,
     [relationTypes],

@@ -19,7 +19,7 @@ export function useViews({
   },
   research: {queuedRestoreChoice},
   reader: {previewReading, previewEditSnapshot, setPreviewReading},
-  catalog: {snapshot, directory: {authoredView, authoredConfig, layerGroups, appearances}},
+  catalog: {snapshot, directory: {authoredView, authoredConfig, nodeById, layerGroups, appearances}},
   selection: {selected},
   dock: {restoredPinsSession, editors},
   searchForm: {lookupOrigin, setPendingSearchEnter},
@@ -88,7 +88,7 @@ export function useViews({
   }
 
   return {
-    authoredView, authoredConfig, layerGroups, authoringLayer, autoCanvasCreation, manageViews, setManageViews,
+    authoredView, authoredConfig, nodeById, layerGroups, authoringLayer, autoCanvasCreation, manageViews, setManageViews,
     availableViews, selectedViewId, appearances, selectedViewIndex, readerViews, viewScopeId, layerName
   };
 }

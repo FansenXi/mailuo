@@ -1,20 +1,36 @@
+import {finish} from '../../../packages/core-model/src/work-steps.ts';
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {CanvasSelectionItem} from '../../../packages/view-engine/src/index.js';
 
 // Only appearances sharing a record ID share edits. Count authored displays
 // in all views, including folded branches and currently hidden layers.
 export function recordAppearances(views:readonly (Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined)[]):ReadonlyMap<string,number>{
+  return finish(recordAppearancesSteps(views));
+}
+
+export function* recordAppearancesSteps(views:readonly (Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined)[]){
+  let scanned=0;
   const counts=new Map<string,number>();
   for(const view of views)for(const node of view?.nodeDisplays??[]){
+    if((++scanned&1023)===0)yield;
     counts.set(node.entityId,(counts.get(node.entityId)??0)+1);
   }
   return counts;
 }
 
-export function selectedLayers(config:Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined,selection:readonly CanvasSelectionItem[]){
+type DisplayIndex=ReadonlyMap<string,AuthoredViewNodeDisplay>;
+
+export function selectedLayers(config:Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined,selection:readonly CanvasSelectionItem[],index?:DisplayIndex){
   const counts=new Map<string,number>();
   if(!config||!selection.length)return counts;
   const ids=new Set(selection.map(item=>item.nodeDisplayId));
+  if(index){
+    for(const id of ids){
+      const node=id&&index.get(id);
+      if(node)counts.set(node.layerId,(counts.get(node.layerId)??0)+1);
+    }
+    return counts;
+  }
   for(const node of config.nodeDisplays){
     if(!ids.delete(node.id))continue;
     counts.set(node.layerId,(counts.get(node.layerId)??0)+1);
@@ -73,7 +89,8 @@ type DisplayTarget={layerId:string;nodeDisplayId:string};
 
 /** A history change may remove one concrete display while other selections remain live.
  * Validate against the authored registry, not its temporarily visible projection. */
-export function liveDisplaySelection(config:Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined,selection:readonly CanvasSelectionItem[]){
+export function liveDisplaySelection(config:Pick<AuthoredDisplayConfig,'nodeDisplays'>|undefined,selection:readonly CanvasSelectionItem[],index?:DisplayIndex){
+  if(index)return selection.filter(item=>!item.nodeDisplayId||index.get(item.nodeDisplayId)?.entityId===item.recordId);
   if(selection.length<=1)return selection.filter(item=>!item.nodeDisplayId||
     config?.nodeDisplays.some(node=>node.id===item.nodeDisplayId&&node.entityId===item.recordId));
   const owners=new Map(config?.nodeDisplays.map(node=>[node.id,node.entityId]));
@@ -89,13 +106,19 @@ export function planEditDisplayFocus(
   wholeLayerId?:string,
   landing?:DisplayTarget,
   link?:DisplayTarget,
+  index?:DisplayIndex,
 ){
   const editNodeDisplayIdsByLayer=new Map<string,Set<string>>();
   const selectedHiddenLayers=new Set<string>();
   if(config&&(selection.length||landing||link)){
     const hidden=new Set(config.layers.filter(layer=>!layer.visible).map(layer=>layer.id));
     const chosen=new Map(selection.map(item=>[item.nodeDisplayId,item.recordId]));
-    for(const node of config.nodeDisplays){
+    const candidates=index?[...new Set([...chosen.keys(),landing?.nodeDisplayId,link?.nodeDisplayId])]
+      .flatMap(id=>{
+        const node=id&&index.get(id);
+        return node?[node]:[];
+      }):config.nodeDisplays;
+    for(const node of candidates){
       if(!hidden.has(node.layerId))continue;
       if(chosen.get(node.id)!==node.entityId&&
         !(landing?.layerId===node.layerId&&landing.nodeDisplayId===node.id)&&
@@ -112,9 +135,9 @@ export function planEditDisplayFocus(
   // selected path, never all these neighbours as forced search hits.
   const subject=selection.length===1&&selection[0]?.nodeDisplayId;
   if(config&&subject&&editNodeDisplayIdsByLayer.size){
-    const active=config.nodeDisplays.find(n=>n.id===subject&&n.entityId===selection[0]?.recordId);
+    const active=index?index.get(subject):config.nodeDisplays.find(n=>n.id===subject);
     const scope=active&&editNodeDisplayIdsByLayer.get(active.layerId);
-    if(active&&scope){
+    if(active&&active.entityId===selection[0]?.recordId&&scope){
       const parents=new Map<string,string>(),children=new Map<string,string[]>();
       for(const node of config.nodeDisplays){
         if(node.layerId!==active.layerId||!node.mailuoParentDisplayId)continue;

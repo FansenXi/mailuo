@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {transformWithEsbuild} from 'vite';
-
-const source=await readFile(new URL('../../apps/web-react/src/edit-display-focus.ts',import.meta.url),'utf8');
-const compiled=await transformWithEsbuild(source,'edit-display-focus.ts',{loader:'ts',format:'esm'});
-const {liveDisplaySelection,planEditDisplayFocus,projectedLayerSelection,resolveEditSelection,recordAppearances,selectedLayers}=await import('data:text/javascript;base64,'+Buffer.from(compiled.code).toString('base64'));
+import {liveDisplaySelection,planEditDisplayFocus,projectedLayerSelection,resolveEditSelection,recordAppearances,selectedLayers} from '../../apps/web-react/src/edit-display-focus.ts';
 const config={
   layers:[{id:'base',visible:true},{id:'people',visible:false},{id:'events',visible:false}],
   nodeDisplays:[
@@ -103,4 +98,18 @@ assert.equal(reads,many.length);
   const selected=['a0','a2','a1','a1','missing'].map(nodeDisplayId=>({recordId:'a',nodeDisplayId}));
   assert.deepEqual([...selectedLayers(config,selected)],[['base',1],['people',2]]);
   assert.equal(selectedLayers(undefined,selected).size,0);
+}
+
+// A view index answers only questions about that view. Include a removed
+// display, a re-bound record, and a selection spanning two hidden layers.
+{
+  const byId=new Map(config.nodeDisplays.map(node=>[node.id,node]));
+  for(const selected of [[],[e],[a,undone,b],[e,b,a],[{...a,recordId:b.recordId}]]){
+    assert.deepEqual(liveDisplaySelection(config,selected,byId),liveDisplaySelection(config,selected));
+    assert.deepEqual(selectedLayers(config,selected,byId),selectedLayers(config,selected));
+    for(const layer of ['people',undefined]){
+      assert.deepEqual(planEditDisplayFocus(config,selected,layer,visit,undefined,byId),
+        planEditDisplayFocus(config,selected,layer,visit));
+    }
+  }
 }

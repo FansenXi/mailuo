@@ -104,6 +104,7 @@ export function WorkspaceScene({
           focusContextRenderIds={focusContextRenderIds}
           records={snapshot!.records}
           relations={relationsList}
+          relationIndex={snapshot!.relations}
           roleName={canvasRoleName}
           relationTypeName={relationTypeName}
           selectedId={selected}
