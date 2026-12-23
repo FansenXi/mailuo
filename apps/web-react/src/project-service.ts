@@ -63,6 +63,7 @@ export type {
 } from './project-edit-contracts';
 
 export interface ProjectServiceHost {
+  pendingInputFrame?:()=>Promise<void>|undefined;
   workspace:Workspace|null; revision:number; draftRevision:number; cacheKey:string; sessionId?:string;
   pendingDraft:boolean; readOnly:boolean;
   selectionKey?:()=>string;
@@ -268,6 +269,11 @@ export class ProjectService {
         result=reply.result;
         received={kind:'action',path:'commit',request:reply.request};
       }
+      // A newer draft may have arrived while this request was in flight.
+      // Keep the write reservation and the old snapshot together until that
+      // input has painted. Only then build and publish the checked projection.
+      const frame=host.pendingInputFrame?.();
+      if(frame)await frame;
       const projection=await remote.reader.consume(result,encoded,graphCandidate(current,snapshot,result));
       const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');

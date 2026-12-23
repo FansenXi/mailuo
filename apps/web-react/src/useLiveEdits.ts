@@ -6,7 +6,9 @@ import {EntityInputChannel,PositionInputChannel,LiveInputCoordinator,type LiveIn
 function nextInputFrame(){
   return new Promise<void>(resolve=>{
     if(document.hidden){resolve();return;}
-    const frame=requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+    // A promise resolved directly in rAF would run the projection in a
+    // microtask before the new text reaches the screen.
+    const frame=requestAnimationFrame(()=>{clearTimeout(timer);setTimeout(resolve,0);});
     const timer=setTimeout(()=>{cancelAnimationFrame(frame);resolve();},32);
   });
 }

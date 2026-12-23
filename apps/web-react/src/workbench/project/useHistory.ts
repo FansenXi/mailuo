@@ -60,6 +60,7 @@ export function useHistory({
       // Capture its workspace and UI revision together at service call time.
       return {
         ...serviceHost.current,
+        pendingInputFrame: () => liveInputs.pendingInputFrame(),
         draftRevision: draftClock.current,
         workspace: latestWorkspace.current,
         revision: revisionClock.current,

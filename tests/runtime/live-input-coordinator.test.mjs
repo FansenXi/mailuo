@@ -257,3 +257,21 @@ test('the first queued field write coalesces within a frame and navigation waits
   assert.equal(inputs.hasUnprocessed('page'),false);
   assert.deepEqual(inputs.pending('page'),[]);
 });
+
+test('only a newer draft during a write needs a paint barrier, with no chain across frames',async()=>{
+  const frames=[],queue=new LiveInputCoordinator(()=>{
+    const pending=Promise.withResolvers();frames.push(pending);return pending.promise;
+  });
+  const field=target('page','record','name'),first=queue.accept(field,'g','one');
+  const hold=Promise.withResolvers(),write=queue.schedule(first,async()=>{await hold.promise;queue.settle(first,'applied');});
+  assert.equal(queue.pendingInputFrame(),undefined);
+  queue.accept(field,'g','two');queue.accept(field,'g','three');
+  const before=queue.pendingInputFrame();
+  assert.ok(before);assert.equal(frames.length,1);
+  frames[0].resolve();await before;
+  assert.equal(queue.pendingInputFrame(),undefined);
+  const last=queue.accept(field,'g','four');
+  assert.notEqual(queue.pendingInputFrame(),before);
+  frames[1].resolve();hold.resolve();await write;
+  assert.equal(queue.latest(field),last);
+});

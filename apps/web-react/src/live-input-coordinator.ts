@@ -66,8 +66,20 @@ export function mergeLiveInput(base:unknown,desired:unknown,current:unknown,equa
  * ProjectService remains responsible for request identity, receipts and writes.
  */
 export class LiveInputCoordinator {
-  readonly #beforeLatest?:()=>Promise<void>;
-  constructor(beforeLatest?:()=>Promise<void>){this.#beforeLatest=beforeLatest;}
+  readonly #nextFrame?:()=>Promise<void>;
+  #inputFrame?:Promise<void>;
+  constructor(nextFrame?:()=>Promise<void>){this.#nextFrame=nextFrame;}
+
+  // At most one paint barrier, owned by this editor. A publication waiting
+  // on it observes the current frame only. Typing cannot starve a write.
+  #requestFrame(){
+    if(this.#nextFrame&&!this.#inputFrame){
+      this.#inputFrame=this.#nextFrame().catch(()=>{}).finally(()=>{this.#inputFrame=undefined;});
+    }
+    return this.#inputFrame;
+  }
+  pendingInputFrame(){return this.#inputFrame;}
+
   #sequence=0;
   #latest=new Map<string,Entry>();
   #earlier=new Map<number,Entry>();
@@ -190,7 +202,7 @@ export class LiveInputCoordinator {
         // Register immediately, but let adjacent absolute values in the
         // same frame replace even the first unstarted write. Re-read the
         // queue after yielding: a newer value or a recovery may own it now.
-        if(coalesce&&this.#beforeLatest)await this.#beforeLatest().catch(()=>{});
+        if(coalesce&&this.#nextFrame)await this.#requestFrame();
         for(let job=this.#nextReady();job;job=this.#nextReady()){
           job.state='running';
           try{
@@ -239,6 +251,7 @@ export class LiveInputCoordinator {
   }
 
   accept<T>(target:LiveInputTarget,groupId:string,value:T,composing=false,previous?:T):LiveInputReceipt<T>{
+    if(this.#pumping)this.#requestFrame();
     const key=LiveInputCoordinator.key(target),group=this.#groups.get(groupId);
     if(group&&(group.closed||group.targetKey!==key))throw Error('输入焦点与编辑目标不一致');
     if(!group)this.#groups.set(groupId,{targetKey:key,hasBaseline:false,closed:false,committed:false,historyId:groupId});

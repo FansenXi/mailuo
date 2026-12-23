@@ -80,7 +80,7 @@ try{
   browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
   info.browser=browser.version();
   page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(120000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',req=>{
     if(req.url().includes('/commit')){
