@@ -161,6 +161,9 @@ export class CanvasSceneStore {
     const {workspace,localSession,restoring,usePreviewOrder}=input;
     const config=readAuthoredDisplay(workspace.view);
     const heavy=config&&requiresLayoutWorker(config);
+    // Overlap the first solver load with capture. No task or candidate
+    // geometry crosses the channel until this request wins its generation.
+    if(heavy&&!this.committed&&!usePreviewOrder)this.channel?.start();
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
     let started=performance.now();

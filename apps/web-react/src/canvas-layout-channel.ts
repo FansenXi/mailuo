@@ -75,25 +75,30 @@ export class CanvasLayoutChannel {
     this.waiting?.pending.resolve(undefined);
     this.waiting=undefined;
   }
+  start(){
+    if(this.port||this.closed)return;
+    try{
+      const worker=this.worker=this.create();
+      // The bundled solver installs its own global worker message handler.
+      // Transfer a private port once, before loading any solver code.
+      const {port1,port2}=new MessageChannel();
+      this.port=port1;
+      port1.onmessage=({data}:MessageEvent<LayoutResponse>)=>{void this.receive(data);};
+      // Script loading, CSP and clone failures fall back to the local solver.
+      // A valid solver error is delivered above and is never retried.
+      worker.onerror=event=>{event.preventDefault();this.close();};
+      worker.onmessageerror=port1.onmessageerror=()=>this.close();
+      worker.postMessage(null,[port2]);
+    }catch{this.close();}
+  }
   private dispatch(){
     if(this.active||!this.waiting||this.closed)return;
     const {pending,task}=this.waiting;
     this.waiting=undefined;
     this.active=pending;
     try{
-      if(!this.port){
-        const worker=this.worker=this.create();
-        // The bundled solver installs its own global worker message handler.
-        // Transfer a private port once, before loading any solver code.
-        const {port1,port2}=new MessageChannel();
-        this.port=port1;
-        port1.onmessage=({data}:MessageEvent<LayoutResponse>)=>{void this.receive(data);};
-        // Script loading, CSP and clone failures fall back to the local solver.
-        // A valid solver error is delivered above and is never retried.
-        worker.onerror=event=>{event.preventDefault();this.close();};
-        worker.onmessageerror=port1.onmessageerror=()=>this.close();
-        worker.postMessage(null,[port2]);
-      }
+      this.start();
+      if(!this.port)return;
       const input=pending.input=task();
       const prior=pending.incremental?this.base:undefined;
       const message:LayoutRequest=prior?{id:pending.id,from:prior.id,changes:taskChanges(prior.task,input)}:

@@ -28,7 +28,7 @@ async function until(ready){
 }
 function harness(){
   const jobs=[],published=[];
-  const store=new api.CanvasSceneStore(()=>({cancelWaiting(){},close(){},run(key,create){
+  const store=new api.CanvasSceneStore(()=>({start(){},cancelWaiting(){},close(){},run(key,create){
     const job=Promise.withResolvers();
     jobs.push({...job,task:create()});
     return job.promise;

@@ -163,3 +163,24 @@ test('worker receives the chosen side of an automatic topic, including after a s
     assert.equal(layout.nodePositions.get(child.id).x<layout.nodePositions.get(root.id).x,side==='left');
   }
 });
+
+test('starting a solver in parallel with capture transfers the port only once and queues no work',async()=>{
+  const {channel,read,worker,complete}=fake();
+  channel.start();
+  const port=worker.port;
+  channel.start();
+  assert.equal(worker.port,port);
+  assert.deepEqual(read(),[]);
+  const job=channel.run('first',()=>({name:'final input'}));
+  assert.equal(worker.port,port);
+  assert.equal(read()[0].task.name,'final input');
+  complete(0,'geometry');
+  assert.equal(await job,'geometry');
+  channel.close();
+  channel.start();
+  assert.equal(worker.port,port);
+  assert.equal(worker.closed,true);
+  const disabled=new CanvasLayoutChannel(()=>{throw Error('unavailable');});
+  disabled.start();
+  assert.equal(await disabled.run('fallback',()=>assert.fail()),undefined);
+});
