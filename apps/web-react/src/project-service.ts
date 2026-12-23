@@ -1,6 +1,7 @@
 import {createEditActivity,type EditPending} from './edit-activity.js';
 import type {AuthoredArrangement} from '../../../packages/spatial-engine/src/authored-arrangement.js';
 import {rememberEdit} from './recent-session.js';
+import {WorkspaceDigestChannel} from './workspace-digest-channel';
 import {CommitWorkspaceText,confirmsEditGroup,snapshotSha256} from './commit-workspace';
 import {
   browserProjectFileTarget, openProjectBackupDatabase, readProjectBackup, ProjectSourceChangedError,
@@ -100,6 +101,7 @@ type PendingSubmission=
 /** One owner of the live history session and the project file binding. UI supplies intents, never file snapshots. */
 export class ProjectService {
    #remote?:{client:ProjectClient;reader:ReturnType<typeof createProjectWorkspaceReader>;snapshot:RemoteProjectSnapshot;directFields:boolean;directNodes:boolean;directRecords:boolean;directSources:boolean;directLayers:boolean;directLinks:boolean;directOffsets:boolean;directOffsetFreeze:boolean;name:string;openedFromFile:boolean;sourceName?:string;copyName?:string;fileName?:string;sourceChanges?:ReturnType<typeof trackFileChanges>;copy?:ReturnType<typeof trackProjectCopy>;file?:SourceBinding;pending?:PendingSubmission;cut?:{selection:CutClipboardSelection;preview?:object};invalidation?:Promise<void>;invalidationError?:unknown};
+  readonly #digests=new WorkspaceDigestChannel();
   readonly #directLayerPlans=new DirectPlans<ProjectLayerActionPreview>();
   readonly #directRecordPlans=new DirectPlans<ProjectRecordCreationPreview,{expected:RecordCreationExpected}>();
   readonly #directCanvasPlans=new DirectPlans<ProjectCanvasNodePreview>();
@@ -206,7 +208,7 @@ export class ProjectService {
   }
   async bindRemote(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,expected?:ProjectChoice):Promise<Workspace>{
     const reader=createProjectWorkspaceReader({immutableViews:true});
-    const {snapshot:captured,workspace:parsed}=await reader.open(snapshot).catch(error=>{
+    const {snapshot:captured,workspace:parsed,prime}=await reader.open(snapshot).catch(error=>{
       if(this.#remote?.client!==client)client.disconnect?.();
       throw error;
     });
@@ -220,6 +222,7 @@ export class ProjectService {
     const pending=client.pending();
     if(pending&&pending.path!=='commit'&&!/^commit-[a-z][a-z0-9-]*$/.test(pending.path))
       throw Error('待核对的请求类型无法识别，请保留当前数据。');
+    prime(this.#digests);
     this.#remote={client,reader,snapshot:captured,name,openedFromFile:snapshot.openedFromFile===true,directFields:snapshot.capabilities?.directFieldIntent===true,directNodes:snapshot.capabilities?.directCanvasNode===true,directRecords:snapshot.capabilities?.directRecordCreation===true,directSources:snapshot.capabilities?.directSourceCreation===true,directLayers:snapshot.capabilities?.directLayerEdit===true,directLinks:snapshot.capabilities?.directCanvasLink===true,directOffsets:snapshot.capabilities?.directPositionOffset===true,directOffsetFreeze:snapshot.capabilities?.directPositionOffsetFreeze===true};
     if(pending)this.#remote.pending=pending.path==='commit'
       ?{kind:'action',path:'commit',request:pending.request as RemoteHistoryRequest}
@@ -254,7 +257,7 @@ export class ProjectService {
         throw Error('工作区与项目服务不一致，请保留输入');
       if(submission.canCommit&&!submission.canCommit())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
     }
-    const encoded=new CommitWorkspaceText('projection'),{client,snapshot}=remote;
+    const encoded=new CommitWorkspaceText('projection',this.#digests),{client,snapshot}=remote;
     let received:PendingSubmission|undefined;
     let result:RemoteCommitResult|undefined;
     const release=this.#beginWrite();
@@ -274,6 +277,7 @@ export class ProjectService {
       // input has painted. Only then build and publish the checked projection.
       const frame=host.pendingInputFrame?.();
       if(frame)await frame;
+      if(this.#remote!==remote)throw Error('项目会话已变化');
       const projection=await remote.reader.consume(result,encoded,graphCandidate(current,snapshot,result));
       const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');
@@ -844,6 +848,7 @@ export class ProjectService {
       const captured=await remote.reader.open(snapshot);
       const workspace=selectWorkspaceView(captured.workspace,current.view.id);
       if(this.#remote!==remote||!this.choiceCurrent(choice,true)||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留，请重新操作。');
+      captured.prime(this.#digests);
       remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;return {state:this.historyState()!,workspace};
     }
     throw Error('项目服务尚未连接');
@@ -877,6 +882,7 @@ export class ProjectService {
             if(this.#remote!==remote||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
             client.acknowledge(plan.path,plan.request);
             if(fresh!==client)client.disconnect?.();
+            captured.prime(this.#digests);
             remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
             return {state:this.historyState()!,workspace,outcome:'not-committed',focusContinues:false,previewExpired:
               !usesDirectCommit(plan.path,(plan.request as {direct?:boolean}).direct===true)};
@@ -897,6 +903,7 @@ export class ProjectService {
         const focusContinues=!client.resumedPending&&result.status==='committed'&&!later&&(!!pending&&pending.action.kind==='edit'&&!!pending.action.groupId&&!pending.action.cancelGroup||!!fieldPlan?.intent?.groupId||!!offsetPlan?.intent?.groupId);
         client.acknowledge(pending?'commit':plan!.path,pending??plan!.request);
         if(fresh!==client)client.disconnect?.();
+        captured.prime(this.#digests);
         remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
         if(plan?.path==='commit-cut'){remote.cut=undefined;this.#cutUncertain=false;}
         if(result.status==='committed')rememberEdit(result.projectId,fresh.sessionId,later?undefined:result.revision);
@@ -1006,6 +1013,6 @@ export class ProjectService {
     }
     throw Error('项目服务尚未连接');
   }
-  dispose():void{this.#remote?.client.disconnect?.();this.#remote=undefined;this.#cutUncertain=false;this.#fileGeneration++;}
+  dispose():void{this.#digests.close();this.#remote?.client.disconnect?.();this.#remote=undefined;this.#cutUncertain=false;this.#fileGeneration++;}
 
 }

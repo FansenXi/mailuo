@@ -1,5 +1,8 @@
 import {applyDetachedJsonDelta,applyJsonDelta} from '../../../packages/workspace-commands/src/history-json-delta.ts';
 import {assertFrozenJsonData,hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.ts';
+import {workspaceSha256} from './workspace-digest.ts';
+import type {WorkspaceDigestChannel} from './workspace-digest-channel';
+export {workspaceSha256} from './workspace-digest.ts';
 import type {RemoteCommitResult,RemoteProjectSnapshot} from './project-client';
 
 interface DeltaReply extends Omit<RemoteCommitResult,'workspace'> {
@@ -34,14 +37,14 @@ export function commitHeaders(base?:RemoteProjectSnapshot){
   return headers;
 }
 
-/** SHA-256 of the exact UTF-8 workspace text used for server comparison. */
-export async function workspaceSha256(text:string):Promise<string>{
-  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)));
-  return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
-}
-
 type WorkspaceData=RemoteProjectSnapshot['workspace'];
 const digests=new WeakMap<WorkspaceData,string>();
+
+// Schedule the initial hash while opening, using the exact string that
+// produced the immutable base. Never let a transport supply its own proof.
+function primeWorkspaceDigest(channel:WorkspaceDigestChannel,workspace:WorkspaceData,text:string){
+  channel.open(workspace,text)?.then(hash=>{if(hash)digests.set(workspace,hash);});
+}
 
 // Only a digest computed from this very same immutable JSON tree can be
 // carried into a subsequent direct edit. Never trust a receipt field alone.
@@ -73,16 +76,20 @@ export function captureWorkspaceSnapshot<T extends RemoteProjectSnapshot>(snapsh
   const {workspace:original,...metadata}=snapshot;
   const text=JSON.stringify(original);
   const workspace=sealWorkspace(JSON.parse(text));
-  return {snapshot:{...structuredClone(metadata),workspace},input:{text,workspace}};
+  return {snapshot:{...structuredClone(metadata),workspace},input:{text,workspace},
+    prime:(channel:WorkspaceDigestChannel)=>primeWorkspaceDigest(channel,workspace,text)};
 }
 
 // A single call owns this handoff. Never attach the document text to the
 // long-lived service snapshot. A full body starts a new immutable base.
-interface Handoff {reply:RemoteCommitResult;workspace:WorkspaceData;text:string;}
+interface Handoff {reply:RemoteCommitResult;workspace:WorkspaceData;text?:string;}
 const bodies=new WeakMap<CommitWorkspaceText,Handoff>();
 export class CommitWorkspaceText {
   readonly mode:'text'|'projection';
-  constructor(mode:'text'|'projection'='text'){this.mode=mode;}
+  readonly channel?:WorkspaceDigestChannel;
+  constructor(mode:'text'|'projection'='text',channel?:WorkspaceDigestChannel){
+    this.mode=mode;this.channel=channel;
+  }
   take(reply:RemoteCommitResult):string{
     return this.consume(reply).text;
   }
@@ -91,9 +98,12 @@ export class CommitWorkspaceText {
     bodies.delete(this);
     if(body?.reply!==reply)return {text:JSON.stringify(reply.workspace)};
     const {workspace,text}=body;
-    if(this.mode!=='projection')return {text};
+    if(this.mode!=='projection')return {text:text??JSON.stringify(workspace)};
     if(workspace!==reply.workspace)throw Error('提交后工作区内容发生变化，请重新核对。');
-    return {text,workspace};
+    if(this.channel&&text!==undefined&&!digests.has(workspace))primeWorkspaceDigest(this.channel,workspace,text);
+    // Projection consumers already have the exact checked tree. Materialize
+    // a string only if a caller explicitly asks for the text contract.
+    return {get text(){return text??JSON.stringify(workspace);},workspace};
   }
 }
 
@@ -104,17 +114,25 @@ function captureFull(value:RemoteCommitResult,body?:CommitWorkspaceText):RemoteC
   return snapshot;
 }
 
-async function reconstruct(base:RemoteProjectSnapshot,delta:DeltaReply['workspaceDelta'],project:boolean){
+async function reconstruct(base:RemoteProjectSnapshot,delta:DeltaReply['workspaceDelta'],project:boolean,channel?:WorkspaceDigestChannel){
   if(!delta||delta.version!==1||delta.baseRevision!==base.revision||
     typeof delta.sha256!=='string'||!/^[a-f0-9]{64}$/.test(delta.sha256))return;
   const {sha256,changes}=delta;
   const shared=project&&hasFrozenJsonProof(base.workspace);
   const data=shared?applyDetachedJsonDelta(base.workspace,changes):applyJsonDelta(base.workspace,changes);
   if(!data||typeof data!=='object'||Array.isArray(data))return;
-  const text=JSON.stringify(data);
-  if(!project)return await workspaceSha256(text)===sha256?{workspace:data as WorkspaceData,text}:undefined;
-  const workspace=sealWorkspace(shared?data:JSON.parse(text));
-  if(await workspaceSha256(text)!==sha256)return;
+  if(!project){
+    const text=JSON.stringify(data);
+    return await workspaceSha256(text)===sha256?{workspace:data as WorkspaceData,text}:undefined;
+  }
+  let text=shared?undefined:JSON.stringify(data);
+  const workspace=sealWorkspace(shared?data:JSON.parse(text!));
+  // applyDetachedJsonDelta validated the payload. Post it in the same task
+  // before a caller can mutate it. The worker independently applies it to
+  // the matching private predecessor. No wait for the next edit is required.
+  const job=shared&&channel?.advance(base.workspace,changes,workspace);
+  const digest=job?await job:undefined;
+  if((digest??await workspaceSha256(text??=JSON.stringify(workspace)))!==sha256)return;
   digests.set(workspace,sha256);
   return {workspace,text};
 }
@@ -133,7 +151,7 @@ export async function readCommitReply(value:RemoteCommitResult|DeltaReply,reques
     !result.receipt||result.receipt.replayed!==false||result.receipt.requestId!==expected.requestId||
     result.receipt.committedRevision!==result.revision)throw Error('提交回执与本次编辑不符。');
   let verified;
-  try{verified=await reconstruct(base,workspaceDelta,encoded?.mode==='projection');}catch{/* Retrieve a complete, authoritative snapshot below. */}
+  try{verified=await reconstruct(base,workspaceDelta,encoded?.mode==='projection',encoded?.channel);}catch{/* Retrieve a complete, authoritative snapshot below. */}
   if(verified){
     const reply={...result,workspace:verified.workspace};
     if(encoded)bodies.set(encoded,{reply,...verified});

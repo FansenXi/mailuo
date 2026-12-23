@@ -247,16 +247,17 @@ function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace
  * Full replies and read repairs retain their ordinary text boundary. */
 export function createProjectWorkspaceReader(options?:{immutableViews:boolean}){
   const project=createFrozenWorkspaceProjectionReaderV3(options);
-  async function read({text,workspace}:{text:string;workspace?:RemoteProjectSnapshot['workspace']},prior?:Workspace){
-    if(!workspace)return parseProjectWorkspace(text,prior);
+  async function read(input:{text:string;workspace?:RemoteProjectSnapshot['workspace']},prior?:Workspace){
+    const {workspace}=input;
+    if(!workspace)return parseProjectWorkspace(input.text,prior);
     const decoded=await project(workspace);
     const result=workspaceFromProjection({...decoded,raw:workspace as unknown as PortablePackV3},true);
     return publishProjectWorkspace(result,prior);
   }
   return {
     async open(source:RemoteProjectSnapshot){
-      const {snapshot,input}=captureWorkspaceSnapshot(source);
-      return {snapshot,workspace:await read(input)};
+      const {snapshot,input,prime}=captureWorkspaceSnapshot(source);
+      return {snapshot,workspace:await read(input),prime};
     },
     consume(reply:RemoteCommitResult,body:CommitWorkspaceText,prior?:Workspace){
       return read(body.consume(reply),prior);
