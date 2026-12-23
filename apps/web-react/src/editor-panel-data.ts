@@ -68,3 +68,32 @@ export function groupLayerDisplays(config:AuthoredDisplayConfig|undefined){
   for(const line of config.relationDisplays)groups.get(line.layerId)?.relations.push(line);
   return groups;
 }
+
+type LayerRows={id:string;label:string}[];
+export interface LayerDirectoryEntry {
+  nodeCount:number;
+  relationCount:number;
+  nodeLabels:()=>ReadonlyMap<string,string>;
+  rows:()=>{nodes:LayerRows;relations:LayerRows};
+}
+
+// Counts and display order come from the same membership index. A closed
+// directory does not need formatted relationship names. A context picker can
+// request just the names on its own layer without formatting the others.
+export function layerDirectory(groups:ReturnType<typeof groupLayerDisplays>,recordName:(id:string)=>string,
+  describe:(rows:AuthoredDisplayConfig['relationDisplays'])=>LayerRows){
+  const directory=new Map<string,LayerDirectoryEntry>();
+  for(const [id,{nodes,relations}] of groups){
+    let names:ReadonlyMap<string,string>|undefined;
+    let rows:ReturnType<LayerDirectoryEntry['rows']>|undefined;
+    const nodeLabels=()=>names??=displayLabels(nodes,recordName);
+    directory.set(id,{
+      nodeCount:nodes.length,relationCount:relations.length,nodeLabels,
+      rows:()=>rows??={
+        nodes:nodes.map(node=>({id:node.id,label:nodeLabels().get(node.id)!})),
+        relations:describe(relations),
+      },
+    });
+  }
+  return directory;
+}

@@ -43,11 +43,11 @@ export function LayerSummary({
               </div>
               <div>
                 <dt>本层节点显示</dt>
-                <dd>{layerContents.get(authoringLayer.id)?.nodes.length ?? 0}</dd>
+                <dd>{layerContents.get(authoringLayer.id)?.nodeCount ?? 0}</dd>
               </div>
               <div>
                 <dt>本层关系显示</dt>
-                <dd>{layerContents.get(authoringLayer.id)?.relations.length ?? 0}</dd>
+                <dd>{layerContents.get(authoringLayer.id)?.relationCount ?? 0}</dd>
               </div>
               {layerRelationSummary && (
                 <div>

@@ -1,3 +1,4 @@
+import type {LayerDirectoryEntry} from './editor-panel-data';
 import type {EditActivity} from './edit-activity';
 import {EditButton,GuardedButton} from './EditButton';
 import {useEffect,useLayoutEffect,useId,useRef,useState} from 'react';
@@ -6,7 +7,6 @@ import {useDismissiblePopup} from './use-dismissible-popup';
 import './AuthoringLayerList.css';
 
 export type AuthoringLayer={id:string;name:string;visible:boolean};
-export type AuthoringLayerContent={nodes:readonly {id:string;label:string}[];relations:readonly {id:string;label:string}[]};
 export type AuthoringLayerListProps={
   layers:readonly AuthoringLayer[];
   currentLayerId:string|null;
@@ -27,7 +27,7 @@ export type AuthoringLayerListProps={
   selectionCounts?:ReadonlyMap<string,number>;
   selectedNodeDisplayIds?:ReadonlySet<string>;
   selectedRelationDisplayId?:string;
-  contents?:ReadonlyMap<string,AuthoringLayerContent>;
+  contents?:ReadonlyMap<string,LayerDirectoryEntry>;
   blockedBy?:EditActivity;
   disabled?:boolean;
   /** A docked layer editor owns the selection, but does not own visibility. */
@@ -103,13 +103,14 @@ export function AuthoringLayerList({layers,currentLayerId,onSelect,onToggleVisib
             {!shown&&<path d="M4 4 20 20"/>}
           </svg>;
           const creationVisible=layer.visible||layer.id===revealedLayerId;
-          const content=contents?.get(layer.id);
-          const nodes=content?.nodes.length??0,relations=content?.relations.length??0;
+          const entry=contents?.get(layer.id);
+          const nodes=entry?.nodeCount??0,relations=entry?.relationCount??0;
           const visible=focused??(shown?nodes:0);
           const counts=`${nodes} 个节点 · ${relations} 条关系${focused===undefined?'':` · 当前显示 ${focused} 个节点`}`;
           const visibility=`共 ${nodes} 个节点，当前显示 ${visible} 个`;
           const selected=selectionCounts?.get(layer.id)??0;
           const open=expandedContents.has(layer.id);
+          const content=open?entry?.rows():undefined;
           const menuOpen=!preview&&openMenu===layer.id;
           const nameRow=<span className="authoring-layer-list__name-row">
             <span className="authoring-layer-list__name">{parts[index]!.name}</span>

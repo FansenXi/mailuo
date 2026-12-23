@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPanelReader,readPanelData,displayLabels,groupLayerDisplays} from '../../apps/web-react/src/editor-panel-data.ts';
+import {createPanelReader,readPanelData,displayLabels,groupLayerDisplays,layerDirectory} from '../../apps/web-react/src/editor-panel-data.ts';
 import {LiveInputCoordinator} from '../../apps/web-react/src/live-input-coordinator.ts';
 
 test('panel lookups detach once per published editor and read the new one when an earlier queued field runs',()=>{
@@ -141,4 +141,26 @@ test('layer directory groups displays in authored order without rescanning other
     assert.deepEqual(groupLayerDisplays(view),expected);
   }
   assert.deepEqual(groups.get('hidden').relations.map(n=>n.id),['r0','r3']);
+});
+
+test('layer counts, context names and expanded rows share the same local order without formatting unrelated layers',()=>{
+  const groups=groupLayerDisplays({
+    layers:[{id:'a'},{id:'b'}],
+    nodeDisplays:['a','b','a'].map((layerId,i)=>({id:'node'+i,layerId,entityId:'p'})),
+    relationDisplays:[{id:'line',layerId:'a'},{id:'other',layerId:'b'}],
+  });
+  const reads=[];
+  const directory=layerDirectory(groups,id=>{reads.push(id);return '同名';},rows=>rows.map(({id})=>{
+    reads.push(id);return {id,label:id};
+  }));
+  assert.equal(directory.get('a').nodeCount,2);
+  assert.equal(directory.get('b').relationCount,1);
+  assert.deepEqual(reads,[]);
+  assert.equal(directory.get('b').nodeLabels().get('node1'),'同名');
+  assert.deepEqual(reads,['p']);
+  const rows=directory.get('a').rows();
+  assert.deepEqual(rows.nodes.map(n=>n.label),['同名 · 同名第 1 个','同名 · 同名第 2 个']);
+  assert.equal(rows.relations[0].id,'line');
+  assert.equal(directory.get('a').rows(),rows);
+  assert.deepEqual(reads,['p','p','p','line']);
 });

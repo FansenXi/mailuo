@@ -54,7 +54,7 @@ export function ContextEditor({
     returnToPreviousSection, returnToContextEntry
   },
   availability: {hasContextRestoreDraft},
-  contents: {nodeLabels},
+  contents: {layerContents},
   selectNode: {selectCanvasRecord},
 }: Inputs) {
   return (
@@ -280,7 +280,7 @@ export function ContextEditor({
                   const display = authoredConfig.nodeDisplays.find((item) => item.id === node.nodeDisplayId);
                   const layer = display && authoredConfig.layers.find((item) => item.id === display.layerId && item.visible);
                   return display && layer
-                    ? [{recordId: node.entityId, renderId: node.renderId, label: `${layer.name} · ${nodeLabels.get(display.id)}`}]
+                    ? [{recordId: node.entityId, renderId: node.renderId, label: `${layer.name} · ${layerContents.get(layer.id)?.nodeLabels().get(display.id)}`}]
                     : [];
                 }) ?? [])
               : undefined

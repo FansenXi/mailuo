@@ -1,11 +1,10 @@
-import {displayLabels} from '../../editor-panel-data';
+import {layerDirectory} from '../../editor-panel-data';
 import {useMemo} from 'react';
 import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
 import {readExchange} from '../../workspace';
 import {disambiguateOptions} from '../../ReferenceSelect';
 import {getName, referenceText} from '../../record-labels';
-import type {AuthoringLayerContent} from '../../AuthoringLayerList';
 import {selectedLayers} from '../../edit-display-focus';
 import {similarRecordNames} from '../../record-similarity';
 import {readRecordSeparation} from '../../../../../packages/workspace-commands/src/record-separation.js';
@@ -36,27 +35,19 @@ export function useContents({
   availability: {hasContextRestoreDraft},
   compare: {captureFusionSelection},
 }: Inputs) {
-  const nodeLabels = useMemo(
-    () => displayLabels(authoredConfig?.nodeDisplays ?? [], (id) => referenceRecordNames.get(id) ?? '未命名节点'),
-    [authoredConfig, referenceRecordNames],
-  );
-  const layerContents = useMemo(() => {
-    const contents = new Map<string, AuthoringLayerContent>();
-    for (const [id, layer] of layerGroups) {
-      const nodes = layer.nodes.map((item) => ({id: item.id, label: nodeLabels.get(item.id)!}));
-      const relations = layer.relations.map((item) => {
-        const rel = snapshot?.relations.get(item.relationId);
-        const name = rel && previewReading && referenceText(rel.fields[ws?.presentation.fieldRoles.label ?? 'name']);
-        return {
-          id: item.id,
-          label: name || relationName(item.relationId),
-          context: item.branches.map((b) => referenceRecordNames.get(b.participantId)).filter(Boolean).join('、'),
-        };
-      });
-      contents.set(id, {nodes, relations: disambiguateOptions(relations)});
-    }
-    return contents;
-  }, [layerGroups, nodeLabels, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames]);
+  const layerContents = useMemo(() => layerDirectory(
+    layerGroups,
+    (id) => referenceRecordNames.get(id) ?? '未命名节点',
+    (relations) => disambiguateOptions(relations.map((item) => {
+      const rel = snapshot?.relations.get(item.relationId);
+      const name = rel && previewReading && referenceText(rel.fields[ws?.presentation.fieldRoles.label ?? 'name']);
+      return {
+        id: item.id,
+        label: name || relationName(item.relationId),
+        context: item.branches.map((b) => referenceRecordNames.get(b.participantId)).filter(Boolean).join('、'),
+      };
+    })),
+  ), [layerGroups, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames]);
   const layerRelationSummary = useMemo(() => {
     if (!authoringLayer || !sceneGraph) return;
     // Branches of the same display (including multiple semantics) count together.
@@ -135,7 +126,7 @@ export function useContents({
   }
 
   return {
-    nodeLabels, layerContents, layerRelationSummary, layerSelectionCounts, selectionSize, similarGroups,
+    layerContents, layerRelationSummary, layerSelectionCounts, selectionSize, similarGroups,
     chooseSimilarDisplay
   };
 }
