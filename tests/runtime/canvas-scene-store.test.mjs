@@ -82,7 +82,7 @@ const wire=await import('data:text/javascript;base64,'+Buffer.from(wireBundle.ou
 test('incremental task and result transfers reproduce full geometry including map order, undo and hidden layers',async()=>{
   const {store,jobs}=harness();
   store.request(await input(),{});await turn();await turn();
-  const initial=jobs[0].task;
+  const initial=wire.compactTask(jobs[0].task);
   const original=await api.solveAuthoredLayout(structuredClone(initial));
   let task=initial,layout=original;
   const sequence=[];
@@ -91,14 +91,19 @@ test('incremental task and result transfers reproduce full geometry including ma
     t=>{t.config.nodeDisplays.at(-1).position.y-=8;},
     t=>{t.graph.edges.reverse();t.graph.nodes.reverse();},
     t=>{t.config.layers.reverse();t.config.nodeDisplays.reverse();},
-    t=>{t.config.nodeDisplays.push({id:'new',layerId:'plane-0',entityId:'extra',position:{x:12,y:30}});
+    t=>{t.config.nodeDisplays.push({id:'new',layerId:'plane-0',entityId:'extra',mailuoParentDisplayId:undefined,mailuoTopicSide:undefined,position:{x:12,y:30}});
       t.graph.nodes.splice(8,0,{kind:'record',nodeDisplayId:'new',renderId:'new-pin',layerId:'plane-0'});},
   ]){
     const next=structuredClone(initial);edit(next);
     sequence.push(next,initial);
   }
   for(const [i,next] of sequence.entries()){
-    const delta=structuredClone(wire.taskChanges(task,next));
+    const incomingSource=structuredClone(next);
+    incomingSource.config.layers[0].unused={ext:'private'};
+    for(const node of incomingSource.config.nodeDisplays)node.unused='private';
+    for(const edge of incomingSource.graph.edges)edge.unused='private';
+    for(const metric of incomingSource.labels.nodes.values())metric.caption='private';
+    const delta=structuredClone(wire.taskChanges(task,incomingSource));
     const incoming=wire.applyTaskChanges(task,delta);
     assert.deepEqual(incoming,next);
     const solved=await api.solveAuthoredLayout(incoming,layout);

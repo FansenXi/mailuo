@@ -2,10 +2,10 @@ import {solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/index.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {readExchange,type Workspace} from './workspace.js';
-import {publicationChanges} from './workspace-changes.js';
+import {stableSceneTargets} from './workspace-changes.js';
 import {measureAuthoredLayoutLabels} from './authored-layout-measurement.js';
 import {layoutWorkerUrl} from './layout-worker-url.js';
-import {CanvasLayoutChannel,canvasIdentity,canvasLayoutTask,type PreparedLayout} from './canvas-layout-channel.js';
+import {CanvasLayoutChannel,canvasIdentity,layoutSource,type PreparedLayout} from './canvas-layout-channel.js';
 import {retainArrangement,retainedSettings,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
 import {planCanvas,type CanvasPlan} from './visibility-plan.js';
 import {canvasFrame,previewOrder,sameVisibility,type Visibility} from './canvas-frame.js';
@@ -98,7 +98,7 @@ export class CanvasSceneStore {
     let layout=order?.layout??(same?prior.placed:retained??prepared?.layout);
     if(!layout&&!heavy)layout=plan.layoutNow(prior?.placed);
     if(!layout){
-      const makeTask=()=>canvasLayoutTask(canvas,fixed);
+      const makeTask=()=>layoutSource(canvas,fixed);
       const value=await (fixed?this.channel?.run('retained:'+key,makeTask,true):
         prepared?.result??this.channel?.run(key,makeTask,true));
       if(generation!==this.generation)return;
@@ -165,5 +165,5 @@ export function readableScene(last:Publication|undefined,input:SceneInput|undefi
   if(!input||!last||last.input.scope!==input.scope)return;
   if(last.input===input)return last;
   if(input.usePreviewOrder||last.geometry?.order||input.restoring||!last.frame||!sameVisibility(last.mask,mask))return;
-  if(publicationChanges(last.input.workspace,input.workspace)?.stableTargets)return last;
+  if(stableSceneTargets(last.input.workspace,input.workspace))return last;
 }

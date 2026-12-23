@@ -25,6 +25,30 @@ function members(a:readonly string[],b:readonly string[]){
 function point(a:Position,b:Position){
   return a===b||Object.is(a.x,b.x)&&Object.is(a.y,b.y);
 }
+/** Copy only solver inputs across the thread boundary. Metadata, text
+ * and opaque extensions may belong to the local editor only. */
+export function compactTask({viewId,unitScale,config,graph,labels}:AuthoredLayoutTask){
+  const nodes=graph.nodes.map(node=>{
+    const {kind,renderId,layerId}=node;
+    return kind==='record'?{kind,renderId,layerId,nodeDisplayId:node.nodeDisplayId}:
+      {kind,renderId,layerId,displayId:node.displayId,memberRenderIds:node.memberRenderIds};
+  });
+  const edges=graph.edges.map(({renderId,relationId,displayId,source,target})=>
+    ({renderId,relationId,displayId,source,target}));
+  const layers=config.layers.map(layer=>{
+    const {id,name,visible,mailuoLayoutMode}=layer;
+    const depth='mailuoLayerDepth' in layer?{mailuoLayerDepth:layer.mailuoLayerDepth}:{};
+    return {id,name,visible,mailuoLayoutMode,...depth};
+  });
+  const nodeDisplays=config.nodeDisplays.map(({id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position})=>({
+    id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position:position&&{x:position.x,y:position.y},
+  }));
+  return {viewId,unitScale,config:{layers,nodeDisplays},graph:{nodes,edges},labels:{
+    nodes:new Map([...labels.nodes].map(([id,{width,height}])=>[id,{width,height}])),
+    edges:new Map([...labels.edges].map(([id,{width,height,scope}])=>[id,{width,height,scope}])),
+  }} satisfies AuthoredLayoutTask;
+}
+
 export function taskChanges(a:AuthoredLayoutTask,b:AuthoredLayoutTask){
   // Layers and measured metrics are small relative to the projected
   // displays. Send them verbatim, including order and optional metadata.
@@ -36,7 +60,13 @@ export function taskChanges(a:AuthoredLayoutTask,b:AuthoredLayoutTask){
       y.kind==='aggregate'&&x.displayId===y.displayId&&members(x.memberRenderIds,y.memberRenderIds)));
   const edges=span(a.graph.edges,b.graph.edges,(x,y)=>x===y||x.renderId===y.renderId&&x.relationId===y.relationId&&
     x.displayId===y.displayId&&x.source===y.source&&x.target===y.target);
-  return {viewId:b.viewId,unitScale:b.unitScale,layers:b.config.layers,labels:b.labels,displays,nodes,edges};
+  // Compare the original immutable rows before allocating transport objects.
+  const edit=compactTask({...b,config:{layers:b.config.layers,nodeDisplays:displays?.insert??[]},
+    graph:{nodes:nodes?.insert??[],edges:edges?.insert??[]}});
+  if(displays)displays.insert=edit.config.nodeDisplays;
+  if(nodes)nodes.insert=edit.graph.nodes;
+  if(edges)edges.insert=edit.graph.edges;
+  return {viewId:edit.viewId,unitScale:edit.unitScale,layers:edit.config.layers,labels:edit.labels,displays,nodes,edges};
 }
 export function applyTaskChanges(a:AuthoredLayoutTask,b:ReturnType<typeof taskChanges>):AuthoredLayoutTask{
   return {viewId:b.viewId,unitScale:b.unitScale,labels:b.labels,

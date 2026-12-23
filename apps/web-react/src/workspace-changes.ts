@@ -1,6 +1,7 @@
 import type {PortablePackV3} from '../../../packages/package-io/src/index.js';
 import {hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
+import {verifiedExchange} from './workspace-exchange.js';
 import type {Workspace} from './workspace.js';
 
 // A fact about two verified bodies, never a promise attached to a command.
@@ -40,16 +41,16 @@ function changes(before:PortablePackV3,after:PortablePackV3){
 type GraphChanges=ReturnType<typeof changes>;
 const pairs=new WeakMap<Workspace['exchangeState'],WeakMap<Workspace['exchangeState'],GraphChanges>>();
 
-export function trackPublication(prior:Workspace,before:PortablePackV3,current:Workspace,after:PortablePackV3){
-  if(before.id!==after.id||!hasFrozenJsonProof(before)||!hasFrozenJsonProof(after))return;
+export function trackPublication(prior:Workspace,current:Workspace){
+  const before=verifiedExchange(prior.exchangeState),after=verifiedExchange(current.exchangeState);
+  if(!before||!after||before.id!==after.id)return;
   const graph=changes(before,after);
   pairs.set(current.exchangeState,new WeakMap([[prior.exchangeState,graph]]));
   return graph;
 }
 
-export function publicationChanges(prior:Workspace,current:Workspace){
-  const graph=pairs.get(current.exchangeState)?.get(prior.exchangeState);
-  if(!graph||prior.view.id!==current.view.id||!hasFrozenJsonProof(prior.view)||!hasFrozenJsonProof(current.view))return;
+function viewChanges(prior:Workspace,current:Workspace,graph:GraphChanges){
+  if(prior.view.id!==current.view.id||!hasFrozenJsonProof(prior.view)||!hasFrozenJsonProof(current.view))return;
   const a=readAuthoredDisplay(prior.view),b=readAuthoredDisplay(current.view);
   if(!a||!b)return;
   const nodes=rows(a.nodeDisplays,b.nodeDisplays);
@@ -61,4 +62,25 @@ export function publicationChanges(prior:Workspace,current:Workspace){
   const stableTargets=graph.preservesTypes&&layers===unchanged&&[nodes,lines,graph.records,graph.relations,graph.sources].every(additive);
   return {...graph,nodes,lines,layers,stableTargets};
 }
-export type PublicationChanges=ReturnType<typeof publicationChanges>;
+export type PublicationChanges=ReturnType<typeof viewChanges>;
+const views=new WeakMap<GraphChanges,{a:Workspace['view'];b:Workspace['view'];result:PublicationChanges}>();
+
+export function publicationChanges(prior:Workspace,current:Workspace){
+  const graph=pairs.get(current.exchangeState)?.get(prior.exchangeState);
+  if(!graph||!verifiedExchange(prior.exchangeState)||!verifiedExchange(current.exchangeState))return;
+  const cached=views.get(graph);
+  if(cached&&cached.a===prior.view&&cached.b===current.view)return cached.result;
+  const result=viewChanges(prior,current,graph);
+  if(result)views.set(graph,{a:prior.view,b:current.view,result});
+  return result;
+}
+
+// A worker can finish after several writes. Prove compatibility against
+// the displayed revision directly, without retaining a chain of snapshots.
+export function stableSceneTargets(prior:Workspace,current:Workspace){
+  const direct=publicationChanges(prior,current);
+  if(direct)return direct.stableTargets;
+  const before=verifiedExchange(prior.exchangeState),after=verifiedExchange(current.exchangeState);
+  if(!before||!after||before.id!==after.id)return false;
+  return viewChanges(prior,current,changes(before,after))?.stableTargets===true;
+}

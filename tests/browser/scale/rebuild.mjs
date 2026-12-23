@@ -20,8 +20,10 @@ async function verify(){
   const root=fileURLToPath(new URL('../../../',import.meta.url));
   const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
     export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
-    export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
-    export {planAuthoredSpatial,composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
+    export {compactTask,taskChanges,applyTaskChanges,layoutChanges,applyLayoutChanges} from './apps/web-react/src/canvas-layout-transfer.ts';
+    export {solveAuthoredLayout} from './packages/spatial-engine/src/authored-layout-task.ts';
+    export {canvasIdentity,layoutSource} from './apps/web-react/src/canvas-layout-channel.ts';
+    export {planAuthoredSpatial,composeAuthoredCanvasFrame,composePublishedCanvas} from './packages/spatial-engine/src/authored-spatial.ts';
     export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
     export {parseWorkspace,materializeWorkspace,createProjectWorkspaceReader} from './apps/web-react/src/workspace.ts';
     export {readCommitReply,CommitWorkspaceText} from './apps/web-react/src/commit-workspace.ts';
@@ -56,6 +58,10 @@ async function verify(){
       let data=api.readPanelData(workspace.editor);
       let previous=api.planCanvas(scope,workspace,data,measure,undefined,api.canvasIdentity());
       let previousLayout={status:'authored',layoutKey:previous.plan.base.layoutKey,layout:await previous.plan.layout()};
+      let source=api.layoutSource(previous);
+      let received=structuredClone(api.compactTask(source));
+      let solved=await api.solveAuthoredLayout(received);
+      let published=structuredClone(solved);
       const actions=[
         ['rename',w=>{w.records[1].fields.name='本次调查的完整注记';}],
         ['other',w=>{w.records.at(-1).fields.name='更远的观测点';}],
@@ -93,10 +99,23 @@ async function verify(){
         const layout=await live.plan.layout(previousLayout);
         const fullLayout=await fresh.layout();
         assert.deepEqual(layout,fullLayout);
-        for(const options of [{},{includeHiddenLayers:true,includeCollapsedTopics:true,useAuthoredLayerDepth:true}]){
+        // Keep separate copies on both sides of the worker boundary. An
+        // independent full build must agree with the delivered, ordered maps.
+        const nextSource=api.layoutSource(live);
+        received=api.applyTaskChanges(received,structuredClone(api.taskChanges(source,nextSource)));
+        assert.deepEqual(received,api.compactTask(nextSource));
+        const result=await api.solveAuthoredLayout(received,solved);
+        published=await api.applyLayoutChanges(published,structuredClone(api.layoutChanges(solved,result)));
+        assert.deepEqual(published,fullLayout);
+        for(const key of ['nodePositions','positionsByRenderId','hubMembers'])
+          assert.deepEqual([...published[key]],[...fullLayout[key]]);
+        solved=result;
+        source=nextSource;
+        for(const options of [{useAuthoredLayerDepth:true,useAuthoredLayerSpace:true},{includeHiddenLayers:true,includeCollapsedTopics:true,useAuthoredLayerDepth:true}]){
           const frame=api.composeAuthoredCanvasFrame({...live.plan.base,layout},options,live.plan.registry.projection);
           const full=api.composeAuthoredCanvasFrame({...fresh.base,layout:fullLayout},options);
           assert.deepEqual(frame,full);
+          assert.deepEqual(api.composePublishedCanvas(live.plan,published,options),full);
         }
         const hit=live.plan.registry.projection===previous.plan.registry.projection;
         if(action==='rename'||action==='other')assert.equal(hit,true);

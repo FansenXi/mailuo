@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
   export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
-  export {publicationChanges} from './apps/web-react/src/workspace-changes.ts';
+  export {publicationChanges,stableSceneTargets} from './apps/web-react/src/workspace-changes.ts';
   export {referenceIndex} from './apps/web-react/src/workbench/records/reference-options.ts';
   export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
   export {composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
@@ -369,4 +369,30 @@ test('verified changes distinguish membership, display identity and order and ke
     assert.equal(api.publicationChanges(current,workspace),undefined);
     assert.deepEqual(index(current,first).options,index(current).options);
   }
+});
+
+test('a canvas behind two publications can retain unchanged hit targets but never a rebound or detached display',async()=>{
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {snapshot,workspace}=await reader.open(baseFor(input));
+  const next=structuredClone(input);
+  const publish=async(prior)=>{
+    const body=new api.CommitWorkspaceText('projection');
+    const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,assert.fail,body);
+    return reader.consume(reply,body,prior);
+  };
+  const add=id=>{
+    next.records.push({id,typeId:'person',schemaVersion:1,fields:{name:id}});
+    next.views[0].authoredDisplay.nodeDisplays.push({id,entityId:id,layerId:'layer1',position:{x:12,y:30}});
+  };
+  add('first');
+  const one=await publish(workspace);
+  add('second');
+  const two=await publish(one);
+  assert.equal(api.publicationChanges(workspace,two),undefined);
+  assert.equal(api.stableSceneTargets(workspace,two),true);
+  next.views[0].authoredDisplay.nodeDisplays[0].entityId='p4';
+  assert.equal(api.stableSceneTargets(workspace,await publish(two)),false);
+  void workspace.exchangeState.raw;
+  assert.equal(api.publicationChanges(workspace,one),undefined);
+  assert.equal(api.stableSceneTargets(workspace,two),false);
 });

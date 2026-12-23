@@ -1,6 +1,7 @@
 import {trackPublication} from './workspace-changes.js';
 import type {DataOrganization, GraphSnapshot, ViewDefinition} from '../../../packages/core-model/src/index.js';
-import {hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.ts';
+import {readExchange,sealedExchange} from './workspace-exchange.js';
+export {readExchange} from './workspace-exchange.js';
 import {parseResearchContextDocuments, type ResearchContextDocument} from '../../../packages/context-engine/src/index.js';
 import {createFrozenWorkspaceProjectionReaderV3,decodeWorkspaceProjectionV3, type PortablePackV3} from '../../../packages/package-io/src/index.js';
 import {captureWorkspaceSnapshot,type CommitWorkspaceText} from './commit-workspace';
@@ -39,40 +40,6 @@ export interface Workspace {
 }
 
 export type WorkspaceViewEdit = ViewOp | 'undo' | 'redo';
-
-type ExchangeState=Workspace['exchangeState'];
-const sealedSources=new WeakMap<ExchangeState,{document:PortablePackV3;getter:()=>PortablePackV3}>();
-
-// Only the service's verified tree can be shared. Keep the original
-// editable exchange API, but detach once, before the first public read.
-function sealedExchange(document:PortablePackV3):ExchangeState{
-  if(!hasFrozenJsonProof(document))throw Error('项目投影缺少不可变工作区。');
-  const state={
-    get raw(){
-      if(sealedSources.has(state)){
-        document=structuredClone(document);
-        sealedSources.delete(state);
-      }
-      return document;
-    },
-    set raw(value:PortablePackV3){
-      sealedSources.delete(state);
-      document=value;
-    },
-  };
-  sealedSources.set(state,{document,getter:Object.getOwnPropertyDescriptor(state,'raw')!.get!});
-  return state;
-}
-
-/** Once raw has escaped, all checks must see that local copy, including
- * edits made through any view selection sharing this exchange state. */
-export function readExchange(state:ExchangeState):Readonly<PortablePackV3>;
-export function readExchange(state:ExchangeState|undefined):Readonly<PortablePackV3>|undefined;
-export function readExchange(state:ExchangeState|undefined){
-  if(!state)return;
-  const source=sealedSources.get(state);
-  return source&&Object.getOwnPropertyDescriptor(state,'raw')?.get===source.getter?source.document:state.raw;
-}
 
 // The projection already owns a detached graph. Keep the lookup scoped to
 // that exact editor so that changing views is free and older revisions can
@@ -234,8 +201,7 @@ export async function parseProjectWorkspace(text:string,prior?:Workspace):Promis
 function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace{
   const previous=prior?.editor;
   if(previous&&publishedGraphs.get(previous)===workspace.id){
-    const first=sealedSources.get(prior!.exchangeState),next=sealedSources.get(workspace.exchangeState);
-    const change=first&&next&&trackPublication(prior!,first.document,workspace,next.document);
+    const change=trackPublication(prior!,workspace);
     if(change?.graphUnchanged)return {...workspace,editor:previous};
     const before=projectionData.get(previous),after=projectionData.get(workspace.editor)!;
     if(!change&&before&&before.snapshot.revision===after.snapshot.revision&&sameOrderedJson(before.schema,after.schema)&&

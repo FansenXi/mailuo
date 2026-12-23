@@ -46,7 +46,8 @@ export function refreshRegistryNodes(viewId:string,config:AuthoredDisplayConfig,
   }
   // With identical layers, routes, endpoint rows and every original
   // node, a verified clean binding cannot break when a new pin appears.
-  const append=cleanBase&&config.layers===prior.config.layers&&config.transitions===prior.config.transitions&&
+  const append=cleanBase&&hasFrozenJsonProof(config)&&hasFrozenJsonProof(prior.config)&&
+    config.layers===prior.config.layers&&config.transitions===prior.config.transitions&&
     config.nodeDisplays.length>=prior.config.nodeDisplays.length&&
     prior.config.nodeDisplays.every((n,i)=>n===config.nodeDisplays[i]&&graph.records.has(n.entityId));
   if(append){

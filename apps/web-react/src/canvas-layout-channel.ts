@@ -3,32 +3,17 @@ import {authoredLayoutKey,sameLayoutInputs,type LayoutIdentity,type AuthoredLayo
 import {planAuthoredLayerSettings} from '../../../packages/view-engine/src/authored-layer-layout.js';
 import type {CanvasPlan} from './visibility-plan.js';
 
-import {applyLayoutChanges,taskChanges,type LayoutBase,type LayoutRequest,type LayoutResponse} from './canvas-layout-transfer.js';
+import {applyLayoutChanges,compactTask,taskChanges,type LayoutBase,type LayoutRequest,type LayoutResponse} from './canvas-layout-transfer.js';
 type Outcome=AuthoredDisplayLayout|undefined;
 type Pending={input?:AuthoredLayoutTask;incremental:boolean;id:number;key:string;result:Promise<Outcome>;resolve:(value:Outcome)=>void;reject:(error:Error)=>void};
 
-/** The projection already contains complete hub membership. Drop workspace
- * data, label text, style metadata and opaque extension payloads at the port. */
-export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan,config:AuthoredLayoutTask['config']=base.config):AuthoredLayoutTask{
-  const nodes=registry.projection.nodes.map(node=>{
-    const {kind,renderId,layerId}=node;
-    return kind==='record'?{kind,renderId,layerId,nodeDisplayId:node.nodeDisplayId}:
-      {kind,renderId,layerId,displayId:node.displayId,memberRenderIds:node.memberRenderIds};
-  });
-  const edges=registry.projection.edges.map(({renderId,relationId,displayId,source,target})=>
-    ({renderId,relationId,displayId,source,target}));
-  const layers=config.layers.map(layer=>{
-    const {id,name,visible,mailuoLayoutMode}=layer;
-    const depth='mailuoLayerDepth' in layer?{mailuoLayerDepth:layer.mailuoLayerDepth}:{};
-    return {id,name,visible,mailuoLayoutMode,...depth};
-  });
-  const nodeDisplays=config.nodeDisplays.map(({id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position})=>({
-    id,entityId,layerId,mailuoParentDisplayId,mailuoTopicSide,position:position&&{x:position.x,y:position.y},
-  }));
-  return {viewId:base.view.id,unitScale:base.unitScale,config:{layers,nodeDisplays},graph:{nodes,edges},labels:{
-    nodes:new Map([...labels.nodes].map(([id,{width,height}])=>[id,{width,height}])),
-    edges:new Map([...labels.edges].map(([id,{width,height,scope}])=>[id,{width,height,scope}])),
-  }};
+/** Borrowed locally only. The channel strips everything outside the
+ * placement contract before sending either the initial state or a splice. */
+export function layoutSource({plan:{base,registry},labels}:CanvasPlan,config:AuthoredLayoutTask['config']=base.config):AuthoredLayoutTask{
+  return {viewId:base.view.id,unitScale:base.unitScale,config,graph:registry.projection,labels};
+}
+export function canvasLayoutTask(canvas:CanvasPlan,config?:AuthoredLayoutTask['config']):AuthoredLayoutTask{
+  return compactTask(layoutSource(canvas,config));
 }
 
 // An opaque key is only used in the live canvas. Public/offline plans
@@ -112,7 +97,7 @@ export class CanvasLayoutChannel {
       const input=pending.input=task();
       const prior=pending.incremental?this.base:undefined;
       const message:LayoutRequest=prior?{id:pending.id,from:prior.id,changes:taskChanges(prior.task,input)}:
-        {id:pending.id,task:input};
+        {id:pending.id,task:pending.incremental?compactTask(input):input};
       this.port.postMessage(message);
     }catch{this.close();}
   }
