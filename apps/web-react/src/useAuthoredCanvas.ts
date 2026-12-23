@@ -247,7 +247,7 @@ export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Work
       useAuthoredLayerDepth:isV3,useAuthoredLayerSpace:isV3,
       sessionHiddenLayerIds:new Set(config.layers.filter(layer=>!layer.visible&&layer.id!==revealLayerId&&!selectedLayerIds?.has(layer.id)).map(layer=>layer.id)),
       sessionRevealedLayerIds:new Set(config.layers.filter(layer=>layer.visible||layer.id===revealLayerId||selectedLayerIds?.has(layer.id)).map(layer=>layer.id)),
-    });
+    },plan.registry.projection);
     return order?{...frame,positions:order.positions,nodePositions:order.nodePositions}:frame;
   },[workspace,plan,displayLayout,order,revealLayerId,selectedLayerIds,sessionNodeDisplayIdsByLayer,relationIds,revealedNodeDisplayIds]);
   const scene=useMemo(()=>unselectedScene&&selectedId?selectAuthoredSpatial(unselectedScene,{selectedId}):unselectedScene,

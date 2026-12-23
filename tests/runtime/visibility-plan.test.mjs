@@ -200,7 +200,8 @@ test('live canvas versions, local labels and complete scenes match detached rebu
       assert.deepEqual(layout,expected,name);
       for(const options of [{},{includeHiddenLayers:true,includeCollapsedTopics:true},
         {selectedId:'p1',visibleNodeDisplayIds:new Set(['display1','display3']),useAuthoredLayerDepth:true}]){
-        const frame=composeAuthoredCanvasFrame({...next.plan.base,layout},options);
+        const frame=composeAuthoredCanvasFrame({...next.plan.base,layout},options,next.plan.registry.projection);
+        assert.deepEqual(frame,composeAuthoredCanvasFrame({...next.plan.base,layout},options));
         const {config,...rebuilt}=composePreparedAuthoredSpatial({...fresh.base,layout:expected},options);
         assert.deepEqual(frame,rebuilt,name);
       }
@@ -231,7 +232,7 @@ test('the last refined size still measures labels, larger graphs keep their layo
     const live=await next.plan.layout({...initial.plan.base,layout:firstLayout});
     const layout=await fresh.layout();
     assert.deepEqual(live,layout);
-    assert.deepEqual(composeAuthoredCanvasFrame({...next.plan.base,layout:live}),
+    assert.deepEqual(composeAuthoredCanvasFrame({...next.plan.base,layout:live},{},next.plan.registry.projection),
       composeAuthoredCanvasFrame({...fresh.base,layout}));
     assert.equal(layout.labelPlacements!==undefined,size===200);
   }

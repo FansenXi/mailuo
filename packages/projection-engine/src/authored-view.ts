@@ -29,10 +29,27 @@ export function projectAuthoredView(view:ViewDefinition,graph:AuthoredDisplayGra
   return projectCheckedDisplays(view.id,inspected.config,graph,options);
 }
 
+// A complete registry already resolved roles, semantic filters and branch
+// identities. A partially visible relation needs fresh missing-role metadata.
+// Give it the normal resolution path, as for invalidated bindings.
+function visibleRegistry(full:AuthoredGraphProjection,nodes:Set<string>,relations:Set<string>){
+  if(full.issues.length||full.invalidatedTargets.length||full.orphanedOverrides.length)return;
+  const edges:AuthoredGraphProjection['edges']=[];
+  for(const edge of full.edges){
+    if(!relations.has(edge.displayId))continue;
+    if(!nodes.has(edge.nodeDisplayId))return;
+    edges.push(edge);
+  }
+  const visible=full.nodes.filter(node=>node.kind==='record'?nodes.has(node.nodeDisplayId):relations.has(node.displayId));
+  // Published frames may be mutated by consumers. Never expose a registry
+  // row or one of its nested member/semantic arrays through the frame.
+  return structuredClone({nodes:visible,edges,issues:[],invalidatedTargets:[],orphanedOverrides:[]});
+}
+
 /** Internal projection of an already inspected view. The returned config
  * belongs to the caller. Visibility and topology are evaluated on every call. */
 export function projectCheckedDisplays(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
-  options:AuthoredViewProjectionOptions):Extract<AuthoredViewProjectionResult,{status:'authored'}>{
+  options:AuthoredViewProjectionOptions,full?:AuthoredGraphProjection):Extract<AuthoredViewProjectionResult,{status:'authored'}>{
   const visibleLayers=new Set(config.layers.filter(layer=>
     (layer.visible||options.includeHiddenLayers||(options.sessionRevealedLayerIds?.has(layer.id)??false))&&!(options.sessionHiddenLayerIds?.has(layer.id)??false),
   ).map(layer=>layer.id));
@@ -48,7 +65,9 @@ export function projectCheckedDisplays(viewId:string,config:AuthoredDisplayConfi
     const endpoints=new Set(display.branches.filter(b=>visibleNodeDisplayIds.has(b.nodeDisplayId)).map(b=>b.nodeDisplayId));
     if(endpoints.size<2)visibleRelationDisplayIds.delete(display.id);
   }
-  const projection=projectAuthoredDisplays({viewId,records:graph.records,relations:graph.relations,
+  const selected=full&&!options.invalidatedTargets?.length?
+    visibleRegistry(full,visibleNodeDisplayIds,visibleRelationDisplayIds):undefined;
+  const projection:AuthoredGraphProjection=selected??projectAuthoredDisplays({viewId,records:graph.records,relations:graph.relations,
     nodeDisplays:config.nodeDisplays,relationDisplays:config.relationDisplays,visibleNodeDisplayIds,visibleRelationDisplayIds,
     invalidatedTargets:options.invalidatedTargets});
   const issues=diagnoseAuthoredDisplay(config,graph);

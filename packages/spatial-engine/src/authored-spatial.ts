@@ -203,8 +203,8 @@ export function composePreparedAuthoredSpatial(prepared:PreparedAuthoredSpatial,
 /** Only for a completed layout and the exact display snapshot it was
  * prepared with. A frame owns its projection but carries no editable config. */
 export function composeAuthoredCanvasFrame(prepared:Extract<PreparedAuthoredSpatial,{status:'authored'}>,
-  options:AuthoredSpatialOptions={}):AuthoredCanvasFrame{
-  const authored=projectCheckedDisplays(prepared.view.id,prepared.config,prepared.snapshot,options);
+  options:AuthoredSpatialOptions={},full?:AuthoredGraphProjection):AuthoredCanvasFrame{
+  const authored=projectCheckedDisplays(prepared.view.id,prepared.config,prepared.snapshot,options,full);
   const {config,...frame}=composeFrame(prepared,authored,options);
   return frame;
 }
