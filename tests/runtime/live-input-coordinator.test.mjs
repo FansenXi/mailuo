@@ -275,3 +275,20 @@ test('only a newer draft during a write needs a paint barrier, with no chain acr
   frames[1].resolve();hold.resolve();await write;
   assert.equal(queue.latest(field),last);
 });
+
+test('a new canvas placement can paint during publication before it has an input receipt',async()=>{
+  const frame=Promise.withResolvers(),hold=Promise.withResolvers();
+  const queue=new LiveInputCoordinator(()=>frame.promise);
+  queue.noteInput();
+  assert.equal(queue.pendingInputFrame(),undefined);
+  const first=queue.accept(target('page','record','name'),'n','甲');
+  const write=queue.schedule(first,async()=>{await hold.promise;queue.settle(first,'applied');});
+  queue.noteInput();
+  const opening=queue.pendingInputFrame();
+  assert.ok(opening);
+  queue.noteInput();
+  assert.equal(queue.pendingInputFrame(),opening);
+  frame.resolve();await opening;
+  assert.equal(queue.pendingInputFrame(),undefined);
+  hold.resolve();await write;
+});

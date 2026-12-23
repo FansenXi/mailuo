@@ -8,12 +8,12 @@ import {CanvasNodeNameEditor} from './CanvasNodeNameEditor';
 
 type Point={x:number;y:number};
 export type CanvasCreateDraft={
-  viewScope:string;anchor:Point;position:Point;target:CanvasNodeTarget;revision:number;
+  id:string;viewScope:string;anchor:Point;position:Point;target:CanvasNodeTarget;revision:number;
   project?:()=>Point|null;
 };
 export type CanvasCreationHandle={place:(draft:CanvasCreateDraft)=>void};
 type Submission={name:string;input?:LiveInputReceipt<string>;resolve:()=>void;reject:(error:unknown)=>void};
-type Item={id:string;draft:CanvasCreateDraft;submission?:Submission};
+type Item={draft:CanvasCreateDraft;submission?:Submission};
 type Props={
   canvas:CanvasRef;handoff:RefObject<HandoffHandle|null>;handle:Ref<CanvasCreationHandle>;initial:CanvasCreateDraft;session:string;viewId:string;
   inputChannel:EntityInputChannel;pendingOutcome:boolean;confirmed:boolean;
@@ -50,7 +50,7 @@ export function CanvasCreationHandoff({handle,canvas}:{handle:Ref<HandoffHandle>
 // Keep unsaved intents small. Never queue an editor snapshot or a publication
 // closure per click. Only the head obtains a preview against the last receipt.
 export function CanvasCreationSession(props:Props){
-  const [items,setItems]=useState<Item[]>(()=>[{id:crypto.randomUUID(),draft:props.initial}]);
+  const [items,setItems]=useState<Item[]>(()=>[{draft:props.initial}]);
   const list=useRef(items);
   const revision=useRef(props.initial.revision);
   const running=useRef<Submission|undefined>(undefined);
@@ -62,12 +62,12 @@ export function CanvasCreationSession(props:Props){
     place(draft){
       const queue=list.current;
       if(props.pendingOutcome||props.confirmed||!queue.length||queue.some(item=>!item.submission))return;
-      update([...queue,{id:crypto.randomUUID(),draft}]);
+      update([...queue,{draft}]);
     },
   }));
   function submit(item:Item,name:string,input?:LiveInputReceipt<string>){
     return new Promise<void>((resolve,reject)=>{
-      update(list.current.map(entry=>entry.id!==item.id?entry:{...entry,submission:{name,input,resolve,reject}}));
+      update(list.current.map(entry=>entry.draft.id!==item.draft.id?entry:{...entry,submission:{name,input,resolve,reject}}));
     });
   }
   const head=items[0];
@@ -87,12 +87,12 @@ export function CanvasCreationSession(props:Props){
     });
   },[head,props.pendingOutcome,props.confirmed]);
   function finish(item:Item){
-    if(item.id===list.current[0]?.id){
+    if(item.draft.id===list.current[0]?.draft.id){
       if(props.confirmed)revision.current=props.revision()??revision.current;
       running.current=undefined;
       props.onReset();
     }
-    update(list.current.filter(entry=>entry.id!==item.id));
+    update(list.current.filter(entry=>entry.draft.id!==item.draft.id));
   }
   return <>{items.map((item,index)=>{
     const draft=item.draft;
@@ -100,10 +100,10 @@ export function CanvasCreationSession(props:Props){
     // A rejected earlier name has priority. Keep a later half-typed name
     // mounted and restore it when the author resolves the rejected edit.
     const paused=index>0&&!head?.submission;
-    return <div key={item.id} hidden={paused&&editing}>
+    return <div key={item.draft.id} hidden={paused&&editing}>
       {item.submission&&<PendingNode canvas={props.canvas} draft={draft} name={item.submission.name}/>}
       <CanvasNodeNameEditor anchor={draft.anchor} hideWhileSaving active={!paused}
-        inputChannel={props.inputChannel} inputKey={JSON.stringify([props.session,props.viewId,draft.target,draft.position,item.id])}
+        inputChannel={props.inputChannel} inputKey={JSON.stringify([props.session,props.viewId,draft.target,draft.position,item.draft.id])}
         onDraftInput={index===0?props.onDraftInput:undefined}
         pendingOutcome={index===0&&props.pendingOutcome} confirmed={index===0&&props.confirmed}
         onCommit={(name,input)=>submit(item,name,input)} onCancel={()=>finish(item)} onCommitted={()=>finish(item)}/>

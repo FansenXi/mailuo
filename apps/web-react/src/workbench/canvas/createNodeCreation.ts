@@ -20,8 +20,8 @@ type Inputs =
 export function createNodeCreation({
   catalog: {editorData},
   layers: {authoringLayerRef, setFocusContextRenderIds, setAuthoringLayerId},
-  creation: {canvasCreateDraft, creationSession},
-  session: {projectReadOnly, latestWorkspace, draftSession, currentSession, projectWriteContext},
+  creation: {canvasCreateDraft, canvasCreateDraftRef, creationSession},
+  session: {projectReadOnly, latestWorkspace, draftSession, currentSession, projectWriteContext, ws},
   feedback: {setNotice},
   live: {liveQueue, liveInputs, refreshLiveInputs},
   transitions: {modeRef},
@@ -57,7 +57,11 @@ export function createNodeCreation({
           layerId: versionedDepth ? authoringLayer?.id : undefined,
           onPlace: (position, anchor, project) => {
             const current = latestWorkspace.current;
-            if (!current || !viewScopeId || (writingWorkspace.current && !appendPlacement)) {
+            // The previous queue can finish between pointerdown and pointerup.
+            // Its synchronous owner is cleared before React unmounts the editor.
+            const active = canvasCreateDraftRef.current;
+            if (!current || !viewScopeId || current.view.id !== ws?.view.id || currentSession() !== draftSession ||
+                (writingWorkspace.current && !active)) {
               setNotice('工作区尚未准备好，请稍后重试。');
               return;
             }
@@ -77,8 +81,10 @@ export function createNodeCreation({
               const target = canvasCreationTarget(current);
               const revision = projectService.historyState()?.revision;
               if (revision === undefined) throw Error('项目服务尚未连接');
-              const draft = {viewScope: viewScopeId, position, anchor, target, revision, project};
-              if (appendPlacement) creationSession.current?.place(draft);
+              if (active && (!appendPlacement || active !== canvasCreateDraft)) return;
+              const draft = {id: crypto.randomUUID(), viewScope: viewScopeId, position, anchor, target, revision, project};
+              liveInputs.noteInput();
+              if (active) creationSession.current?.place(draft);
               else setCanvasCreateDraft(draft);
             } catch (error) {
               setNotice(error instanceof Error ? error.message : String(error));

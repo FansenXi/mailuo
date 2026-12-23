@@ -123,6 +123,7 @@ export function CanvasCreation({
       <CanvasCreationHandoff key={viewScopeId} handle={creationHandoff} canvas={spatialControls} />
       {canvasCreateDraft && ws && (
         <CanvasCreationSession
+          key={canvasCreateDraft.id}
           canvas={spatialControls}
           handoff={creationHandoff}
           initial={canvasCreateDraft}

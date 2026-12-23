@@ -78,6 +78,9 @@ export class LiveInputCoordinator {
     }
     return this.#inputFrame;
   }
+  // Opening an editing control is input too, even before its first character.
+  // It shares one paint opportunity with the rest of the current gesture.
+  noteInput(){if(this.#pumping)this.#requestFrame();}
   pendingInputFrame(){return this.#inputFrame;}
 
   #sequence=0;
@@ -251,7 +254,7 @@ export class LiveInputCoordinator {
   }
 
   accept<T>(target:LiveInputTarget,groupId:string,value:T,composing=false,previous?:T):LiveInputReceipt<T>{
-    if(this.#pumping)this.#requestFrame();
+    this.noteInput();
     const key=LiveInputCoordinator.key(target),group=this.#groups.get(groupId);
     if(group&&(group.closed||group.targetKey!==key))throw Error('输入焦点与编辑目标不一致');
     if(!group)this.#groups.set(groupId,{targetKey:key,hasBaseline:false,closed:false,committed:false,historyId:groupId});
