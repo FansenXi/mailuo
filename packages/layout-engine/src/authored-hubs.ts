@@ -66,3 +66,50 @@ export function placeAuthoredHubs(graph:Pick<LayoutProjection,'nodes'>,positions
   for(const node of nodes)if(node.kind==='aggregate')positions.set(node.renderId,{...points.get(node.renderId)!});
   return result;
 }
+
+/** All authored record positions are fixed. Check the projected bindings
+ * separately, as a filter can change them without moving any display.
+ * A hub can displace later hubs, so always solve its entire layer. */
+export function reviseAuthoredHubs(before:LayoutProjection,after:LayoutProjection,
+  layout:AuthoredDisplayLayout,budget:number):AuthoredDisplayLayout|undefined{
+  const old=new Map(before.nodes.map(n=>[n.renderId,n]));
+  const changed=new Set<string>();
+  const positions=new Map<string,Position>(),members=new Map<string,readonly string[]>();
+  for(const node of after.nodes){
+    const id=node.renderId,prior=old.get(id);
+    old.delete(id);
+    if(node.kind==='record'){
+      if(prior?.kind!=='record'||prior.layerId!==node.layerId||prior.nodeDisplayId!==node.nodeDisplayId)return;
+      positions.set(id,layout.positionsByRenderId.get(id)!);
+      continue;
+    }
+    if(prior?.kind==='record')return;
+    if(!prior||prior.layerId!==node.layerId||prior.memberRenderIds.length!==node.memberRenderIds.length||
+      prior.memberRenderIds.some((member,i)=>member!==node.memberRenderIds[i])){
+      changed.add(node.layerId);
+      if(prior)changed.add(prior.layerId);
+      members.set(id,[...node.memberRenderIds].sort());
+    }else members.set(id,layout.hubMembers.get(id)!);
+  }
+  for(const removed of old.values()){
+    if(removed.kind==='record')return;
+    changed.add(removed.layerId);
+  }
+  const nodes:LayoutProjection['nodes']=[];
+  for(const node of after.nodes)if(changed.has(node.layerId)){
+    budget-=node.kind==='record'?1:1+node.memberRenderIds.length;
+    if(budget<0)return;
+    nodes.push(node);
+  }
+  const updated=new Map<string,Position>();
+  for(const node of nodes)if(node.kind==='record')updated.set(node.renderId,positions.get(node.renderId)!);
+  placeAuthoredHubs({nodes},updated);
+  // Full placement publishes records in projection order, hubs in ID order
+  // and memberships in projection order. Preserve all three map contracts.
+  for(const id of [...members.keys()].sort()){
+    const point=updated.get(id)??layout.positionsByRenderId.get(id);
+    if(!point)return;
+    positions.set(id,point);
+  }
+  return {nodePositions:layout.nodePositions,positionsByRenderId:positions,hubMembers:members};
+}

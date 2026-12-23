@@ -1,8 +1,9 @@
+import {reviseAuthoredHubs} from '../../layout-engine/src/authored-hubs.js';
 import {layoutAuthoredDisplays,layoutWithoutSolver,type AuthoredDisplayLayout,type LayoutProjection,type LayoutSettings} from '../../layout-engine/src/authored-layout.js';
 import type {ReusableAuthoredLayout} from './authored-spatial.js';
 import {explicitAuthoredLayerLayoutMode} from '../../view-engine/src/authored-layer-layout.js';
 import type {LayoutMetrics} from './authored-layout-labels.js';
-import {refineAuthoredLayout} from './authored-layout-refinement.js';
+import {refineAuthoredLayout,usesLabelRefinement} from './authored-layout-refinement.js';
 
 /** Geometry and measured footprints only. All solver and refinement rules
  * are shared by the local, server and worker executions. */
@@ -51,20 +52,37 @@ function sameMetrics(a:LayoutMetrics['edges'],b:LayoutMetrics['edges']){
   return true;
 }
 
-export function sameLayoutInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
+function sameDisplayInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
   if(a.viewId!==b.viewId||a.unitScale!==b.unitScale)return false;
   const depth=(layer:LayoutSettings['layers'][number])=>'mailuoLayerDepth' in layer?layer.mailuoLayerDepth:undefined;
   return equalRows(a.config.layers,b.config.layers,(x,y)=>x.id===y.id&&x.mailuoLayoutMode===y.mailuoLayoutMode&&
       JSON.stringify(depth(x))===JSON.stringify(depth(y)))&&
     equalRows(a.config.nodeDisplays,b.config.nodeDisplays,(x,y)=>x.id===y.id&&x.layerId===y.layerId&&
       x.position?.x===y.position?.x&&x.position?.y===y.position?.y&&
-      x.mailuoParentDisplayId===y.mailuoParentDisplayId&&x.mailuoTopicSide===y.mailuoTopicSide)&&
-    equalRows(a.graph.nodes,b.graph.nodes,(x,y)=>x.renderId===y.renderId&&x.layerId===y.layerId&&
+      x.mailuoParentDisplayId===y.mailuoParentDisplayId&&x.mailuoTopicSide===y.mailuoTopicSide);
+}
+
+function sameProjectedNodes(a:AuthoredLayoutTask,b:AuthoredLayoutTask){
+  return equalRows(a.graph.nodes,b.graph.nodes,(x,y)=>x.renderId===y.renderId&&x.layerId===y.layerId&&
       (x.kind==='record'?y.kind==='record'&&x.nodeDisplayId===y.nodeDisplayId:
-        y.kind==='aggregate'&&x.displayId===y.displayId&&equalRows(x.memberRenderIds,y.memberRenderIds,(l,r)=>l===r)))&&
+        y.kind==='aggregate'&&x.displayId===y.displayId&&equalRows(x.memberRenderIds,y.memberRenderIds,(l,r)=>l===r)));
+}
+
+export function sameLayoutInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
+  return sameDisplayInputs(a,b)&&sameProjectedNodes(a,b)&&
     equalRows(a.graph.edges,b.graph.edges,(x,y)=>x.renderId===y.renderId&&x.relationId===y.relationId&&
       x.displayId===y.displayId&&x.source===y.source&&x.target===y.target)&&
     sameMetrics(a.labels.nodes,b.labels.nodes)&&sameMetrics(a.labels.edges,b.labels.edges);
+}
+
+// Complete manual coordinates are independent of the edge list. Captions
+// and automatic placements depend on that list and need a separate pass.
+export function reviseFixedPlacement(a:AuthoredLayoutTask,b:AuthoredLayoutTask,
+  layout:AuthoredDisplayLayout,budget:number){
+  if(usesLabelRefinement(a.config,a.graph)||usesLabelRefinement(b.config,b.graph)||
+    !sameDisplayInputs(a,b)||!allDisplaysPositioned(a.config)||!allDisplaysPositioned(b.config))return;
+  if(sameProjectedNodes(a,b))return layout;
+  return reviseAuthoredHubs(a.graph,b.graph,layout,budget);
 }
 
 export function solveAuthoredLayout({viewId,config,graph,unitScale,labels}:AuthoredLayoutTask,previous?:AuthoredDisplayLayout){

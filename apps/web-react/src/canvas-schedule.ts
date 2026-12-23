@@ -1,9 +1,13 @@
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
 
+export const localPlacementBudget=384;
+// Bound the cost of copying position maps even when one small layer changes.
+export const localProjectionLimit=8192;
+
 // Count actual placement inputs, including hidden branches. Stored
 // coordinates only remove the solver, not validation and hub placement.
 export function requiresLayoutWorker(config:AuthoredDisplayConfig){
-  let remaining=384-config.layers.length-config.nodeDisplays.length-config.relationDisplays.length;
+  let remaining=localPlacementBudget-config.layers.length-config.nodeDisplays.length-config.relationDisplays.length;
   if(remaining<0)return true;
   for(const line of config.relationDisplays)if((remaining-=line.branches.length)<0)return true;
   return false;

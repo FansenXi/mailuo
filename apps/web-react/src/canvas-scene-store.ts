@@ -1,4 +1,4 @@
-import {solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
+import {reviseFixedPlacement,solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/index.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {readExchange,type Workspace} from './workspace.js';
@@ -9,7 +9,7 @@ import {CanvasLayoutChannel,canvasIdentity,layoutSource,type PreparedLayout} fro
 import {retainArrangement,retainedSettings,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
 import {planCanvas,type CanvasPlan} from './visibility-plan.js';
 import {canvasFrame,previewOrder,sameVisibility,type Visibility} from './canvas-frame.js';
-import {requiresLayoutWorker,yieldCanvasTask} from './canvas-schedule.js';
+import {localPlacementBudget,localProjectionLimit,requiresLayoutWorker,yieldCanvasTask} from './canvas-schedule.js';
 
 export type SceneInput=Pick<CanvasPlan,'scope'|'data'>&{
   workspace:Workspace;localSession?:string;restoring:boolean;usePreviewOrder:boolean;
@@ -89,11 +89,16 @@ export class CanvasSceneStore {
     if(!canvas)throw Error('当前视图没有可用的图层');
     const {plan}=canvas,key=plan.base.layoutKey;
     const same=prior?.plan.base.layoutKey===key;
+    // Rebind a bounded change on a fixed grid. A large projection, any
+    // automatic placement or a crowded changed layer still uses the worker.
+    const revised=prior&&!same&&!prior.retained&&!usePreviewOrder&&
+      Math.max(prior.plan.registry.projection.nodes.length,plan.registry.projection.nodes.length)<=localProjectionLimit?
+      reviseFixedPlacement(layoutSource(prior),layoutSource(canvas),prior.placed,localPlacementBudget):undefined;
     // An unchanged layout has no task to send or result to collect. Avoid
     // scheduling two empty turns between a field edit and its painted frame.
-    if(same&&!usePreviewOrder){
+    if(prior&&(same||revised)&&!usePreviewOrder){
       if(heavy&&performance.now()-started>=5)await this.nextTask();
-      if(generation===this.generation)this.publish(input,{canvas,layout:prior.placed,retained:prior.retained});
+      if(generation===this.generation)this.publish(input,{canvas,layout:revised??prior.placed,retained:prior.retained});
       return;
     }
     const prepared=preview?.key===key?preview:undefined;

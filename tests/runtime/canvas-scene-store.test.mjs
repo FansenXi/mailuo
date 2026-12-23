@@ -5,7 +5,7 @@ import {surveyProject} from '../browser/scale/project.mjs';
 
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   export {CanvasSceneStore,readableScene} from './apps/web-react/src/canvas-scene-store.ts';
-  export {solveAuthoredLayout} from './packages/spatial-engine/src/authored-layout-task.ts';
+  export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
   export {parseProjectWorkspace} from './apps/web-react/src/workspace.ts';
   export {prepareAuthoredSpatial,composePreparedAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
@@ -151,4 +151,64 @@ test('frozen arrays cannot attest to mutable children or make a bad replacement 
     const bad=freeze({...config,...invalid});assertFrozenJsonData(bad);
     assert.throws(()=>checkAuthoredDisplay(bad));
   }
+});
+
+test('a fixed scene can change branches without another placement and still publishes the correct hits',async()=>{
+  const {store,jobs}=harness();
+  const start=await input();
+  store.request(start,{});
+  await turn();await turn();
+  const layout=await api.solveAuthoredLayout(jobs[0].task);
+  jobs[0].resolve(layout);
+  await turn();await turn();
+  const initial=store.snapshot().frame;
+  const reduced=structuredClone(source);
+  const removed=reduced.views[0].authoredDisplay.relationDisplays.shift();
+  assert.ok(initial.graph.edges.some(e=>e.displayId===removed.id));
+  for(const raw of [reduced,source]){
+    const target=await input(raw);
+    store.request(target,{});
+    await turn();await turn();await turn();
+    assert.equal(jobs.length,1);
+    assert.equal(store.snapshot().input,target);
+    assert.equal(store.snapshot().geometry.layout.nodePositions,layout.nodePositions);
+    const {workspace:ws,data}=target;
+    const fresh=await api.prepareAuthoredSpatial({view:structuredClone(ws.view),snapshot:structuredClone(data.snapshot),
+      schema:data.definitions,presentation:ws.presentation});
+    for(const field of ['nodePositions','positionsByRenderId','hubMembers'])
+      assert.deepEqual([...store.snapshot().geometry.layout[field]],[...fresh.layout[field]]);
+    const {config,...expected}=api.composePreparedAuthoredSpatial(fresh,{useAuthoredLayerDepth:true,useAuthoredLayerSpace:true});
+    assert.deepEqual(store.snapshot().frame,expected);
+    assert.equal(store.snapshot().frame.graph.edges.some(e=>e.displayId===removed.id),raw===source);
+  }
+  store.reset();
+});
+
+test('changed hub membership reflows its layer, automatic layout and caption refinement bypass the shortcut',async()=>{
+  const {store,jobs}=harness();
+  store.request(await input(),{});await turn();await turn();
+  const a=structuredClone(jobs[0].task),b=structuredClone(a);
+  const previous=await api.solveAuthoredLayout(a);
+  const revise=()=>api.reviseFixedPlacement(a,b,previous,384);
+  b.graph.edges.pop();
+  assert.equal(revise(),previous);
+  const hub=b.graph.nodes.find(n=>n.kind==='aggregate');
+  hub.memberRenderIds=[b.graph.nodes[3].renderId,b.graph.nodes[6].renderId];
+  const next=revise();
+  assert.equal(next.nodePositions,previous.nodePositions);
+  assert.deepEqual(next,await api.solveAuthoredLayout(b));
+  assert.equal(api.reviseFixedPlacement(a,b,previous,1),undefined);
+  b.graph.nodes[1].layerId='elsewhere';
+  assert.equal(revise(),undefined);
+  b.graph.nodes[1].layerId=a.graph.nodes[1].layerId;
+  a.config.layers[0].mailuoLayoutMode=b.config.layers[0].mailuoLayoutMode='auto';
+  assert.equal(revise(),undefined);
+  for(const t of [a,b]){
+    t.config.layers[0].mailuoLayoutMode='manual';
+    t.config.nodeDisplays=t.config.nodeDisplays.slice(0,8);
+    t.graph.nodes=t.graph.nodes.slice(0,8);
+    t.graph.edges=t.graph.edges.slice(0,2);
+  }
+  assert.equal(revise(),undefined);
+  store.reset();
 });
