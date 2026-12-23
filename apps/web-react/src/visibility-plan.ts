@@ -102,14 +102,15 @@ function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure,id
  * Reuse is limited to checked revisions with matching dependencies. */
 export function planCanvas(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan,identify?:LayoutIdentity):CanvasPlan|undefined{
   if(workspace.editor!==data.editor)return;
-  if(previous?.scope===scope&&isPublishedGraph(previous.data.editor)&&isPublishedGraph(workspace.editor)){
+  const reusable=previous?.scope===scope&&isPublishedGraph(previous.data.editor)&&isPublishedGraph(workspace.editor);
+  if(reusable){
     const refreshed=previous.data===data?geometryPlan(previous,workspace,measure,identify):
       contentPlan(previous,workspace,data,measure,identify);
     if(refreshed)return refreshed;
   }
   let labels:LayoutLabels|undefined,referenceLabels:LayoutLabels|undefined;
   const plan=planAuthoredSpatial({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
-    labelsForPlacementOnly:true,measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify);
+    labelsForPlacementOnly:true,measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify,reusable?previous.plan:undefined);
   if(plan.status==='authored'&&labels&&referenceLabels)
     return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
 }

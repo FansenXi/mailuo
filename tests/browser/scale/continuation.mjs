@@ -138,8 +138,20 @@ try{
   const canvas=page.locator('.spatial-canvas-host canvas:visible').first();
   const box=await canvas.boundingBox(),entry=page.getByRole('textbox',{name:'节点名称'});
   const names=['晨雾','河湾','雪线'];
+  // Separate stress run, never mixed into the ordinary matrix. Place the
+  // next node at the return of the first write without intercepting, holding
+  // or modifying its response. A click must work during publication too.
+  const collision=process.env.MAILUO_CLICK_ON_RECEIPT==='1';
+  if(collision)info.clickOnReceipt=true;
+  const arrival=collision?page.waitForResponse('**/commit-canvas-node'):undefined;
   for(const [i,name] of names.entries()){
-    await page.mouse.click(box.x+box.width*(.26+i*.24),box.y+box.height*.16);
+    const x=box.x+box.width*(.26+i*.24),y=box.y+box.height*.16;
+    if(arrival&&i===1){
+      await page.mouse.move(x,y);
+      await arrival;
+      await page.mouse.down();
+      await page.mouse.up();
+    }else await page.mouse.click(x,y);
     await entry.waitFor({timeout:6000});
     await page.keyboard.insertText(name);
     assert.equal(await entry.inputValue(),name);

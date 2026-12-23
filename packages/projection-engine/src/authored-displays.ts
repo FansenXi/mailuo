@@ -10,6 +10,9 @@ import type {
 // depend on relation IDs, coordinates, role order, or the current representation of a line.
 const tuple=(...parts:string[])=>JSON.stringify(parts);
 const nodeKey=(viewId:string,id:string)=>tuple('node-display',viewId,id);
+export function projectedRecord(viewId:string,node:AuthoredNodeDisplay,renderId=nodeKey(viewId,node.id)):ProjectedAuthoredNode{
+  return {renderId,kind:'record',entityId:node.entityId,viewId,layerId:node.layerId,nodeDisplayId:node.id};
+}
 const displayKey=(viewId:string,id:string)=>tuple('relation-display',viewId,id);
 const branchKey=(viewId:string,displayId:string,branchId:string)=>tuple('relation-branch',viewId,displayId,branchId);
 const targetKey=(viewId:string,target:DisplayTarget)=>target.branchId===undefined
@@ -72,7 +75,7 @@ export function projectAuthoredDisplays(input:AuthoredDisplayProjectionInput):Au
     if(nodeByKey.has(key))throw Error(`duplicate node display ${node.id}`);
     nodeByKey.set(key,node);
     if(records.has(node.entityId)&&(input.visibleNodeDisplayIds?.has(node.id)??true))
-      nodes.push({renderId:key,kind:'record',entityId:node.entityId,viewId,layerId:node.layerId,nodeDisplayId:node.id});
+      nodes.push(projectedRecord(viewId,node,key));
   }
 
   // Validate the complete registry before resolving overrides, regardless of visibility.

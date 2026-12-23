@@ -1,6 +1,7 @@
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,DisplayTarget,ViewDefinition} from '../../core-model/src/index.js';
 import {collapsedTopicDisplays,diagnoseAuthoredDisplay,inspectAuthoredDisplay,type AuthoredDisplayGraph,type AuthoredDisplayIssue} from '../../view-engine/src/index.js';
-import {projectAuthoredDisplays} from './authored-displays.js';
+import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
+import {projectAuthoredDisplays,projectedRecord} from './authored-displays.js';
 
 export interface AuthoredViewProjectionOptions {
   /** Temporary visibility changes are session inputs and never rewrite the authored layer. */
@@ -27,6 +28,33 @@ export function projectAuthoredView(view:ViewDefinition,graph:AuthoredDisplayGra
   const inspected=inspectAuthoredDisplay(view);
   if(inspected.status!=='authored')return inspected;
   return projectCheckedDisplays(view.id,inspected.config,graph,options);
+}
+
+// The caller supplies the last complete, unmasked registry, never a frame.
+// A record may be added, removed or reordered without changing any relation.
+// Reuse branches only when their immutable definitions and their semantic
+// rows are identical, and every endpoint still resolves in the new view.
+export function refreshRegistryNodes(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
+  prior:{view:ViewDefinition;config:AuthoredDisplayConfig;snapshot:AuthoredDisplayGraph},
+  full:AuthoredGraphProjection):Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined{
+  const displays=config.relationDisplays;
+  if(prior.view.id!==viewId||displays!==prior.config.relationDisplays||!hasFrozenJsonProof(displays)||
+      full.issues.length||full.invalidatedTargets.length||full.orphanedOverrides.length)return;
+  for(const {relationId} of displays){
+    const row=graph.relations.get(relationId);
+    if(!row||row!==prior.snapshot.relations.get(relationId)||!hasFrozenJsonProof(row))return;
+  }
+  const issues=diagnoseAuthoredDisplay(config,graph);
+  if(issues.length)return;
+  const nodes:AuthoredGraphProjection['nodes']=[];
+  for(const display of config.nodeDisplays){
+    const same=full.nodes[nodes.length];
+    nodes.push(same?.kind==='record'&&same.nodeDisplayId===display.id&&same.entityId===display.entityId&&same.layerId===display.layerId
+      ?same:projectedRecord(viewId,display));
+  }
+  // Full projection always places record rows before relation hubs.
+  for(const hub of full.nodes)if(hub.kind==='aggregate')nodes.push(hub);
+  return {status:'authored',config,projection:{...full,nodes},issues};
 }
 
 // A complete registry already resolved roles, semantic filters and branch

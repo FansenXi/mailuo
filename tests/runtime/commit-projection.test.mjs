@@ -277,3 +277,40 @@ test('a verified row delta reuses only unaffected labels and agrees with a full 
   const render=async plan=>api.composeAuthoredCanvasFrame({...plan.base,layout:await plan.layout()},{includeHiddenLayers:true});
   assert.deepEqual(await render(live.plan),await render(fresh.plan));
 });
+
+test('record edits preserve only intact bindings and match a full registry and both visibility masks',async()=>{
+  for(const [label,alter,reuse] of [
+    ['append isolated node',(raw,d)=>{
+      raw.records.push({...raw.records[1],id:'p-added',fields:{name:'新主题'}});
+      d.nodeDisplays.push({id:'display-added',entityId:'p-added',layerId:'layer2',fixed:true,position:{x:-22,y:133}});
+    },true],
+    ['reorder and repeat',(_,d)=>{
+      d.nodeDisplays.reverse();
+      d.nodeDisplays.splice(1,0,{...d.nodeDisplays[0],id:'repeated'});
+    },true],
+    ['remove unconnected display',(_,d)=>d.nodeDisplays.pop(),true],
+    ['remove bound display',(_,d)=>d.nodeDisplays.shift(),false],
+    ['change endpoint identity',(_,d)=>{d.nodeDisplays[0].entityId='p4';},false],
+    ['change participant layer',(_,d)=>{d.nodeDisplays[0].layerId='layer2';},false],
+    ['change semantic row',raw=>{raw.relations[0].extension={v:2};},false],
+    ['change binding order',(_,d)=>d.relationDisplays[0].branches.reverse(),false],
+  ]){
+    const reader=api.createProjectWorkspaceReader({immutableViews:true});
+    const {snapshot,workspace}=await reader.open(baseFor(input));
+    const plan=(ws,prior)=>api.planCanvas('active',ws,api.readPanelData(ws.editor),x=>x,prior,api.canvasIdentity(prior));
+    const initial=plan(workspace);
+    const data=structuredClone(input);
+    alter(data,data.views[0].authoredDisplay);
+    const body=new api.CommitWorkspaceText('projection');
+    const ack=await api.readCommitReply(delta(snapshot,data),request,snapshot,assert.fail,body);
+    const live=plan(await reader.consume(ack,body,workspace),initial);
+    const fresh=plan(await api.parseWorkspace(JSON.stringify(data)));
+    assert.equal(live.plan.registry.projection.edges===initial.plan.registry.projection.edges,reuse,label);
+    assert.deepEqual(live.plan.registry.projection,fresh.plan.registry.projection,label);
+    const frame=async({plan},options)=>api.composeAuthoredCanvasFrame(
+      {...plan.base,layout:await plan.layout()},options,plan.registry.projection);
+    for(const options of [{includeHiddenLayers:true},{sessionHiddenLayerIds:new Set(['layer1'])}]){
+      assert.deepEqual(await frame(live,options),await frame(fresh,options),label);
+    }
+  }
+});
