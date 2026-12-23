@@ -4,7 +4,7 @@ import {createWireParts,maxWireParts,type WireRanges} from './history-wire-parts
 export const offsetBudget=256*1024;
 const bytesPerPass=offsetBudget/2;
 type Index={rows:WeakRef<readonly unknown[]>;ends:Uint32Array;stride:number};
-type WorkspaceIndex={value:WeakRef<object>;positions:Uint32Array};
+type WorkspaceIndex={value:WeakRef<object>;positions:Uint32Array;start:number;end:number};
 type Layout={text:string;parts?:WeakRef<readonly string[]>;fallback?:WeakRef<WireRanges>;arrays:Map<string,Index>;workspace?:WorkspaceIndex};
 // Include the table's map entry, weak reference and key, in addition to its
 // backing buffer. Both the predecessor and successor are live for one pass.
@@ -35,6 +35,15 @@ type Image={text:string;parts?:readonly string[];arrays:Map<string,Index>;worksp
  */
 export function createCompactWriter(retain?:(parts:readonly string[],budget:number)=>WireRanges|undefined){
   let last=new WeakMap<object,Layout>();
+  let latest:WeakRef<Layout>|undefined;
+
+  // Only an installed image of this exact private tree can supply bytes.
+  // Never keep a large history string alive for the sake of a reply.
+  function workspaceText(value:object){
+    const image=latest?.deref(),range=image?.workspace;
+    if(!image||!range||range.value.deref()!==value||inheritedSerializer())return;
+    return image.text.slice(range.start,range.end);
+  }
   function keep(owner:object,budget:number){
     const layout=last.get(owner),parts=layout?.parts?.deref();
     if(!layout||!parts||!retain)return;
@@ -153,7 +162,7 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
       if(cost>available-reserved){append(JSON.stringify(value));return;}
       available-=cost;
       const positions=new Uint32Array(entries.length*2);
-      workspaceIndex={value:new WeakRef(value),positions};
+      workspaceIndex={value:new WeakRef(value),positions,start:length,end:0};
       const old=prior?.workspace?.value.deref();
       const oldValues=old&&Object.values(old).filter(item=>item!==undefined);
       const oldPositions=prior?.workspace?.positions;
@@ -171,6 +180,7 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
         positions[2*i+1]=length;
       }
       append('}');
+      workspaceIndex.end=length;
     }
     function fields(object:object,top:boolean){
       append('{');
@@ -194,7 +204,9 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
     return {text,parts,arrays,workspace:workspaceIndex};
   }
   function install(owner:object,{arrays,workspace}:Image,text:string,parts?:readonly string[]){
-    last=new WeakMap([[owner,{text,arrays,workspace,parts:parts&&new WeakRef(parts)}]]);
+    const image={text,arrays,workspace,parts:parts&&new WeakRef(parts)};
+    last=new WeakMap([[owner,image]]);
+    latest=new WeakRef(image);
   }
   function write(envelope:Envelope,owner:object,base:Base,expected?:string,stream?:{limit:number;parts?:readonly string[]}):string{
     if(stream)stream.parts=undefined;
@@ -236,5 +248,5 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
     const layout=last.get(owner);
     if(layout)last.set(next,layout);
   }
-  return Object.assign(write,{keep,share,begin});
+  return Object.assign(write,{keep,share,begin,workspaceText});
 }

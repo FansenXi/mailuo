@@ -427,7 +427,10 @@ async function prepareCapturedWorkspaceBatch(workspace:unknown,operations:unknow
     }
     if(prepared.blocked)return {...prepared,workspace:structuredClone(raw)};
     const restorePositions=planPositionMetadata(raw,prepared,operations);
-    if(!metadataOnly&&(resourceOps.length||preferenceOps.length||linkTypeOps.length||restorePositions))
+    // Resource and position transforms can replace graph-dependent fields.
+    // Preferences touch only their own validated metadata. A complete check
+    // after applying them covers the same graph, schema and authored views.
+    if(!metadataOnly&&(resourceOps.length||restorePositions))
       await validateWorkspaceJson(JSON.stringify(prepared.workspace),'0.5.3');
     if(preferenceOps.length){
       const previous=raw.mailuoEditorPreferences;

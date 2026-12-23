@@ -355,3 +355,31 @@ test('switching the canonical cache allowance preserves fitting groups and relea
   assert.equal(read(b),'b');
   assert.equal(calls,3);
 });
+
+test('a delta receipt uses the exact workspace slice across edits, group replacement and undo',async()=>{
+  const {publishedWorkspaceText}=await import('../../dist/workspace-commands/src/workspace-history.js');
+  const {workspaceDigest,committedWorkspace}=await import('../../tools/commit-workspace.mjs');
+  const store=createInMemoryWorkspaceHistoryStore();
+  store.compactHistory=true;
+  const api=createWorkspaceHistoryApi(store);
+  const initial={...fixture,extra:{'数字':'🪐\n"甲"','2':true,'1':null}};
+  let session=await api.startWorkspaceSession('published-bytes',initial);
+  const row=initial.records[0];
+  const edit=name=>({kind:'edit',groupId:'group-name',operations:[{type:'record.upsert',
+    expectedRevision:row.revision??0,value:{...row,fields:{...row.fields,name}}}]});
+  for(const action of [edit('新题'),edit('校订🌒'),{kind:'undo'},{kind:'redo'}]){
+    const before=session;
+    const plan=await api.prepareHistoryAction(session,{workspaceId:session.workspaceId,expectedRevision:session.revision,
+      requestId:'edit-'+session.revision,action});
+    const result=await api.commitHistoryAction(session,plan);
+    session=result.session;
+    const text=JSON.stringify(session.workspace);
+    assert.equal(publishedWorkspaceText(session.workspace),text);
+    assert.equal(publishedWorkspaceText(structuredClone(session.workspace)),undefined);
+    assert.equal(publishedWorkspaceText(before.workspace),undefined);
+    const reply=committedWorkspace(before,result,'delta-v1');
+    assert.equal(reply.workspaceDelta.sha256,hash(text));
+    assert.equal(workspaceDigest(session.workspace),hash(text));
+    assert.deepEqual(JSON.parse(api.serializeWorkspaceSession(session)).state.workspace,session.workspace);
+  }
+});

@@ -1,5 +1,5 @@
 import {historyPrefixBudget,type HistoryPrefix} from './history-hash-prefix.js';
-import {assertFrozenJsonData} from '../../core-model/src/json-data.js';
+import {assertFrozenJsonData,hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import {createCompactWriter,offsetBudget} from './history-wire.js';
 import {createHistoryFootprint} from './history-footprint.js';
 import {createHistoryWindow} from './history-window.js';
@@ -455,6 +455,20 @@ const copyOnWriteEdits=new Set(['record.upsert','relation.upsert','source.upsert
   'schema.publish','schema.relation.publish','project.preference.canvas-link-type','project.preference.schema-drop-reminder',
   'view.edit','view.style.set','view.style.clear','view.style.rule.set','view.style.rule.remove']);
 type FrozenValidator=ReturnType<typeof createFrozenWorkspaceValidatorV3>;
+
+// Publication already writes the exact ordered document. Do the domain
+// check on the frozen tree and let the reply reuse that document's bytes.
+// One optional weak predecessor, never a graph index per undo entry.
+let predecessor:WeakRef<FrozenValidator>|undefined;
+async function checkSuccessor(workspace:Workspace){
+  const validate=predecessor?.deref()??createFrozenWorkspaceValidatorV3();
+  await checkSnapshot(workspace,validate);
+  predecessor=new WeakRef(validate);
+}
+
+export function publishedWorkspaceText(workspace:Workspace){
+  if(checkedWorkspaces.has(workspace)&&deeplyFrozen.has(workspace))return writeEnvelope.workspaceText(workspace);
+}
 async function checkSnapshot(workspace:Workspace,validateV3?:FrozenValidator):Promise<void>{
   if(checkedWorkspaces.has(workspace))return;
   // Entries come from exact JSON or a batch which checked its descriptors
@@ -616,7 +630,7 @@ async function applyAction(state:State,action:HistoryAction,focusOwner?:string,r
       // rows with the current workspace. The finalizer belongs to this call.
       const result=owned?await prepareOwnedHistoryBatch(source,freeze(action.operations),async value=>{
         const shared=shareJson(next.workspace,value) as Workspace;
-        await checkSnapshot(shared);
+        await checkSuccessor(shared);
         return shared;
       }):await prepareVersionedWorkspaceBatch(source,action.operations);
       if(result.blocked)throw Error('history preview has unresolved blockers');
@@ -673,7 +687,7 @@ function frozenPayload(state:State){
 }
 function freeze<T>(value:T):T{
   if(value&&typeof value==='object'&&!deeplyFrozen.has(value)){
-    for(const child of Object.values(value))freeze(child);
+    if(!hasFrozenJsonProof(value))for(const child of Object.values(value))freeze(child);
     Object.freeze(value);deeplyFrozen.add(value);
   }
   return value;
