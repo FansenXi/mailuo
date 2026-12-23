@@ -35,7 +35,7 @@ export function WorkspaceScene({
   catalogLabels: {empty, contentRecordIds, relationsList, canvasRoleName, relationTypeName},
   tools: {canvasCreateMode, dragQueue, canvasLinkMode},
   authoredScene: {
-    spatialProjectionPending, currentSpatialProjection, authoredCanvas, versionedCanvas, authoredNodeStyles,
+    spatialProjectionPending, currentSpatialProjection, authoredCanvas, versionedCanvas, paintRegistry, authoredNodeStyles,
     focusedNodeRenderId, selectedCanvasRenderIds, canvasLayerId
   },
   views: {viewScopeId, appearances},
@@ -75,7 +75,7 @@ export function WorkspaceScene({
           authoredProjection={currentSpatialProjection}
           dragPreview={dragQueue.preview}
           authoredUnitScale={authoredCanvas.scene?.unitScale}
-          authoredRegistry={versionedCanvas.registry}
+          authoredRegistry={paintRegistry}
           authoredNodeStyles={authoredNodeStyles?.value?.styles}
           showNodeContentAction={!detailsOpen || panelPlace === 'hidden'}
           contentRecordIds={contentRecordIds}

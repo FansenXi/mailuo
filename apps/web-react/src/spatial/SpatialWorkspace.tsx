@@ -44,7 +44,7 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
   const previousAdapter=useRef<{scope:string|undefined;value:SpatialAdapterResult}|undefined>(undefined);
   const relationIds=useMemo(()=>new Set(props.relations.map(relation=>relation.id)),[props.relations]);
 
-  // A registry owns all style targets, including temporarily hidden edges.
+  // The resolver owns every style target. Only paint this frame’s branches.
   // Without one, the unprepared view, records and relations are the inputs.
   const registry=props.authoredRegistry;
   const authoredStyles=useMemo(()=>{

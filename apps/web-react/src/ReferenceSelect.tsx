@@ -7,6 +7,7 @@ export interface ReferenceOption {id:string;label:string;context?:string;}
 export function disambiguateOptions<Option extends ReferenceOption>(list:readonly Option[]):Option[]{
   const counts=new Map<string,number>();
   for(const item of list)counts.set(item.label,(counts.get(item.label)??0)+1);
+  if(counts.size===list.length)return list.slice();
   const contextual=list.map(item=>({...item,label:counts.get(item.label)!>1&&item.context?`${item.label} · ${item.context}`:item.label}));
   counts.clear();
   for(const item of contextual)counts.set(item.label,(counts.get(item.label)??0)+1);

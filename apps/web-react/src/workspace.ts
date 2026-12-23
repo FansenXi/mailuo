@@ -1,3 +1,4 @@
+import {trackPublication} from './workspace-changes.js';
 import type {DataOrganization, GraphSnapshot, ViewDefinition} from '../../../packages/core-model/src/index.js';
 import {hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.ts';
 import {parseResearchContextDocuments, type ResearchContextDocument} from '../../../packages/context-engine/src/index.js';
@@ -233,6 +234,9 @@ export async function parseProjectWorkspace(text:string,prior?:Workspace):Promis
 function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace{
   const previous=prior?.editor;
   if(previous&&publishedGraphs.get(previous)===workspace.id){
+    const first=sealedSources.get(prior!.exchangeState),next=sealedSources.get(workspace.exchangeState);
+    const change=first&&next&&trackPublication(prior!,first.document,workspace,next.document);
+    if(change?.graphUnchanged)return {...workspace,editor:previous};
     const before=projectionData.get(previous),after=projectionData.get(workspace.editor)!;
     if(before&&before.snapshot.revision===after.snapshot.revision&&sameOrderedJson(before.schema,after.schema)&&
       sameRows(before.snapshot.records,after.snapshot.records)&&sameRows(before.snapshot.relations,after.snapshot.relations)&&

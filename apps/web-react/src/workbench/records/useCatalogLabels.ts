@@ -1,5 +1,5 @@
 import {evidenceStatusLabel} from '../../evidence-status';
-import {useMemo} from 'react';
+import {useMemo,useRef,useLayoutEffect} from 'react';
 import type {FieldDefinition, RelationTypeDefinition} from '../../../../../packages/core-model/src/index.js';
 import {emptyFieldSources, readFieldSources} from '../../../../../packages/core-model/src/field-sources.js';
 import {roleLabel} from '../../../../../packages/presentation-engine/src/role-label.js';
@@ -7,7 +7,7 @@ import {disambiguateOptions} from '../../ReferenceSelect';
 import {recordHasReadableContent} from '../../RecordReading';
 import {readWorkspaceCitations} from '../../citation-workspace';
 import {getName} from '../../record-labels';
-import {buildFieldReferenceOptions} from './reference-options';
+import {referenceIndex} from './reference-options';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {AuthoredScene} from '../canvas/useAuthoredScene';
 import type {Views} from '../layers/useViews';
@@ -31,26 +31,22 @@ export function useCatalogLabels({
     [ws?.exchangeState, snapshot],
   );
   const contentRecordIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (ws)
-      for (const record of snapshot?.records.values() ?? [])
-        if (
-          recordHasReadableContent(
-            record,
-            panelData?.recordTypes.get(record.typeId),
-            ws.presentation.fieldRoles.label,
-            ws.presentation.fieldRoles.date,
-            undefined,
-            {
-              field: ws.presentation.fieldRoles.evidenceStatus,
-              label: evidenceStatusLabel(record.fields[ws.presentation.fieldRoles.evidenceStatus], ws.presentation),
-            },
-          )
-        )
-          ids.add(record.id);
+    // The painter only asks about visible records. Hidden chapters never
+    // need body parsing merely because another record was edited.
+    const answers = new Map<string,boolean>();
     for (const citation of workspaceCitations?.evidence?.citations.values() ?? [])
-      if (citation.target.kind === 'record') ids.add(citation.target.id);
-    return ids;
+      if (citation.target.kind === 'record') answers.set(citation.target.id,true);
+    return {has(id:string) {
+      const known=answers.get(id);
+      if(known!==undefined)return known;
+      const record=snapshot?.records.get(id);
+      if(!ws||!record)return false;
+      const roles=ws.presentation.fieldRoles;
+      const readable=recordHasReadableContent(record,panelData?.recordTypes.get(record.typeId),roles.label,roles.date,
+        undefined,{field:roles.evidenceStatus,label:evidenceStatusLabel(record.fields[roles.evidenceStatus],ws.presentation)});
+      answers.set(id,readable);
+      return readable;
+    }};
   }, [snapshot, workspaceCitations, panelData, ws?.presentation]);
   const types = useMemo(() => canvasSchema?.recordTypes ?? [], [canvasSchema]);
   const relationTypes = useMemo(() => canvasSchema?.relationTypes ?? [], [canvasSchema]);
@@ -109,17 +105,17 @@ export function useCatalogLabels({
     fields: [],
   };
   const relationDraftType = chosenRelation ?? (!relationType && !editingRelation ? defaultRelation : undefined);
-  const fieldReferences = useMemo(
-    () => buildFieldReferenceOptions(ws, panelData, authoredConfig),
-    [panelData, ws?.presentation, authoredConfig],
-  );
+  const priorReferences=useRef<ReturnType<typeof referenceIndex>>(undefined);
+  const index=useMemo(()=>referenceIndex(ws,panelData,authoredConfig,priorReferences.current),[ws,panelData,authoredConfig]);
+  useLayoutEffect(()=>{priorReferences.current=index;},[index]);
+  const fieldReferences=index.options;
   const referenceRecordNames = useMemo(
     () => new Map(fieldReferences['record-reference'].map((option) => [option.id, option.label])),
-    [fieldReferences],
+    [fieldReferences['record-reference']],
   );
   const referenceSourceNames = useMemo(
     () => new Map(fieldReferences['source-reference'].map((option) => [option.id, option.label])),
-    [fieldReferences],
+    [fieldReferences['source-reference']],
   );
   function referencesFor(field: FieldDefinition) {
     if (field.dataType === 'source-reference-list') return fieldReferences['source-reference'];

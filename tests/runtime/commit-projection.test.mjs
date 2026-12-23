@@ -8,6 +8,8 @@ import {build} from 'esbuild';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
   export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
+  export {publicationChanges} from './apps/web-react/src/workspace-changes.ts';
+  export {referenceIndex} from './apps/web-react/src/workbench/records/reference-options.ts';
   export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
   export {composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
@@ -340,5 +342,31 @@ test('record edits preserve only intact bindings and match a full registry and b
     for(const options of [{includeHiddenLayers:true},{sessionHiddenLayerIds:new Set(['layer1'])}]){
       assert.deepEqual(await frame(live,options),await frame(fresh,options),label);
     }
+  }
+});
+
+test('verified changes distinguish membership, display identity and order and keep reference names equal to rebuilds',async()=>{
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {snapshot,workspace}=await reader.open(baseFor(input));
+  const index=(ws,previous)=>api.referenceIndex(ws,api.readPanelData(ws.editor),ws.view.authoredDisplay,previous);
+  const first=index(workspace);
+  for(const [edit,stable,kind] of [
+    [raw=>{raw.records[1].fields.name=raw.records[0].fields.name;},false,'replace'],
+    [raw=>{raw.records.reverse();},false,'structural'],
+    [raw=>{raw.views[0].authoredDisplay.layers[0].name='更名';},false,'unchanged'],
+    [raw=>{raw.views[0].authoredDisplay.nodeDisplays[0].position.x++;},false,'unchanged'],
+    [raw=>{raw.records.push({id:'new',typeId:'person',schemaVersion:1,fields:{name:'沈同'}});
+      raw.views[0].authoredDisplay.nodeDisplays.push({id:'new-pin',entityId:'new',layerId:'layer1',position:{x:12,y:30}});},true,'append'],
+  ]){
+    const next=structuredClone(input);
+    edit(next);
+    const body=new api.CommitWorkspaceText('projection');
+    const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,()=>assert.fail(),body);
+    const current=await reader.consume(reply,body,workspace);
+    const changes=api.publicationChanges(workspace,current);
+    assert.equal(changes.records.kind,kind);
+    assert.equal(changes.stableTargets,stable);
+    assert.equal(api.publicationChanges(current,workspace),undefined);
+    assert.deepEqual(index(current,first).options,index(current).options);
   }
 });

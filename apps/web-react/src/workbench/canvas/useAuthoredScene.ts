@@ -93,6 +93,9 @@ export function useAuthoredScene({
   // graph, presentation, style inputs and display identities. Moving a node
   // or renaming a layer changes the view but not its field values or paint.
   const canvasRegistry = versionedCanvas.registry;
+  const paintRegistry = useMemo(() => canvasRegistry && versionedCanvas.scene
+    ? {styles:canvasRegistry.styles,projection:versionedCanvas.scene.graph} : undefined,
+    [canvasRegistry?.styles,versionedCanvas.scene?.graph]);
   const authoredNodeStyles = useMemo(() => {
     if (!ws || !snapshot || !authoredConfig) return undefined;
     try {
@@ -116,7 +119,7 @@ export function useAuthoredScene({
   return {
     canvasSchema, revealedTopics, versionedCanvas, authoredCanvas, spatialProjectionPending, projectRevision,
     currentSpatialProjection, canvasLayerId, renderIdForSelection, selectedCanvasRenderIds,
-    focusedNodeRenderId, canvasRegistry, authoredNodeStyles
+    focusedNodeRenderId, canvasRegistry, paintRegistry, authoredNodeStyles
   };
 }
 

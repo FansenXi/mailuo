@@ -320,7 +320,7 @@ export interface DisplayPick {
 interface ReadingInteraction {
   workLayerId?:string;
   showNodeContentAction?:boolean;
-  contentRecordIds?:ReadonlySet<string>;
+  contentRecordIds?:Pick<ReadonlySet<string>,'has'>;
   recordAppearances?:ReadonlyMap<string,number>;
   onOpenNodeContent?:(recordId:string,renderId:string)=>void;
   displayPick?:DisplayPick;

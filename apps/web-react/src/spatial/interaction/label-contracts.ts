@@ -33,7 +33,7 @@ export interface LabelLayerProps {
   workLayerId?:string;
   pairs?:RelationPairs;
   showNodeContentAction?:boolean;
-  contentRecordIds?:ReadonlySet<string>;
+  contentRecordIds?:Pick<ReadonlySet<string>,'has'>;
   recordAppearances?:ReadonlyMap<string,number>;
   onOpenNodeContent?:(recordId:string,renderId:string)=>void;
   projection:SpatialProjection|null;
