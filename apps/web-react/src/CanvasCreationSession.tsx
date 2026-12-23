@@ -66,6 +66,9 @@ export function CanvasCreationSession(props:Props){
     },
   }));
   function submit(item:Item,name:string,input?:LiveInputReceipt<string>){
+    // Enter can arrive a frame after the last character, during publication
+    // of an earlier point. Protect the handoff to its pending marker too.
+    props.inputChannel.noteInput();
     return new Promise<void>((resolve,reject)=>{
       update(list.current.map(entry=>entry.draft.id!==item.draft.id?entry:{...entry,submission:{name,input,resolve,reject}}));
     });

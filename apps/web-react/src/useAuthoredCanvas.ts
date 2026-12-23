@@ -68,15 +68,16 @@ export function useAuthoredCanvas(
  * layout or invalidates a pending geometry calculation. */
 export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Workspace|undefined,revision:number,
   data:EditorPanelData|undefined,selectedId:string,revealLayerId?:string,layers?:ReadonlySet<string>,
-  nodes?:DisplayScope,relations?:ReadonlySet<string>,revealed?:ReadonlySet<string>,usePreviewOrder=false,localSession?:string,restoring=false){
-  const [store]=useState(()=>new CanvasSceneStore());
+  nodes?:DisplayScope,relations?:ReadonlySet<string>,revealed?:ReadonlySet<string>,usePreviewOrder=false,localSession?:string,restoring=false,owner?:CanvasSceneStore){
+  const [store]=useState(()=>owner??new CanvasSceneStore());
   const input=useMemo(()=>scope&&workspace&&data?{scope,workspace,data,usePreviewOrder,localSession,restoring}:undefined,
     [scope,workspace,revision,data,workspace?.view,workspace?.presentation,usePreviewOrder,localSession,restoring]);
   const mask=useMemo(()=>({...projectionScope(layers,nodes,relations,revealed),revealLayerId}),
     [layers,nodes,relations,revealed,revealLayerId]);
-  const last=useSyncExternalStore(store.subscribe,store.snapshot);
+  const read=useMemo(()=>store.reader(input,mask),[store,input,mask]);
+  const last=useSyncExternalStore(store.subscribe,read);
   useLayoutEffect(()=>()=>store.reset(),[store]);
-  useLayoutEffect(()=>{store.request(input,mask);},[store,input,mask]);
+  useLayoutEffect(()=>{store.request(input,mask,read);},[store,input,mask,read]);
   const visible=useMemo(()=>readableScene(last,input,mask),[last,input,mask]);
   const frame=visible?.frame;
   const scene=useMemo(()=>frame&&selectedId?selectAuthoredSpatial(frame,{selectedId}):frame,[frame,selectedId]);

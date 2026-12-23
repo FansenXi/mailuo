@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -7,7 +8,9 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   export {CanvasSceneStore,readableScene} from './apps/web-react/src/canvas-scene-store.ts';
   export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
-  export {parseProjectWorkspace} from './apps/web-react/src/workspace.ts';
+  export {readCommitReply,CommitWorkspaceText} from './apps/web-react/src/commit-workspace.ts';
+  export {diffJson} from './packages/workspace-commands/src/history-json-delta.ts';
+  export {createProjectWorkspaceReader,parseProjectWorkspace} from './apps/web-react/src/workspace.ts';
   export {prepareAuthoredSpatial,composePreparedAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
 `},bundle:true,platform:'node',format:'esm',write:false,logLevel:'silent'});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
@@ -219,4 +222,50 @@ test('changed hub membership reflows its layer, automatic layout and caption ref
   }
   assert.equal(revise(),undefined);
   store.reset();
+});
+
+test('the exact workspace consumes its staged frame once, before another React commit',async()=>{
+  const {store,jobs,published}=harness();
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {workspace,snapshot}=await reader.open({projectId:source.id,workspace:source,revision:0});
+  const first={workspace,scope:'here',data:api.readPanelData(workspace.editor),restoring:false,usePreviewOrder:false};
+  store.request(first,{});await turn();await turn();
+  jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));
+  await turn();await turn();
+  const initial=store.snapshot();
+  const changed=structuredClone(source);
+  changed.records[2].fields.name='恢复后的名称';
+  const body=new api.CommitWorkspaceText('projection');
+  const request={requestId:'field',expectedRevision:0};
+  const reply=await api.readCommitReply({projectId:source.id,revision:1,status:'committed',
+    receipt:{requestId:'field',committedRevision:1,replayed:false},
+    workspaceDelta:{version:1,baseRevision:0,changes:api.diffJson(snapshot.workspace,changed),
+      sha256:createHash('sha256').update(JSON.stringify(changed)).digest('hex')}},
+    request,snapshot,assert.fail,body);
+  const next=await reader.consume(reply,body,workspace);
+  const data=api.readPanelData(next.editor,first.data);
+  const input={...first,workspace:next,data,restoring:true};
+  await store.stage(next,workspace,data,0);
+  const read=store.reader(input,{});
+  const ready=read();
+  assert.equal(store.snapshot(),initial);
+  assert.equal(published.length,1);
+  assert.equal(ready.input,input);
+  assert.equal(read(),ready);
+  assert.equal(store.reader(input,{revealLayerId:'plane-1'})(),initial);
+  for(const change of [{workspace:{...next}},{scope:'another'},{data:{...data}},{usePreviewOrder:true},{localSession:'other'}])
+    assert.equal(store.reader({...input,...change},{})(),initial);
+  store.request(input,{},read);
+  assert.equal(store.snapshot(),ready);
+  assert.equal(published.length,2);
+  assert.equal(jobs.length,1);
+  const full=await api.prepareAuthoredSpatial({view:structuredClone(next.view),snapshot:structuredClone(data.snapshot),
+    schema:data.definitions,presentation:next.presentation});
+  const {config,...expected}=api.composePreparedAuthoredSpatial(full,{useAuthoredLayerDepth:true,useAuthoredLayerSpace:true});
+  assert.deepEqual(ready.frame,expected);
+  store.request(input,{revealLayerId:'plane-1'});
+  assert.equal(read(),store.snapshot());
+  assert.notEqual(read().frame,ready.frame);
+  store.reset();
+  assert.equal(read(),undefined);
 });

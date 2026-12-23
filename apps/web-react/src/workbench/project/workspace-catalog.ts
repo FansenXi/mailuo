@@ -67,7 +67,7 @@ export function createWorkspaceCatalog(nextTask=yieldCanvasTask,now=()=>performa
     return step.value;
   }
   async function prepare(ws:Workspace,prior:Workspace,started:number){
-    if(!verifiedExchange(ws.exchangeState)||lookup(ws))return;
+    if(!verifiedExchange(ws.exchangeState)||lookup(ws))return started;
     const work=build(ws,lookup(prior));
     do{
       if(now()-started>=5){
@@ -75,6 +75,7 @@ export function createWorkspaceCatalog(nextTask=yieldCanvasTask,now=()=>performa
         started=now();
       }
     }while(!work.next().done);
+    return started;
   }
   return {read,prepare,readPanel};
 }

@@ -325,6 +325,7 @@ export class EntityInputChannel {
   private readonly inputs:LiveInputCoordinator;
   private readonly kind:LiveInputTarget['kind'];
   constructor(inputs:LiveInputCoordinator,kind:LiveInputTarget['kind']){this.inputs=inputs;this.kind=kind;}
+  noteInput(){this.inputs.noteInput();}
   private target(key:string):LiveInputTarget{const [session,...path]=JSON.parse(key) as [string,...unknown[]];return {session,kind:this.kind,path};}
   accept(key:string,groupId:string,value:string,composing=false,previous?:string){const target=this.target(key),earlier=this.inputs.latest<string>(target);return this.inputs.accept(target,groupId,value,composing,previous??(earlier&&earlier.groupId!==groupId&&this.inputs.hasValidScheduled(earlier)?earlier.value:undefined));}
   get(key:string):string|undefined{return this.inputs.latest<string>(this.target(key))?.value;}

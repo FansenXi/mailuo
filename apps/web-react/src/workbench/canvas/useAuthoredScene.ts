@@ -16,7 +16,7 @@ type Inputs =
   {views: Views; readingPlan: ReadingPlan; history: History; tools: Tools};
 
 export function useAuthoredScene({
-  catalog: {panelData, snapshot},
+  catalog: {panelData, snapshot, sceneStore},
   selection: {canvasSelection, selected, selectedNodeRenderId},
   session: {ws, revision, projectReadOnly, workspaceCacheKey, projectSessionId},
   layers: {layerWorkspaceMode},
@@ -62,6 +62,7 @@ export function useAuthoredScene({
     layerWorkspaceMode === 'preview' && scopedReading(displayedPlan?.scope) && !!displayedPlan?.subjectRenderId,
     !projectReadOnly && workspaceCacheKey === 'remote:' + projectSessionId ? projectSessionId : undefined,
     !!ws && historyRestores.current.has(ws),
+    sceneStore,
   );
 
   const authoredCanvas = versionedDepth ? versionedCanvas : legacyCanvas;

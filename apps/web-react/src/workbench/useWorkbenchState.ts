@@ -49,7 +49,7 @@ export function useWorkbenchState(){
   const feedback = useFeedbackState({session});
   const fusion = useFusionState({files});
   const live = useLiveState({session, dock});
-  const catalog = useCatalogState({session});
+  const catalog = useCatalogState({session, inputs: live.liveInputs});
 
   return {
     session, dock, files, drafts, transitions, selection, creation, clipboard, positions, viewport, searchForm,

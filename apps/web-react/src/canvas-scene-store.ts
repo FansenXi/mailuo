@@ -2,7 +2,7 @@ import {reviseFixedPlacement,solveAuthoredLayout} from '../../../packages/spatia
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/index.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {readExchange,type Workspace} from './workspace.js';
-import {stableSceneTargets} from './workspace-changes.js';
+import {publicationChanges,stableSceneTargets} from './workspace-changes.js';
 import {measureAuthoredLayoutLabels} from './authored-layout-measurement.js';
 import {layoutWorkerUrl} from './layout-worker-url.js';
 import {CanvasLayoutChannel,canvasIdentity,layoutSource,type PreparedLayout} from './canvas-layout-channel.js';
@@ -17,11 +17,35 @@ export type SceneInput=Pick<CanvasPlan,'scope'|'data'>&{
 type Geometry={canvas:CanvasPlan;layout:AuthoredDisplayLayout;order?:ReturnType<typeof previewOrder>;retained:boolean};
 type Publication={input:SceneInput;mask:Visibility;geometry?:Geometry;frame?:ReturnType<typeof canvasFrame>;error?:string};
 
+// Layout identity and the placement budget are identical on both paths.
+// The publication path can stop here. A worker is started only after the
+// window actually adopts an input that still needs one.
+function planScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:PlacedCanvas,preview?:PreparedLayout){
+  const canvas=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
+  if(!canvas)throw Error('当前视图没有可用的图层');
+  const {plan}=canvas,key=plan.base.layoutKey;
+  const same=prior?.plan.base.layoutKey===key;
+  const revised=prior&&!same&&!prior.retained&&!usePreviewOrder&&
+    Math.max(prior.plan.registry.projection.nodes.length,plan.registry.projection.nodes.length)<=localProjectionLimit?
+    reviseFixedPlacement(layoutSource(prior),layoutSource(canvas),prior.placed,localPlacementBudget):undefined;
+  const geometry=prior&&(same||revised)&&!usePreviewOrder?
+    {canvas,layout:revised??prior.placed,retained:prior.retained}:undefined;
+  return {canvas,geometry};
+}
+type Staged={input:SceneInput;plan:ReturnType<typeof planScene>;ready?:Publication};
+
+function compose(input:SceneInput,mask:Visibility,geometry:Geometry){
+  const {canvas,layout,order}=geometry;
+  const frame=canvasFrame(canvas.plan,layout,mask,readExchange(input.workspace.exchangeState).formatVersion==='0.5.3',order);
+  return {input,mask,geometry,frame};
+}
+
 // A single scope owns the last published geometry and the newest request.
 // Document revisions are never cancelled here. Only derived work can expire.
 export class CanvasSceneStore {
   private listeners=new Set<()=>void>();
   private current?:Publication;
+  private staged?:Staged;
   private desired?:SceneInput;
   private mask?:Visibility;
   private channel?:CanvasLayoutChannel;
@@ -40,7 +64,53 @@ export class CanvasSceneStore {
   };
   snapshot=()=>this.current;
 
+  // A service receipt can prepare the read model before installing it in
+  // React. It never changes the displayed revision, hit targets or camera.
+  // Keep only one candidate. A scope change or any intervening request
+  // retires it. Never wait here for the solver or a worker response.
+  async stage(workspace:Workspace,previous:Workspace,data:SceneInput['data'],started:number){
+    this.staged=undefined;
+    const last=this.current,prior=this.committed,mask=this.mask;
+    if(!last?.frame||!mask||!prior||prior.retained||last.input!==this.desired||
+       last.input.workspace!==previous||last.input.usePreviewOrder||this.preview||
+       last.frame.projection.nodes.length>localPlacementBudget||
+       prior.plan.registry.projection.nodes.length>localProjectionLimit||
+       !publicationChanges(previous,workspace)?.stableTargets)return;
+    const config=readAuthoredDisplay(workspace.view);
+    if(!config||!requiresLayoutWorker(config)||
+       config.nodeDisplays.length+config.relationDisplays.length>localProjectionLimit)return;
+    const input={...last.input,workspace,data};
+    if(performance.now()-started>=5){
+      await this.nextTask();
+      if(last!==this.current||last.input!==this.desired)return;
+      started=performance.now();
+    }
+    const plan=planScene(input,prior);
+    if(performance.now()-started>=5)await this.nextTask();
+    if(last!==this.current||last.input!==this.desired)return;
+    const ready=plan.geometry?compose(input,mask,plan.geometry):undefined;
+    this.staged={input,plan,ready};
+  }
+
+  private match(input?:SceneInput){
+    const staged=this.staged,owner=staged?.input;
+    // A same-key or fully fixed layout has no restoration dependency.
+    // For other layouts reuse just its plan. Resolve restoration later.
+    if(input&&owner&&owner.workspace===input.workspace&&owner.scope===input.scope&&owner.data===input.data&&
+      owner.localSession===input.localSession&&!input.usePreviewOrder)return staged;
+  }
+
+  // Per-render snapshot reader. Bind a detached frame to the exact input
+  // only when the actual selection/reveal mask agrees with the staged one.
+  reader(input:SceneInput|undefined,mask:Visibility){
+    const candidate=this.match(input)?.ready;
+    if(!candidate||!input||!sameVisibility(candidate.mask,mask))return this.snapshot;
+    const ready={...candidate,input,mask};
+    return ()=>this.staged?.ready===candidate?ready:this.current;
+  }
+
   reset(){
+    this.staged=undefined;
     this.generation++;
     this.channel?.close();
     this.channel=undefined;
@@ -52,7 +122,7 @@ export class CanvasSceneStore {
     this.current=undefined;
   }
 
-  request(input:SceneInput|undefined,mask:Visibility){
+  request(input:SceneInput|undefined,mask:Visibility,read=this.snapshot){
     if(this.desired===input&&(!input||this.mask&&sameVisibility(this.mask,mask)))return;
     if(this.desired?.scope!==input?.scope){
       this.reset();
@@ -60,6 +130,8 @@ export class CanvasSceneStore {
       this.channel=this.makeChannel();
     }
     if(!input)return;
+    const staged=this.match(input),ready=staged?.ready&&read();
+    this.staged=undefined;
     this.mask=mask;
     if(this.desired===input){
       // A reveal or a fold never cancels running placement. A pending
@@ -72,35 +144,31 @@ export class CanvasSceneStore {
     this.channel?.cancelWaiting();
     const preview=this.preview;
     this.preview=undefined;
-    void this.prepare(input,generation,preview).catch(error=>{
+    if(ready&&ready.input===input&&ready.frame===staged?.ready?.frame&&sameVisibility(ready.mask,mask)){
+      this.adopt(ready);
+      return;
+    }
+    void this.prepare(input,generation,preview,staged?.plan).catch(error=>{
       if(generation===this.generation)this.publish(input,undefined,String(error));
     });
   }
 
-  private async prepare(input:SceneInput,generation:number,preview?:PreparedLayout){
-    const {scope,workspace,data,localSession,restoring,usePreviewOrder}=input;
+  private async prepare(input:SceneInput,generation:number,preview?:PreparedLayout,staged?:Staged['plan']){
+    const {workspace,localSession,restoring,usePreviewOrder}=input;
     const config=readAuthoredDisplay(workspace.view);
     const heavy=config&&requiresLayoutWorker(config);
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
     const started=performance.now();
     const prior=this.committed;
-    const canvas=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
-    if(!canvas)throw Error('当前视图没有可用的图层');
-    const {plan}=canvas,key=plan.base.layoutKey;
-    const same=prior?.plan.base.layoutKey===key;
-    // Rebind a bounded change on a fixed grid. A large projection, any
-    // automatic placement or a crowded changed layer still uses the worker.
-    const revised=prior&&!same&&!prior.retained&&!usePreviewOrder&&
-      Math.max(prior.plan.registry.projection.nodes.length,plan.registry.projection.nodes.length)<=localProjectionLimit?
-      reviseFixedPlacement(layoutSource(prior),layoutSource(canvas),prior.placed,localPlacementBudget):undefined;
-    // An unchanged layout has no task to send or result to collect. Avoid
-    // scheduling two empty turns between a field edit and its painted frame.
-    if(prior&&(same||revised)&&!usePreviewOrder){
+    const {canvas,geometry}=staged??planScene(input,prior,preview);
+    if(geometry){
       if(heavy&&performance.now()-started>=5)await this.nextTask();
-      if(generation===this.generation)this.publish(input,{canvas,layout:revised??prior.placed,retained:prior.retained});
+      if(generation===this.generation)this.publish(input,geometry);
       return;
     }
+    const {plan}=canvas,key=plan.base.layoutKey;
+    const same=prior?.plan.base.layoutKey===key;
     const prepared=preview?.key===key?preview:undefined;
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
@@ -125,19 +193,21 @@ export class CanvasSceneStore {
 
   private publish(input:SceneInput,geometry?:Geometry,error?:string){
     const mask=this.mask!;
-    try{
-      if(geometry){
-        const {canvas,layout,order,retained}=geometry;
-        const frame=canvasFrame(canvas.plan,layout,mask,readExchange(input.workspace.exchangeState).formatVersion==='0.5.3',order);
-        // Reading order is a disposable view. Never save its synthetic
-        // coordinates, even if it finished after an automatic arrangement.
-        if(!order){
-          if(this.committed?.retained&&!retained)this.previousAutomatic=placedArrangement(this.committed);
-          this.committed={...canvas,placed:layout,retained};
-        }
-        this.current={input,mask,geometry,frame};
-      }else this.current={input,mask,error};
-    }catch(reason){this.current={input,mask,error:String(reason)};}
+    let next:Publication;
+    try{next=geometry?compose(input,mask,geometry):{input,mask,error};}
+    catch(reason){next={input,mask,error:String(reason)};}
+    this.adopt(next);
+  }
+
+  private adopt(next:Publication){
+    const geometry=next.geometry;
+    // Reading order is disposable. Never store its synthetic coordinates.
+    if(geometry&&!geometry.order){
+      const {canvas,layout,retained}=geometry;
+      if(this.committed?.retained&&!retained)this.previousAutomatic=placedArrangement(this.committed);
+      this.committed={...canvas,placed:layout,retained};
+    }
+    this.current=next;
     for(const listener of this.listeners)listener();
   }
 
