@@ -1,0 +1,139 @@
+// Run against a production checkout. Never wait for an acknowledgement between
+// two inputs. A field counts only if the page accepted the following character.
+import assert from 'node:assert/strict';
+import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {randomUUID} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import {decodeProject} from '../../../dist/project-files/src/index.js';
+import {surveyProject} from './project.mjs';
+
+const [out,checkout='.',n='3000',v='10',shape='chain']=process.argv.slice(2);
+const {createProjectServer}=await import(pathToFileURL(resolve(checkout,'tools/local-project-server.mjs')));
+const root=await mkdtemp(join(tmpdir(),'mailuo-next-'));
+const server=await createProjectServer({root,site:resolve(checkout,'apps/web-react/dist'),token:randomUUID()});
+const {buffer,workspace}=await surveyProject(+n,+v,{topology:shape});
+await mkdir(out,{recursive:true});
+const writes=[],errors=[];
+const info={size:+n,visible:+v,shape,writes,errors};
+let browser,page;
+function observe(){
+  const times=window.trace=[];
+  const log=(name,start)=>times.push({name,start,at:performance.now(),ms:performance.now()-start});
+  // The next task cannot run while the current input handler still holds
+  // the main thread. Include that tail rather than timing a capture listener.
+  const channel=new MessageChannel();
+  channel.port1.onmessage=({data})=>log(data.name,data.start);
+  const next=(name,start)=>channel.port2.postMessage({name,start});
+  const form='input[aria-label="节点名称"]';
+  const canvas='.spatial-canvas-host';
+  function observeChange(name,event,until){
+    const start=event.timeStamp;
+    const watch=new MutationObserver(()=>{
+      if(until()){
+        watch.disconnect();
+        next(name,start);
+      }
+    });
+    watch.observe(document.body,{childList:true,subtree:true,attributes:true});
+  }
+  document.addEventListener('input',event=>{
+    if(!event.isTrusted||event.target.id!=='field-name')return;
+    const field=event.target;
+    queueMicrotask(()=>{if(field===document.activeElement&&!field.disabled&&!field.readOnly)next('input',event.timeStamp);});
+  },true);
+  let place;
+  document.addEventListener('pointerdown',e=>{
+    if(!e.isTrusted||!e.target.closest(canvas))return;
+    place=e.timeStamp;
+  },true);
+  document.addEventListener('focusin',e=>{
+    if(e.target.matches(form)&&place!=null&&!e.target.disabled){next('place',place);place=null;}
+  },true);
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'||!event.target.matches(form)||!event.isTrusted)return;
+    const field=event.target;
+    observeChange('continue',event,()=>!field.isConnected&&document.querySelector(canvas+':not([inert])')&&!document.querySelector('.canvas-frame[inert]'));
+  },true);
+  const tasks=window.tasks=[];
+  new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([e.startTime,e.duration]);}).observe({type:'longtask'});
+}
+try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
+  info.browser=browser.version();
+  page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
+  page.setDefaultTimeout(30000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',req=>{
+    if(req.url().includes('/commit')){
+      const {expectedRevision,requestId}=req.postDataJSON();
+      writes.push({revision:expectedRevision,requestId,op:req.url().split('/').at(-1)});
+    }
+  });
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const shot=name=>page.screenshot({path:join(out,name+'.png')});
+  await page.goto('http://127.0.0.1:'+server.address().port);
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),button('打开项目').click()]);
+  await chooser.setFiles({name:'野外调查.mlproj',mimeType:'application/octet-stream',buffer});
+  const title='站点'+Math.floor(+v/2);
+  const node=page.locator('.spatial-label[data-visible="true"]').filter({has:page.getByText(title,{exact:true})}).locator('.spatial-label-text').first();
+  await node.waitFor();
+  const center=await node.boundingBox();
+  await page.mouse.click(center.x+center.width/2,center.y+center.height/2);
+  await button('编辑记录').click();
+  const field=page.locator('#field-name');
+  await field.click();await field.press('Control+a');
+  await page.evaluate(observe);
+  const profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
+  if(profiler){await profiler.send('Profiler.enable');await profiler.send('Profiler.start');}
+  const text='记录不断更新';
+  for(const ch of text)await page.keyboard.insertText(ch);
+  assert.equal(await field.inputValue(),text);
+  await field.press('Tab');
+  await page.locator('.spatial-label[data-visible="true"]').filter({has:page.getByText(text,{exact:true})}).first().waitFor();
+  await shot('01-edited');
+  await button('关闭编辑面板').click();
+  await button('画布建点').click();
+  const canvas=page.locator('.spatial-canvas-host canvas:visible').first();
+  const box=await canvas.boundingBox(),entry=page.getByRole('textbox',{name:'节点名称'});
+  const names=['晨雾','河湾','雪线'];
+  for(const [i,name] of names.entries()){
+    await page.mouse.click(box.x+box.width*(.26+i*.24),box.y+box.height*.16);
+    await entry.waitFor({timeout:6000});
+    await page.keyboard.insertText(name);
+    assert.equal(await entry.inputValue(),name);
+    await page.keyboard.press('Enter');
+  }
+  await shot('02-burst');
+  await page.locator('.pending-node').first().waitFor({state:'detached'});
+  await page.keyboard.press('Escape');
+  await shot('03-complete');
+  const [file]=await Promise.all([page.waitForEvent('download'),button('下载副本').click()]);
+  const saved=(await decodeProject(await readFile(await file.path()))).workspace;
+  assert.deepEqual(saved.records.slice(+n).map(r=>r.fields.name),names);
+  assert.equal(saved.records[Math.floor(+v/2)].fields.name,text);
+  assert.deepEqual(saved.relations,workspace.relations);
+  assert.equal(new Set(writes.map(x=>x.requestId)).size,writes.length);
+  assert.deepEqual(writes.map(x=>x.revision),writes.map((_,i)=>i));
+  assert.deepEqual(errors,[]);
+  if(profiler){
+    const {profile}=await profiler.send('Profiler.stop');
+    await writeFile(join(out,'browser.cpuprofile'),JSON.stringify(profile));
+  }
+  const trace=await page.evaluate(()=>window.trace);
+  for(const [key,count] of [['input',text.length],['place',names.length],['continue',names.length]]){
+    assert.equal(trace.filter(t=>t.name===key).length,count,key);
+  }
+  info.passed=true;
+}catch(error){
+  info.failure=error.message;await page?.screenshot({path:join(out,'failed.png')}).catch(()=>{});
+  throw error;
+}finally{
+  if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks})).catch(()=>({})));
+  await writeFile(join(out,'results.json'),JSON.stringify(info,null,2));
+  console.log(info.trace?.map(t=>[t.name,Math.round(t.ms)]));
+  await browser?.close();server.closeAllConnections();server.close();await rm(root,{recursive:true,force:true});
+}

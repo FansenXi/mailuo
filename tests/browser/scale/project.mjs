@@ -3,7 +3,7 @@ import {encodeProject} from '../../../dist/project-files/src/index.js';
 
 // Keep the editable layer size independent of the number of background
 // records. Every hidden layer has both manual geometry and relationships.
-export async function surveyProject(size,visible,{automatic=false}={}){
+export async function surveyProject(size,visible,{automatic=false,topology='chain'}={}){
   if(!Number.isSafeInteger(size)||!Number.isSafeInteger(visible)||visible<6||size<visible)throw Error('Expected records >= visible >= 6');
   const layers=[],nodeDisplays=[],relationDisplays=[],records=[],relations=[];
   const type='record.default.survey',link='relation.default.survey';
@@ -25,6 +25,25 @@ export async function surveyProject(size,visible,{automatic=false}={}){
       relationDisplays.push({id:'line-'+k,layerId,relationId,branches});
     }
     start+=n;
+  }
+  if(!['chain','star','dense'].includes(topology))throw Error('Unknown topology');
+  if(topology==='star'){
+    for(let i=0;i<relations.length;i++){
+      const start=relationDisplays[i].layerId==='plane-0'?0:
+        visible+(Number(relationDisplays[i].layerId.slice(6))-1)*500;
+      const id='observation-'+start;
+      relations[i].roles.source[0]=id;
+      Object.assign(relationDisplays[i].branches[0],{participantId:id,nodeDisplayId:'pin-'+start});
+    }
+  }
+  if(topology==='dense'){
+    // Four additional forward neighbours on the editable layer.
+    for(let k=0;k<visible;k++)for(let hop=2;hop<=5&&k+hop<visible;hop++){
+      const key=k+'-'+(k+hop),relationId='route-'+key;
+      const branches=[k,k+hop].map((a,i)=>({id:'branch-'+key+'-'+i,role:i?'target':'source',participantId:'observation-'+a,nodeDisplayId:'pin-'+a}));
+      relations.push({id:relationId,typeId:link,schemaVersion:1,fields:{},roles:{source:[branches[0].participantId],target:[branches[1].participantId]},revision:1});
+      relationDisplays.push({id:'line-'+key,layerId:'plane-0',relationId,branches});
+    }
   }
   if(automatic){
     layers[0].mailuoLayoutMode='auto';
