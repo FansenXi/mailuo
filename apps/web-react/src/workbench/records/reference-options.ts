@@ -4,7 +4,6 @@ import type {Workspace} from '../../workspace';
 import {disambiguateOptions,type ReferenceOption} from '../../ReferenceSelect';
 import {getName, referenceText} from '../../record-labels';
 import {publicationChanges} from '../../workspace-changes';
-import {sameOrderedJson} from '../../../../../packages/workspace-commands/src/value-equality.js';
 
 function reference(record:RecordEntity,data:EditorPanelData,project:Workspace,layers?:Set<string>){
   const label=getName(record,project.presentation)||'未命名记录',type=data.recordTypes.get(record.typeId);
@@ -32,9 +31,11 @@ export function referenceIndex(project:Workspace|null|undefined,data?:EditorPane
       return {id:source.id,label:referenceText(source.title)||'未命名来源',
         context:[referenceText(source.date),referenceText(locator,96)].filter(Boolean).join(' · ')};
     }));
+  // getName reads only the label role. Type labels and field definitions
+  // come from the record's own type, checked by preservesTypes.
   const reusable=prior&&change?.preservesTypes&&change.layers.kind==='unchanged'&&
     (change.nodes.kind==='unchanged'||change.nodes.kind==='append')&&change.records.kind!=='structural'&&
-    sameOrderedJson(prior.project?.presentation,project?.presentation);
+    prior.project?.presentation.fieldRoles.label===project?.presentation.fieldRoles.label;
   if(reusable&&change.records.kind==='unchanged'&&change.nodes.kind==='unchanged')
     return {project,raw:prior.raw,options:{...prior.options,'source-reference':sources}};
   const dirty=reusable?new Set(change.records.ids):undefined;

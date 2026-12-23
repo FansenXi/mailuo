@@ -1,5 +1,6 @@
 import {decodeBase64} from './base64.js';
 import {assertFrozenJsonData} from './json-data.js';
+import {preservesTypeDefinitions} from '../../core-model/src/schema-identity.js';
 import {encodeZip,decodeZip} from '../../archive-engine/src/index.js';
 import type {GraphSnapshot,RecordEntity,RelationEntity,SourceEntity,DomainSchema,ViewDefinition,DataOrganization,ID,AuthoredDisplayConfig} from '../../core-model/src/index.js';
 import {SchemaRegistry} from '../../schema-engine/src/index.js';
@@ -54,7 +55,12 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
  }
  const prior=checks?.registry;
  const schema=prior&&prior.definition===pack.schema?prior.value:SchemaRegistry.fromWorkspace(pack.schema);
- if(checks&&prior?.value!==schema)checks.registry={definition:pack.schema,value:schema,fields:registeredFields(pack.schema)};
+ if(checks&&prior?.value!==schema){
+   // The registry above has already checked all definitions. Adding a new
+   // type cannot affect a row which was valid under an unchanged definition.
+   const checked=prior?.checked&&preservesTypeDefinitions(prior.definition,pack.schema)?prior.checked:undefined;
+   checks.registry={definition:pack.schema,value:schema,fields:registeredFields(pack.schema),checked};
+ }
  const fields=checks?.registry?.fields??schema;
  const unique=<T extends {id:string}>(items:T[],label:string):Map<string,T>=>{const m=new Map<string,T>();for(const item of items){if(m.has(item.id))throw Error(`duplicate ${label} ${item.id}`);m.set(item.id,item);}return m;};
  // The maps belong to the validator. No editor can mutate them. A new
@@ -127,9 +133,9 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
    }
    return view;
  });
- // All maps were built with unique IDs. Equal sizes and presence of every
- // ID prove that unchanged fields and contexts still resolve to valid IDs.
- return {snapshot,schema,views,referenceRows:sameTargets?changed:undefined};
+ // Existing fields resolve against records and sources. New targets
+ // cannot break them. Contexts also depend on the exact relation namespace.
+ return {snapshot,schema,views,sameTargets,referenceRows:participantsIntact&&sameSources?changed:undefined};
 }
 
 // Only callers that need to edit receive a detached editor and view copies.
@@ -675,7 +681,7 @@ async function validateParsedWorkspace(raw:PortablePackV2|PortablePackV3,allowIn
   // A display decoder always needs its own parsed copies. A history pass
   // only verifies the private document and may carry forward a valid check.
   let validatedContexts:ReturnType<typeof parseResearchContextDocuments>|undefined;
-  if(contexts!==undefined&&(contextCopy||!referenceRows||prior?.contexts!==contexts)){
+  if(contexts!==undefined&&(contextCopy||!graph.sameTargets||prior?.contexts!==contexts)){
     const refs={recordIds:new Set(snapshot.records.keys()),relationIds:new Set(snapshot.relations.keys()),sourceIds:new Set(snapshot.sources.keys())};
     validatedContexts=parseResearchContextDocuments(contexts,refs);
   }

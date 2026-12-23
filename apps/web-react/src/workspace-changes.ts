@@ -1,4 +1,5 @@
 import type {PortablePackV3} from '../../../packages/package-io/src/index.js';
+import {preservesTypeDefinitions} from '../../../packages/core-model/src/schema-identity.js';
 import {hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {verifiedExchange} from './workspace-exchange.js';
@@ -33,8 +34,7 @@ function changes(before:PortablePackV3,after:PortablePackV3){
   const relations=rows(before.relations,after.relations);
   const sources=rows(before.sources,after.sources);
   const schema=before.schema!==after.schema;
-  const preservesTypes=!schema||[rows(before.schema.recordTypes,after.schema.recordTypes),
-    rows(before.schema.relationTypes,after.schema.relationTypes)].every(r=>r.kind==='append'||r.kind==='unchanged');
+  const preservesTypes=!schema||preservesTypeDefinitions(before.schema,after.schema);
   const fieldsOnly=records.kind==='replace'&&!schema&&relations===unchanged&&sources===unchanged&&
     after.records.every((row,i)=>row===before.records[i]||row.typeId===before.records[i]!.typeId&&
       row.schemaVersion===before.records[i]!.schemaVersion);

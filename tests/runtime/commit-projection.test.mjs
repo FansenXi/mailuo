@@ -437,3 +437,22 @@ test('catalog preparation is scoped to an exact revision, skipping a frame canno
   void moved.exchangeState.raw;
   assert.notEqual(catalog.read(moved),current);
 });
+
+test('adding an unrelated type preserves earlier reference labels, changing the label field invalidates them',async()=>{
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {snapshot,workspace}=await reader.open(baseFor(input));
+  const index=(ws,prior)=>api.referenceIndex(ws,api.readPanelData(ws.editor),ws.view.authoredDisplay,prior);
+  const initial=index(workspace);
+  for(const rename of [false,true]){
+    const next=structuredClone(input);
+    next.schema.recordTypes.push({id:'new-type',version:1,label:'页签',fields:[]});
+    next.records.push({id:'new-object',typeId:'new-type',schemaVersion:1,fields:{}});
+    if(rename)next.views[0].presentation={version:1,fieldRoles:{label:'title'}};
+    const body=new api.CommitWorkspaceText('projection');
+    const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,()=>assert.fail(),body);
+    const current=await reader.consume(reply,body,workspace);
+    const updated=index(current,initial);
+    assert.deepEqual(updated.options,index(current).options);
+    assert.equal(updated.raw[0]===initial.raw[0],!rename);
+  }
+});

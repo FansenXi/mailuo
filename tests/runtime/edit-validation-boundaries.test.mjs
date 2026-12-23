@@ -361,3 +361,27 @@ test('only fully frozen, validated exchange trees can skip another attachment re
   await decodeWorkspaceProjectionV3(JSON.stringify(base));
   assert.equal(digest.mock.callCount(),2);
 });
+
+test('shared rows stay valid across new types but not a superseding definition or a lost target',async()=>{
+  const {createFrozenWorkspaceProjectionReaderV3}=await import('../../dist/package-io/src/index.js');
+  const read=createFrozenWorkspaceProjectionReaderV3({immutableViews:true});
+  const base=freezeData(fresh()),old=base.schema.recordTypes[0];
+  const newType={id:'new-note',label:'页签',version:1,fields:[{id:'ref',label:'关联',dataType:'record-reference'}]};
+  const extra={id:'extra',typeId:newType.id,schemaVersion:1,fields:{ref:base.records[0].id}};
+  const append=(type,record=extra)=>freezeData({...base,
+    schema:{...base.schema,recordTypes:[...base.schema.recordTypes,type]},records:[...base.records,record]});
+  const added=append(newType);
+  for(const valid of [base,added]){
+    const shared=await read(valid),rebuilt=await readFresh(valid);
+    assert.deepEqual(shared,rebuilt);
+  }
+  const override=freezeData({...added,schema:{...added.schema,
+    recordTypes:[...added.schema.recordTypes,{...old,version:old.version+1}]}});
+  for(const bad of [override,append(newType,{...extra,fields:{ref:'absent'}}),
+    freezeData({...added,records:added.records.slice(1)})]){
+    await assert.rejects(readFresh(bad));
+    await assert.rejects(read(bad));
+    assert.deepEqual(await read(added),await readFresh(added));
+  }
+  function readFresh(ws){return createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(freezeData(structuredClone(ws)));}
+});
