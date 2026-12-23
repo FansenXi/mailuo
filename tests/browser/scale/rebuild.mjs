@@ -19,6 +19,7 @@ async function verify(){
   const {build}=await import('esbuild');
   const root=fileURLToPath(new URL('../../../',import.meta.url));
   const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
+    export {packLayout,unpackLayout} from './apps/web-react/src/canvas-layout-buffer.ts';
     export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
     export {compactTask,taskChanges,applyTaskChanges,layoutChanges,applyLayoutChanges} from './apps/web-react/src/canvas-layout-transfer.ts';
     export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
@@ -46,10 +47,10 @@ async function verify(){
     terminate(){void this.worker.terminate();}
   };
   const scope='survey',measure=x=>x;
-  const sizes=[12,48,3000];
-  for(const visible of sizes){
+  const sizes=[[3000,12],[3000,48],[3000,3000],[10000,48]];
+  for(const [size,visible] of sizes){
     const started=postings;
-    const {workspace:raw}=await surveyProject(3000,visible);
+    const {workspace:raw}=await surveyProject(size,visible);
     const reader=api.createProjectWorkspaceReader({immutableViews:true});
     let {snapshot,workspace}=await reader.open({projectId:raw.id,revision:1,workspace:structuredClone(raw),canUndo:false,canRedo:false,readOnly:false});
     const channel=new WorkspaceDigestChannel();
@@ -61,7 +62,13 @@ async function verify(){
       let source=api.layoutSource(previous);
       let received=structuredClone(api.compactTask(source));
       let solved=await api.solveAuthoredLayout(received);
-      let published=structuredClone(solved);
+      const buffer=api.packLayout(received,solved);
+      assert.ok(buffer);
+      let published=await api.unpackLayout(source,structuredClone(buffer,
+        {transfer:[buffer.points.buffer,buffer.renderOrder.buffer]}));
+      assert.deepEqual(published,previousLayout.layout);
+      for(const key of ['nodePositions','positionsByRenderId','hubMembers'])
+        assert.deepEqual([...published[key]],[...previousLayout.layout[key]],'initial '+key);
       const actions=[
         ['rename',w=>{w.records[1].fields.name='本次调查的完整注记';}],
         ['other',w=>{w.records.at(-1).fields.name='更远的观测点';}],
@@ -137,7 +144,7 @@ async function verify(){
         const hit=live.plan.registry.projection===previous.plan.registry.projection;
         if(action==='rename'||action==='other')assert.equal(hit,true);
         if(action==='relation')assert.equal(hit,false);
-        console.log('PASS',visible,action,'projection',hit?'reuse':'rebuild','workspace',digest(expected));
+        console.log('PASS',size,visible,action,'projection',hit?'reuse':'rebuild','workspace',digest(expected));
         previousLayout={status:'authored',layoutKey:live.plan.base.layoutKey,layout};
         snapshot=reply;workspace=next;previous=live;
       }
