@@ -71,23 +71,27 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
  // validation is local to a row and its schema. A relation additionally
  // reads participant IDs and types, and semantic links can read sources.
  const changed=checked?{records:[] as RecordEntity[],relations:[] as RelationEntity[]}:undefined;
- let sameParticipants=checked?.records.size===snapshot.records.size;
+ // Previously validated relations depend only on the presence and type
+ // of their old participants. Extra IDs cannot invalidate these checks.
+ // Count retained IDs in the unique map so additions cannot hide a deletion.
+ let retained=checked?.records===snapshot.records?snapshot.records.size:0;
  if(checked?.records!==snapshot.records)for(const record of snapshot.records.values()){
    const old=checked?.records.get(record.id);
+   if(old&&old.typeId===record.typeId)retained++;
    if(old===record)continue;
    changed?.records.push(record);
-   if(!old||old.typeId!==record.typeId)sameParticipants=false;
    const valid=schema.validateRecord(record);if(!valid.ok)throw Error(`record ${record.id}: ${valid.errors}`);
  }
+ const participantsIntact=retained===checked?.records.size;
  let sameSources=checked?.sources.size===snapshot.sources.size;
  if(checked&&sameSources&&checked.sources!==snapshot.sources)for(const [id,source] of snapshot.sources){
    if(checked.sources.get(id)!==source){sameSources=false;break;}
  }
- let sameTargets=sameParticipants&&sameSources&&checked?.relations.size===snapshot.relations.size;
- if(!sameParticipants||!sameSources||checked?.relations!==snapshot.relations)for(const relation of snapshot.relations.values()){
+ let sameTargets=participantsIntact&&checked?.records.size===snapshot.records.size&&sameSources&&checked?.relations.size===snapshot.relations.size;
+ if(!participantsIntact||!sameSources||checked?.relations!==snapshot.relations)for(const relation of snapshot.relations.values()){
    const old=checked?.relations.get(relation.id);
    if(!old)sameTargets=false;
-   if(sameParticipants&&sameSources&&old===relation)continue;
+   if(participantsIntact&&sameSources&&old===relation)continue;
    changed?.relations.push(relation);
    const valid=schema.validateRelation(relation,snapshot.records,{allowIncomplete});
    if(!valid.ok)throw Error(`relation ${relation.id}: ${valid.errors}`);

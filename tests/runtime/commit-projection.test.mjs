@@ -228,6 +228,34 @@ test('verified bytes still undergo domain validation and failed reads never auth
   }
 });
 
+test('adding records preserves validation of old participants only while all prior IDs and types survive',async()=>{
+  const original=structuredClone(input);
+  original.schema.recordTypes.push({...structuredClone(original.schema.recordTypes[0]),id:'other'});
+  original.schema.relationTypes[0].roles.writer.allowedTypes=['person'];
+  const reader=api.createProjectWorkspaceReader(),{snapshot,workspace}=await reader.open(baseFor(original));
+  const project=async next=>{
+    const body=new api.CommitWorkspaceText('projection');
+    const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,assert.fail,body);
+    return reader.consume(reply,body,workspace);
+  };
+  const expanded=structuredClone(original);
+  for(const id of ['extra1','extra2'])expanded.records.push({...structuredClone(input.records[1]),id});
+  for(const [change,pattern] of [
+    [w=>w.records.shift(),/dangling ref/],
+    [w=>w.records.find(r=>r.id===w.relations[0].roles.writer[0]).typeId='other',/wrong endpoint type/],
+    [w=>w.relations[0].roles.writer=['unknown'],/dangling ref/],
+    [w=>w.records.at(-1).typeId='bad-type',/unknown record type/],
+    [w=>w.records.at(-1).id='p1',/duplicate record/],
+  ]){
+    const invalid=structuredClone(expanded);
+    change(invalid);
+    await assert.rejects(api.parseWorkspace(JSON.stringify(invalid)),pattern);
+    await assert.rejects(project(invalid),pattern);
+  }
+  const full=await api.parseWorkspace(JSON.stringify(expanded));
+  assert.deepEqual((await project(expanded)).exchangeState.raw,full.exchangeState.raw);
+});
+
 test('full replies and damaged deltas restart from fresh owned data without carrying a hash',async t=>{
   const reader=api.createProjectWorkspaceReader(),{snapshot:base}=await reader.open(baseFor(input));
   const next=structuredClone(input);
