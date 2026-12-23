@@ -1,6 +1,5 @@
 import './drag-target.css';
 import {useEffect, useMemo} from 'react';
-import {Canvas} from '@react-three/fiber';
 import type {SpatialCanvasProps} from '../contracts.js';
 import {visualTokens} from '../visual-tokens.js';
 import {LabelLayer} from './LabelLayer.js';
@@ -8,7 +7,7 @@ import {AuthoredEdgeLabels} from './AuthoredEdgeLabels.js';
 import {relationPairs} from './relation-pairs.js';
 import {SpatialHud} from './SpatialHud.js';
 import {AcceptanceDiagnostics} from './AcceptanceDiagnostics.js';
-import {CanvasErrorBoundary, CommittedScene} from './CommittedScene.js';
+import {CommittedCanvas} from './CommittedScene.js';
 import {useCanvasSession} from './useCanvasSession.js';
 import {useCameraState} from './useCameraState.js';
 import {useOverlayTargets} from './useOverlayTargets.js';
@@ -88,43 +87,36 @@ export function SpatialCanvas(props:SpatialCanvasProps){
     data-spatial-host="1"
     data-quality={props.qualityTier}
     style={{position:'absolute',inset:0,overflow:'hidden',touchAction:'none',userSelect:'none',background:visualTokens.color.background}}>
-    {showCanvas&&<CanvasErrorBoundary onError={reportFallback}>
-      <Canvas
-        camera={cameraInstance}
-        dpr={quality.pixelRatio}
-        gl={{antialias:quality.antialias,alpha:false,stencil:false,depth:true,powerPreference:'high-performance'}}
-        frameloop={demand?'demand':'always'}
-        onCreated={handleOnCreated}
-        style={{position:'absolute',inset:0}}
-      >
-        <color attach="background" args={[visualTokens.color.background]}/>
-        {rig&&<CommittedScene viewScopeId={props.viewScopeId} illustrationAdapter={illustrationAdapter} captureIllustration={capture?.paint} dormant={props.dormant} preparingFirstRecord={props.preparingFirstRecord}
-          selectedRelationId={capture?undefined:props.selectedRelationId}
-          selectedRelationRenderId={capture?undefined:props.selectedRelationRenderId}
-          roleSelectionEnabled={!!roleSelection}
-          labelFocusIds={capture?undefined:props.focusContextRenderIds}
-          level={props.level}
-          semanticZoom={props.semanticZoom}
-          runtime={runtime}
-          rig={rig}
-          adapter={adapter}
-          selectedNodeRenderId={capture?null:props.selectedNodeRenderId}
-          selectedNodeRenderIds={capture?undefined:props.selectedNodeRenderIds}
-          searchMatchRenderIds={capture?undefined:props.searchMatchRenderIds}
-          readingContext={props.readingContext}
-          authoredEdgeRef={authoredEdgeRef}
-          quality={quality}
-          motion={storeMotion}
-          reducedMotion={reducedMotion}
-          selectedId={capture?null:props.selectedId}
-          hoveredRenderId={capture?null:hoveredRenderId}
-          viewOffset={sceneViewOffset}
-          onFrame={onFrame}
-          onFrameStats={handleFrameStats}
-          onMetrics={handleMetrics}
-        />}
-      </Canvas>
-    </CanvasErrorBoundary>}
+    {showCanvas&&<CommittedCanvas
+      onError={reportFallback}
+      camera={cameraInstance}
+      demand={!!demand}
+      onCreated={handleOnCreated}
+      viewScopeId={props.viewScopeId} illustrationAdapter={illustrationAdapter} captureIllustration={capture?.paint} dormant={props.dormant} preparingFirstRecord={props.preparingFirstRecord}
+      selectedRelationId={capture?undefined:props.selectedRelationId}
+      selectedRelationRenderId={capture?undefined:props.selectedRelationRenderId}
+      roleSelectionEnabled={!!roleSelection}
+      labelFocusIds={capture?undefined:props.focusContextRenderIds}
+      level={props.level}
+      semanticZoom={props.semanticZoom}
+      runtime={runtime}
+      rig={rig}
+      adapter={adapter}
+      selectedNodeRenderId={capture?null:props.selectedNodeRenderId}
+      selectedNodeRenderIds={capture?undefined:props.selectedNodeRenderIds}
+      searchMatchRenderIds={capture?undefined:props.searchMatchRenderIds}
+      readingContext={props.readingContext}
+      authoredEdgeRef={authoredEdgeRef}
+      quality={quality}
+      motion={storeMotion}
+      reducedMotion={reducedMotion}
+      selectedId={capture?null:props.selectedId}
+      hoveredRenderId={capture?null:hoveredRenderId}
+      viewOffset={sceneViewOffset}
+      onFrame={onFrame}
+      onFrameStats={handleFrameStats}
+      onMetrics={handleMetrics}
+    />}
 
     {!props.dormant&&<>
     <LabelLayer

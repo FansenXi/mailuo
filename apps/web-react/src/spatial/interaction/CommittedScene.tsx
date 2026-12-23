@@ -1,6 +1,6 @@
 import {Component, memo, useLayoutEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
-import {useFrame} from '@react-three/fiber';
+import {Canvas, useFrame} from '@react-three/fiber';
 import type {
   FrameStats,
   MotionConfig,
@@ -13,10 +13,13 @@ import type {
 import type {SpatialRuntime} from '../runtime.js';
 import {GraphScene} from '../scene/GraphScene.js';
 import {CameraRig} from './CameraRig.js';
+import type {CameraState} from './useCameraState.js';
+import type {useWebGLContext} from './useWebGLContext.js';
+import {visualTokens} from '../visual-tokens.js';
 import type {AuthoredEdgeFieldHandle} from '../scene/AuthoredEdgeField.js';
 
 /** Catches renderer initialisation errors and presents a retryable 3D fault. */
-export class CanvasErrorBoundary extends Component<{onError: (reason: string) => void; children: ReactNode}, {failed: boolean}> {
+class CanvasErrorBoundary extends Component<{onError: (reason: string) => void; children: ReactNode}, {failed: boolean}> {
   state = {failed: false};
   static getDerivedStateFromError() {
     return {failed: true};
@@ -118,4 +121,33 @@ function SceneBridge(props: SceneBridgeProps) {
 
 // Pointer gestures and camera motion invalidate the runtime independently.
 // Changes to the scene or imperative overlay inputs cross this boundary.
-export const CommittedScene = memo(SceneBridge);
+const CommittedScene = memo(SceneBridge);
+
+type SurfaceProps = Omit<SceneBridgeProps, 'rig'> & {
+  rig: CameraRig | null;
+  camera: CameraState['cameraInstance'];
+  demand: boolean;
+  onCreated: ReturnType<typeof useWebGLContext>['handleOnCreated'];
+  onError: (reason: string) => void;
+};
+
+// Fiber configures and reconciles a second React root in Canvas's layout
+// effect. Keep DOM gestures and editor input outside that boundary. Resizes
+// and context updates still reach Canvas through its own subscriptions.
+export const CommittedCanvas = memo(function CommittedCanvas({
+  camera, demand, onCreated, onError, rig, ...scene
+}: SurfaceProps) {
+  return <CanvasErrorBoundary onError={onError}>
+    <Canvas
+      camera={camera}
+      dpr={scene.quality.pixelRatio}
+      gl={{antialias:scene.quality.antialias,alpha:false,stencil:false,depth:true,powerPreference:'high-performance'}}
+      frameloop={demand?'demand':'always'}
+      onCreated={onCreated}
+      style={{position:'absolute',inset:0}}
+    >
+      <color attach="background" args={[visualTokens.color.background]}/>
+      {rig&&<CommittedScene {...scene} rig={rig}/>}
+    </Canvas>
+  </CanvasErrorBoundary>;
+});
