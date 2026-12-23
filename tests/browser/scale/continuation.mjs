@@ -1,24 +1,19 @@
 // Run against a production checkout. Never wait for an acknowledgement between
 // two inputs. A field counts only if the page accepted the following character.
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
-import {randomUUID} from 'node:crypto';
-import {pathToFileURL} from 'node:url';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {startTestSite} from './test-site.mjs';
 import {chromium} from 'playwright-core';
 import {decodeProject} from '../../../dist/project-files/src/index.js';
 import {surveyProject} from './project.mjs';
 
 const [out,checkout='.',n='3000',v='10',shape='chain']=process.argv.slice(2);
-const {createProjectServer}=await import(pathToFileURL(resolve(checkout,'tools/local-project-server.mjs')));
-const root=await mkdtemp(join(tmpdir(),'mailuo-next-'));
-const server=await createProjectServer({root,site:resolve(checkout,'apps/web-react/dist'),token:randomUUID()});
 const {buffer,workspace}=await surveyProject(+n,+v,{topology:shape});
 await mkdir(out,{recursive:true});
 const writes=[],errors=[];
 const info={size:+n,visible:+v,shape,writes,errors};
-let browser,page;
+let browser,page,server;
 function observe(){
   const times=window.trace=[];
   const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
@@ -76,7 +71,7 @@ function observe(){
   new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([e.startTime,e.duration]);}).observe({type:'longtask'});
 }
 try{
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  server=await startTestSite(checkout);
   browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
   info.browser=browser.version();
   page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
@@ -90,7 +85,7 @@ try{
   });
   const button=name=>page.getByRole('button',{name,exact:true});
   const shot=name=>page.screenshot({path:join(out,name+'.png')});
-  await page.goto('http://127.0.0.1:'+server.address().port);
+  await page.goto(server.url);
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),button('打开项目').click()]);
   await chooser.setFiles({name:'野外调查.mlproj',mimeType:'application/octet-stream',buffer});
   const title='站点'+Math.floor(+v/2);
@@ -122,6 +117,9 @@ try{
     assert.equal(await entry.inputValue(),name);
     await page.keyboard.press('Enter');
   }
+  // Capturing the surface can occupy the compositor for multiple frames.
+  // Wait for the final readiness observation before requesting any pixels.
+  await page.waitForFunction(count=>window.trace.length>=count,text.length+2*names.length);
   await shot('02-burst');
   await page.locator('.pending-node').first().waitFor({state:'detached'});
   await page.keyboard.press('Escape');
@@ -158,5 +156,5 @@ try{
   if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks})).catch(()=>({})));
   await writeFile(join(out,'results.json'),JSON.stringify(info,null,2));
   console.log(info.trace?.map(t=>[t.name,Math.round(t.ms)]));
-  await browser?.close();server.closeAllConnections();server.close();await rm(root,{recursive:true,force:true});
+  await browser?.close();await server?.close();
 }

@@ -2,26 +2,22 @@
 // Use 'blank' instead of RECORDS for immediate creation on a cold home.
 // Both checkouts use this exact driver. Build the production site and core first.
 import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
-import {pathToFileURL} from 'node:url';
-import {randomUUID,createHash} from 'node:crypto';
+import {startTestSite} from './test-site.mjs';
+import {createHash} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {decodeProject} from '../../../dist/project-files/src/index.js';
 import {surveyProject} from './project.mjs';
 const [out,n='1000',show='12',checkout='.']=process.argv.slice(2),blank=n==='blank',size=blank?0:Number(n),visible=blank?0:Number(show);
 const dir=resolve(out),site=resolve(checkout,'apps/web-react/dist');
-const {createProjectServer}=await import(pathToFileURL(resolve(checkout,'tools/local-project-server.mjs')).href);
 const {workspace,buffer}=blank?{workspace:{relations:[]},buffer:Buffer.alloc(0)}:await surveyProject(size,visible);
 await mkdir(dir);
 const input=join(dir,'调查.mlproj');
 if(!blank)await writeFile(input,buffer);
-const root=await mkdtemp(join(tmpdir(),'mailuo-scale-'));
-const server=await createProjectServer({root,site,token:randomUUID()});
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const report={mode:blank?'blank':'survey',inputHash:hash(buffer),size,visible,relations:workspace.relations.length,bytes:buffer.length,siteHash:hash(await readFile(join(site,'index.html'))),samples:[],errors:[]};
-let browser,page;
+let browser,page,server;
 const save=()=>writeFile(join(dir,'results.json'),JSON.stringify(report,null,2));
 function watch(spec){
   const label=value=>[...document.querySelectorAll('.spatial-label[data-visible="true"] .spatial-label-text')].some(el=>el.textContent===value&&el.getClientRects().length);
@@ -65,7 +61,7 @@ function watch(spec){
   if(spec.event)addEventListener(spec.event,start,{once:true,capture:true});else start();
 }
 try{
-  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r);});
+  server=await startTestSite(checkout);
   browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
   report.browser=browser.version();
@@ -90,7 +86,7 @@ try{
     await page.evaluate(watch,{kind,event,title});await action();await record(name);
   }
   await page.addInitScript(watch,{kind:'home'});
-  await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'commit'});
+  await page.goto(server.url,{waitUntil:'commit'});
   await record('home');
   if(blank){
     await measure('newProject','empty',()=>button('新建项目').click());
@@ -164,5 +160,5 @@ try{
   if(page){console.error((await page.locator('body').innerText().catch(()=>'' )).slice(-800));await page.screenshot({path:join(dir,'failed.png')}).catch(()=>{});}
   throw error;
 }finally{
-  await save();await rm(input,{force:true});await browser?.close();server.closeAllConnections();server.close();await rm(root,{recursive:true,force:true});
+  await save();await rm(input,{force:true});await browser?.close();await server?.close();
 }
