@@ -252,8 +252,9 @@ export function authoredLayerDestinations(config:AuthoredDisplayConfig,nodeDispl
 export function diagnoseAuthoredDisplay(config:AuthoredDisplayConfig,graph?:AuthoredDisplayGraph):AuthoredDisplayIssue[]{
   const issues:AuthoredDisplayIssue[]=[];
   const layers=new Set(config.layers.map(layer=>layer.id));
-  const nodes=new Map(config.nodeDisplays.map(node=>[node.id,node]));
+  const nodes=new Map<string,AuthoredDisplayConfig['nodeDisplays'][number]>();
   for(const node of config.nodeDisplays){
+    nodes.set(node.id,node);
     if(!layers.has(node.layerId))issues.push({kind:'node-display',reason:'layer-missing',nodeDisplayId:node.id,layerId:node.layerId});
     if(graph&&!graph.records.has(node.entityId))issues.push({kind:'node-display',reason:'record-missing',nodeDisplayId:node.id,entityId:node.entityId});
   }

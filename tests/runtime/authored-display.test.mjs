@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {diagnoseAuthoredDisplay,introducedAuthoredDisplayIssues,parseAuthoredDisplay} from '../../dist/view-engine/src/index.js';
+import {diagnoseAuthoredDisplay,introducedAuthoredDisplayIssues,parseAuthoredDisplay,stageWorkspaceView,ViewEditor} from '../../dist/view-engine/src/index.js';
 
 const record=id=>({id,typeId:'example.person',schemaVersion:1,fields:{name:id}});
 const graph=(ids=['entity:1','entity:2'])=>({
@@ -62,4 +62,34 @@ test('duplicate transition IDs are rejected by the parser with the offending ID'
     {id:'route:dup',upperNodeDisplayId:'node:l',lowerNodeDisplayId:'node:u'},
   ];
   assert.throws(()=>parseAuthoredDisplay(value),/duplicate transition route:dup/);
+});
+
+test('staged additions match complete before/after diagnostics including orphan reattachment',()=>{
+  const view={id:'view',positions:{},authoredDisplay:config()};
+  for(const node of view.authoredDisplay.nodeDisplays)node.position={x:100,y:80};
+  const node=(id,recordId,layerId='layer:a')=>({type:'node-display.add',id,recordId,layerId,position:{x:2,y:3}});
+  const attach=structuredClone(view);
+  attach.authoredDisplay.relationDisplays[0].branches[0].nodeDisplayId='lost';
+  const route=structuredClone(view);
+  route.authoredDisplay.transitions=[{id:'route',upperNodeDisplayId:'node:u',lowerNodeDisplayId:'lost'}];
+  const line={type:'relation-display.add',id:'link',layerId:'layer:a',relationId:'relation:1',
+    branches:[{id:'member:new',role:'unknown',nodeDisplayId:'node:u'}]};
+  for(const [input,ops,failure] of [
+    [view,[node('other','entity:2')]],
+    [view,[node('other','removed')],/record-missing/],
+    [view,[node('other','entity:1','missing')],/layer-missing/],
+    [attach,[node('lost','entity:2')],/node-display-mismatch/],
+    [attach,[node('lost','entity:1')]],
+    [route,[node('lost','entity:1')],/transition-same-layer/],
+    [route,[node('lost','entity:1','layer:b')]],
+    [{...view,authoredDisplay:{...config(),relationDisplays:[]}},[line],/role-missing/],
+  ]){
+    const staged=stageWorkspaceView(structuredClone(input)),full=new ViewEditor(input);
+    for(const editor of [staged,full]){
+      if(failure)assert.throws(()=>editor.transact(ops,graph()),failure);
+      else editor.transact(ops,graph());
+    }
+    assert.deepEqual(staged.view,full.view);
+    if(failure)assert.deepEqual(staged.view,input);
+  }
 });

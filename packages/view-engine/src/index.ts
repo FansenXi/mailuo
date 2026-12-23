@@ -1,7 +1,7 @@
 ﻿import type {AuthoredDisplayConfig,ViewDefinition,ID} from '../../core-model/src/index.js';
 import {finish} from '../../core-model/src/work-steps.js';
 import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
-import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay,checkAuthoredDisplaySteps,readAuthoredDisplay,introducedAuthoredDisplayIssues,isAuthoredDisplayMarker,
+import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay,checkAuthoredDisplaySteps,readAuthoredDisplay,diagnoseAuthoredDisplay,introducedAuthoredDisplayIssues,isAuthoredDisplayMarker,
   moveAuthoredLayer,planAuthoredLayerRemoval,type AuthoredDisplayGraph} from './authored-display.js';
 import {AUTHORED_STYLES_KEY,checkAuthoredStyles,inspectAuthoredStyles,introducedAuthoredStyleIssues,isAuthoredStylesMarker} from './authored-styles.js';
 import {applyNodeDisplayMoves} from './node-display-move.js';
@@ -98,6 +98,34 @@ export function stageWorkspaceView(view:ViewDefinition):Pick<ViewEditor,'view'|'
       draft=applyViewTransaction(draft,ops,graph,options,'staged').next;
     },
   };
+}
+
+// Both display collections have passed shape, cycle and unique-ID checks.
+// Compare bindings against the same final graph as the full diagnosis.
+// An additional pin may resolve a dangling branch or navigation route and
+// expose a different error, in which case compare the complete issue sets.
+function addedBindingIssues(before:AuthoredDisplayConfig,after:AuthoredDisplayConfig,graph:AuthoredDisplayGraph){
+  if(before.layers!==after.layers||before.transitions!==after.transitions||
+     before.nodeDisplays.length>after.nodeDisplays.length||before.relationDisplays.length>after.relationDisplays.length)return;
+  const added=after.nodeDisplays.slice(before.nodeDisplays.length);
+  if(before.nodeDisplays!==after.nodeDisplays&&before.nodeDisplays.some((node,i)=>{
+    const next=after.nodeDisplays[i]!;
+    return node!==next&&(node.id!==next.id||node.layerId!==next.layerId||node.entityId!==next.entityId);
+  }))return;
+  if(before.relationDisplays!==after.relationDisplays&&before.relationDisplays.some((row,i)=>row!==after.relationDisplays[i]))return;
+  const ids=new Set(added.map(node=>node.id));
+  if(ids.size){
+    for(const row of before.relationDisplays)for(const branch of row.branches)if(ids.has(branch.nodeDisplayId))return;
+    for(const route of before.transitions??[])if(ids.has(route.upperNodeDisplayId)||ids.has(route.lowerNodeDisplayId))return;
+  }
+  const lines=after.relationDisplays.slice(before.relationDisplays.length);
+  const endpoints=new Set<string>();
+  for(const row of lines)for(const branch of row.branches)endpoints.add(branch.nodeDisplayId);
+  const nodes=endpoints.size?after.nodeDisplays.filter(node=>ids.has(node.id)||endpoints.has(node.id)):added;
+  const issues=diagnoseAuthoredDisplay({...after,nodeDisplays:nodes,relationDisplays:lines,transitions:[]},graph);
+  // Old endpoints supply bindings, but their own missing records/layers
+  // were already missing when evaluated against this same graph.
+  return issues.filter(issue=>issue.kind!=='node-display'||ids.has(issue.nodeDisplayId!));
 }
 
 function applyViewTransaction(base:ViewDefinition,ops:ViewOp[],graph:AuthoredDisplayGraph|undefined,
@@ -212,7 +240,8 @@ function applyViewTransaction(base:ViewDefinition,ops:ViewOp[],graph:AuthoredDis
     }
     if(after&&checkReferences){
       if(!graph)throw Error('authoredDisplay edits require the current graph snapshot');
-      const introduced=introducedAuthoredDisplayIssues(before,after,graph);
+      const introduced=(borrow&&before?addedBindingIssues(before,after,graph):undefined)??
+        introducedAuthoredDisplayIssues(before,after,graph);
       if(introduced.length)throw Error(`authoredDisplay introduces invalid references: ${JSON.stringify(introduced)}`);
     }
   }
