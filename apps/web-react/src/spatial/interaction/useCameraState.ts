@@ -1,15 +1,14 @@
 import {useCallback, useMemo, useRef, useState} from 'react';
-import {PerspectiveCamera} from 'three';
 import type {MotionConfig, SpatialCanvasProps} from '../contracts.js';
 import {useMotionConfig, useReducedMotion} from '../motion-config.js';
 import {CameraRig} from './CameraRig.js';
-import {CAMERA_FOV, CAMERA_NEAR, CAMERA_FAR} from './camera-defaults.js';
+import {createCanvasCamera} from './camera-defaults.js';
 
 interface PendingDetailFocus {recordId?:string;entryMacroId?:string;distance:number;}
 
 export function useCameraState(props: SpatialCanvasProps) {
   // The one camera instance shared by R3F and the rig.
-  const cameraInstance = useMemo(() => new PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR), []);
+  const cameraInstance = useMemo(createCanvasCamera, []);
 
   // Live motion config: the debug panel writes the store, so the store is the single source of truth.
   const storeMotion = useMotionConfig();

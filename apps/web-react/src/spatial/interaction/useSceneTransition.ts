@@ -1,3 +1,4 @@
+import {canvasViewport} from './camera-defaults.js';
 import {openWorkspace} from './canvas-framing.js';
 import {selectedTitleMargin} from './title-metrics.js';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
@@ -77,9 +78,8 @@ export function useSceneTransition(props: SpatialCanvasProps, {
       let fittedViewport: number | undefined;
       const applyFrame = () => {
         const container = containerRef.current;
-        const width = Math.max(1, container?.clientWidth ?? 0);
-        const height = Math.max(1, container?.clientHeight ?? 0);
-        if (width > 2 && height > 2) rigInstance.resize(width, height);
+        const size = container && canvasViewport(container);
+        if (size && size.width > 2 && size.height > 2) rigInstance.resize(size.width, size.height);
         if (adapter.authoredLayers && fittedViewport === rigInstance.viewportRevision) return;
         // A reading preview opened on this adapter already owns its framing (the entry framing is a one-shot
         // on the selected subject), so a late fit must not replace the reading frame.

@@ -6,9 +6,13 @@ import {build} from 'esbuild';
 // Bundle the camera rig (and its `three` / spatial-engine imports) the same way the
 // other runtime tests bundle a single web-react module, so this test runs against the
 // real production rig rather than a reimplementation.
-const bundle=await build({entryPoints:[fileURLToPath(new URL('../../apps/web-react/src/spatial/interaction/CameraRig.ts',import.meta.url))],
+const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../../apps/web-react/src',import.meta.url)),contents:`
+  export {CameraRig} from './spatial/interaction/CameraRig.ts';
+  export {createCanvasCamera,canvasViewport} from './spatial/interaction/camera-defaults.ts';
+  export {screenToLayer3D} from './canvas-node-coordinates.ts';
+`},
   bundle:true,platform:'node',format:'esm',write:false,logLevel:'silent'});
-const {CameraRig}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const {CameraRig,createCanvasCamera,canvasViewport,screenToLayer3D}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 const MOTION={hoverMs:200,focusMs:460,detailEnterMs:640,detailExitMs:720,layerFadeMs:300,panelMs:200,dampingMs:90,
   wheelZoomSpeed:1,ctrlZoomSpeed:2.6,pinchZoomSpeed:1,panSpeed:1,pitchInitial:0.14,pitchMax:0.5,yawLimit:0.55,
@@ -158,7 +162,7 @@ test('duplicate viewport measurements leave the camera asleep, changed bounds an
   assert.equal(rig.viewportRevision,start+4);
   assert.equal(rig.camera.aspect,800/550);
   assert.deepEqual(rig.getVisibleViewport(),{x:0,y:0,width:800,height:550});
-  // React Three Fiber can update the camera directly while resizing.
+  // Repair an external projection change even when the box is unchanged.
   rig.camera.aspect=1;
   rig.resize(800,550);
   assert.equal(rig.camera.aspect,800/550);
@@ -308,4 +312,32 @@ test('zoom interrupts a flight at its current pose and keeps the projected point
   const projected=rig.projectToScreen(point);
   assert.ok(Math.abs(rig.snapshot().distance-15)<.01);
   assert.ok(Math.hypot(projected.x-anchor.x,projected.y-anchor.y)<.1);
+});
+
+test('fractional viewports round-trip a clicked layer point across resize and refit',()=>{
+  const camera=createCanvasCamera();
+  assert.equal(camera.manual,true,'the rig owns aspect and view offset together');
+  const rig=new CameraRig({camera,dom:{},width:1,height:1,fov:40,near:.1,far:600,motion:MOTION,reducedMotion:false});
+  for(const rect of [{left:19.25,top:41,width:819.375,height:601.5},{left:32,top:0,width:616.625,height:724.25}]){
+    const host={clientWidth:Math.round(rect.width),clientHeight:Math.round(rect.height),getBoundingClientRect:()=>rect};
+    const viewport=canvasViewport(host);
+    assert.deepEqual(viewport,{width:rect.width,height:rect.height});
+    const crop={x:0,y:0,width:rect.width,height:rect.height-88};
+    rig.setViewOffset(crop,viewport);
+    const revision=rig.viewportRevision;
+    assert.equal(camera.aspect,rect.width/rect.height);
+    assert.equal(camera.view.fullWidth,rect.width);
+    assert.equal(camera.view.fullHeight,rect.height);
+    const client={x:rect.left+rect.width*.38,y:rect.top+rect.height*.4};
+    const layer={origin:{x:0,y:0},depth:0,unitScale:1};
+    const point=screenToLayer3D({client,rect,camera,layer});
+    assert.ok(point);
+    const screen=rig.projectToScreen([point.x,-point.y,0]);
+    assert.ok(Math.abs(screen.x+rect.left-client.x)<1e-8);
+    assert.ok(Math.abs(screen.y+rect.top-client.y)<1e-8);
+    const {width,height}=canvasViewport(host);
+    rig.resize(width,height);
+    assert.equal(rig.viewportRevision,revision);
+    assert.deepEqual(screenToLayer3D({client,rect,camera,layer}),point);
+  }
 });

@@ -2,6 +2,7 @@ import {fitCanvas} from './canvas-framing.js';
 import {useCallback, useEffect, useRef} from 'react';
 import type {SpatialCanvasProps} from '../contracts.js';
 import {CameraRig} from './CameraRig.js';
+import {canvasViewport} from './camera-defaults.js';
 import type {CanvasSession} from './useCanvasSession.js';
 import type {CameraState} from './useCameraState.js';
 import type {CanvasAdapter} from './useCanvasAdapter.js';
@@ -27,8 +28,7 @@ export function useViewportLayout(props: SpatialCanvasProps, {
     const container = containerRef.current;
     const instance = rigRef.current;
     if (!container || !instance) return;
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
+    const {width, height} = canvasViewport(container);
     let covered: {x: number; y: number} | null = null;
     if (debugViewOffset) covered = debugViewOffset;
     else if (propsRef.current.inspectorOpen) {

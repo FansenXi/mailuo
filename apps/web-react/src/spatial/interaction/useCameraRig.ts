@@ -1,7 +1,7 @@
 import {useEffect, useRef} from 'react';
 import {motionStore} from '../motion-config.js';
 import {CameraRig} from './CameraRig.js';
-import {CAMERA_FOV, CAMERA_NEAR, CAMERA_FAR} from './camera-defaults.js';
+import {CAMERA_FOV, CAMERA_NEAR, CAMERA_FAR, canvasViewport} from './camera-defaults.js';
 import type {CanvasSession} from './useCanvasSession.js';
 import type {CameraState} from './useCameraState.js';
 import type {CanvasAdapter} from './useCanvasAdapter.js';
@@ -33,13 +33,11 @@ export function useCameraRig({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const rect = container.getBoundingClientRect();
     const instance = new CameraRig({
       dom: container,
       requestFrame: () => runtimeRef.current.requestFrame(),
       camera: cameraInstance,
-      width: Math.max(1, rect.width),
-      height: Math.max(1, rect.height),
+      ...canvasViewport(container),
       fov: CAMERA_FOV,
       near: CAMERA_NEAR,
       far: CAMERA_FAR,
