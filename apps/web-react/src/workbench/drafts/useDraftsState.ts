@@ -20,12 +20,17 @@ export function useDraftsState() {
   // coexist with it. File choices and other operations still watch every draft.
   const lastNonStyleDraft = useRef(0);
   function advanceDraftClock() {
-    draftClock.current++;
-    setEditorDraftRevision(draftClock.current);
+    setEditorDraftRevision(++draftClock.current);
+  }
+  // A local editor already owns its input and rerenders itself. The draft
+  // clock must still invalidate in-flight file and style operations, but
+  // only shared field/schema changes need to wake the workbench subscribers.
+  function touchLocalDraft() {
+    lastNonStyleDraft.current = ++draftClock.current;
   }
   function touchEditorDraft() {
-    advanceDraftClock();
-    lastNonStyleDraft.current = draftClock.current;
+    touchLocalDraft();
+    setEditorDraftRevision(draftClock.current);
   }
   function markEditorDraft() {
     touchEditorDraft();
@@ -76,6 +81,7 @@ export function useDraftsState() {
     syncEditorDraftDirty,
     lastNonStyleDraft,
     advanceDraftClock,
+    touchLocalDraft,
     touchEditorDraft,
     markEditorDraft,
     clearLiteratureDrafts,

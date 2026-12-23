@@ -73,7 +73,7 @@ npm start
 
 [目录与画面准备](../apps/web-react/src/workbench/project/useCatalogState.ts)共用计算时间片。大图中原有点击目标仍然有效且计算量受限时，[画布状态](../apps/web-react/src/canvas-scene-store.ts)在 React 安装工作区前准备一份候选画面。只有工作区、视图、会话、面板数据和可见范围全部匹配时才能接收它。准备期间不会改变已显示的坐标、相机或点击目标。
 
-[三维画布](../apps/web-react/src/spatial/interaction/CommittedScene.tsx)只在场景、相机或渲染设置变化时接收外层更新。输入框改字时，表单可以独立刷新。画布自己的尺寸变化、上下文恢复和动画仍可触发绘制。
+[三维画布](../apps/web-react/src/spatial/interaction/CommittedScene.tsx)只在场景、相机或渲染设置变化时接收外层更新。输入框改字时，表单可以独立刷新。画布自己的尺寸变化、上下文恢复和动画仍可触发绘制。建点名称由输入框管理。每次改名同步更新草稿序号，让未完成的文件和样式操作检查到新输入，打开和关闭草稿时再通知工作台。
 
 相机初始化、调整窗口和再次适配时使用画布实际的 CSS 尺寸，保留小数像素。相机控制器同时设置宽高比和视口偏移，渲染器只调整绘图缓冲区，避免同一个点击在不同排布时序下落在两处。
 

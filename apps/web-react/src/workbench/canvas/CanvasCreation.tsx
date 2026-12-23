@@ -28,7 +28,7 @@ export function CanvasCreation({
   },
   viewport: {spatialControls},
   live: {canvasInputs},
-  drafts: {touchEditorDraft},
+  drafts: {touchLocalDraft},
   catalogLabels: {empty, emptyTitle, types, workspaceCitations, referenceSourceNames},
   selectedItems: {semanticConfig},
   views: {viewScopeId},
@@ -130,7 +130,7 @@ export function CanvasCreation({
           session={draftSession}
           viewId={ws.view.id}
           inputChannel={canvasInputs}
-          onDraftInput={touchEditorDraft}
+          onDraftInput={touchLocalDraft}
           pendingOutcome={historyOutcome?.session === draftSession}
           confirmed={canvasCreateConfirmed}
           revision={() => projectService.historyState()?.revision}
