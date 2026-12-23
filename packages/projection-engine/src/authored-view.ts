@@ -1,3 +1,4 @@
+import {finish} from '../../core-model/src/work-steps.js';
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,DisplayTarget,ViewDefinition} from '../../core-model/src/index.js';
 import {collapsedTopicDisplays,diagnoseAuthoredDisplay,inspectAuthoredDisplay,type AuthoredDisplayGraph,type AuthoredDisplayIssue} from '../../view-engine/src/index.js';
 import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
@@ -33,34 +34,46 @@ export function projectAuthoredView(view:ViewDefinition,graph:AuthoredDisplayGra
 // Reuse only a proven prefix of the complete, unmasked registry. A branch
 // depends on its display, its relation and its node bindings. Rebuild the
 // changed tail through the same validator and projector as a fresh view.
-export function refreshRegistry(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
+export function refreshRegistry(...args:Parameters<typeof refreshRegistrySteps>){
+  return finish(refreshRegistrySteps(...args));
+}
+
+export function* refreshRegistrySteps(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
   prior:{view:ViewDefinition;config:AuthoredDisplayConfig;snapshot:AuthoredDisplayGraph},
-  full:AuthoredGraphProjection,cleanBase=false):Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined{
+  full:AuthoredGraphProjection,cleanBase=false):Generator<void,Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined>{
   const before=prior.config,displays=config.relationDisplays;
   if(prior.view.id!==viewId||!cleanBase||!hasFrozenJsonProof(config)||!hasFrozenJsonProof(before)||
       full.issues.length||full.invalidatedTargets.length||full.orphanedOverrides.length)return;
 
-  let shared=0;
+  let shared=0,processed=0;
   for(const display of displays){
     if(display!==before.relationDisplays[shared])break;
     const row=graph.relations.get(display.relationId);
     if(!row||row!==prior.snapshot.relations.get(display.relationId)||!hasFrozenJsonProof(row))break;
     shared++;
+    if((++processed&511)===0)yield;
   }
   if(!shared&&displays.length)return;
   const tail=displays.slice(shared);
   const targets=new Set<string>();
-  for(const display of tail)for(const branch of display.branches)targets.add(branch.nodeDisplayId);
+  for(const display of tail)for(const branch of display.branches){
+    targets.add(branch.nodeDisplayId);
+    if((++processed&511)===0)yield;
+  }
 
   // A checked view already guarantees unique IDs. Identical old nodes,
   // layers and routes cannot acquire a binding issue when appending pins.
-  const append=config.layers===before.layers&&config.transitions===before.transitions&&
-    config.nodeDisplays.length>=before.nodeDisplays.length&&
-    before.nodeDisplays.every((node,i)=>node===config.nodeDisplays[i]);
+  let append=config.layers===before.layers&&config.transitions===before.transitions&&
+    config.nodeDisplays.length>=before.nodeDisplays.length;
+  if(append&&config.nodeDisplays!==before.nodeDisplays)for(let i=0;i<before.nodeDisplays.length;i++){
+    if(before.nodeDisplays[i]!==config.nodeDisplays[i]){append=false;break;}
+    if((++processed&1023)===0)yield;
+  }
   if(!append&&diagnoseAuthoredDisplay(config,graph).length)return;
   const layers=new Set(config.layers.map(l=>l.id));
   const nodes:AuthoredGraphProjection['nodes']=[],endpoints:AuthoredDisplayConfig['nodeDisplays'][number][]=[];
   for(const display of config.nodeDisplays){
+    if((++processed&511)===0)yield;
     if(!graph.records.has(display.entityId)||!layers.has(display.layerId))return;
     if(targets.has(display.id))endpoints.push(display);
     const same=full.nodes[nodes.length];
@@ -69,7 +82,11 @@ export function refreshRegistry(viewId:string,config:AuthoredDisplayConfig,graph
   }
   const removed=shared<before.relationDisplays.length?
     new Set(before.relationDisplays.slice(shared).map(display=>display.id)):undefined;
-  for(const hub of full.nodes)if(hub.kind==='aggregate'&&!removed?.has(hub.displayId))nodes.push(hub);
+  for(let i=before.nodeDisplays.length;i<full.nodes.length;i++){
+    const hub=full.nodes[i]!;
+    if(hub.kind==='aggregate'&&!removed?.has(hub.displayId))nodes.push(hub);
+    if((++processed&1023)===0)yield;
+  }
   let edges=removed?full.edges.filter(edge=>!removed.has(edge.displayId)):full.edges;
   if(tail.length){
     // Transitions were proved above. They are unrelated to this subset.

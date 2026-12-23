@@ -152,8 +152,11 @@ function workspaceFromProjection(decoded:Awaited<ReturnType<typeof decodeWorkspa
     get snapshot() { return structuredClone(graph); },
     get schema() { return new SchemaRegistry(schema); },
   };
-  if(sealed)editor.panelSnapshot=()=>({revision:graph.revision,records:new Map(graph.records),
-    relations:new Map(graph.relations),sources:new Map(graph.sources)});
+  if(sealed){
+    sealedGraphs.add(editor);
+    editor.panelSnapshot=()=>({revision:graph.revision,records:new Map(graph.records),
+      relations:new Map(graph.relations),sources:new Map(graph.sources)});
+  }
   projectionData.set(editor, {snapshot: graph, schema});
   const views = decoded.views.length ? decoded.views : [{id: 'default', positions: {}}];
   const viewEditors = views.map(view => ({view}));
@@ -181,6 +184,20 @@ function workspaceFromProjection(decoded:Awaited<ReturnType<typeof decodeWorkspa
 // Only handles sealed at the service boundary can be carried forward. No
 // view, context, mutable exchange document or history is kept in this index.
 const publishedGraphs=new WeakMap<GraphProjection,string>();
+const sealedGraphs=new WeakSet<GraphProjection>();
+
+// Scene and inspector own different maps. The decoder has already proved
+// every row frozen. Copy from the private graph, never from a mutable panel.
+export function* capturePublishedGraph(editor:GraphProjection){
+  if(!sealedGraphs.has(editor))return;
+  const {snapshot}=projectionData.get(editor)!;
+  const records=new Map(snapshot.records);
+  yield;
+  const relations=new Map(snapshot.relations);
+  yield;
+  return {records,relations,sources:new Map(snapshot.sources)};
+}
+
 export function isPublishedGraph(editor:GraphProjection):boolean{
   return publishedGraphs.has(editor);
 }

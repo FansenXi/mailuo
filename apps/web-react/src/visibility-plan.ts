@@ -1,12 +1,14 @@
+import {finish,type Work} from '../../../packages/core-model/src/work-steps.js';
+import {hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.js';
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
 import {usesLabelRefinement} from '../../../packages/spatial-engine/src/authored-layout-refinement.js';
 import {prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
-import {captureSpatialGraph,captureSpatialPlan,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
+import {captureSpatialGraph,projectCapturedSpatial,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
 import {bindAuthoredLayout,type LayoutIdentity} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {sameOrderedJson} from '../../../packages/workspace-commands/src/value-equality.js';
 import type {EditorPanelData} from './editor-panel-data.js';
-import {isPublishedGraph,type Workspace} from './workspace.js';
+import {capturePublishedGraph,isPublishedGraph,type Workspace} from './workspace.js';
 
 type Plan=Extract<AuthoredLayoutPlan,{status:'authored'}>;
 type Measure=(labels:LayoutLabels)=>LayoutLabels;
@@ -45,22 +47,27 @@ function measureReference({nodes,edges}:LayoutLabels,measure:Measure){
 // Projection binds records by membership, never by their fields. Relations
 // carry roles, visibility and semantic metadata, so changes there rebuild.
 // Compare against the captured graph, not a mutable UI map or a revision ID.
-function contentPlan(previous:CanvasPlan,workspace:Workspace,data:EditorPanelData,measure:Measure,identify?:LayoutIdentity):CanvasPlan|undefined{
+function* contentPlan(previous:CanvasPlan,workspace:Workspace,data:EditorPanelData,after:ReturnType<typeof captureSpatialGraph>,measure:Measure,identify?:LayoutIdentity):Work<CanvasPlan|undefined>{
   const {plan:{base,registry:old},scope}=previous;
-  const before=base.snapshot,after=data.snapshot;
+  const before=base.snapshot;
   if(!sameOrderedJson(workspace.view,base.view)||!sameOrderedJson(workspace.presentation,base.presentation)||
       !sameOrderedJson(previous.data.definitions,data.definitions)||
       before.records.size!==after.records.size||before.relations.size!==after.relations.size)return;
   const prior=before.relations.values();
-  for(const row of after.relations.values())if(!sameOrderedJson(row,prior.next().value))return;
+  let processed=0;
+  for(const row of after.relations.values()){
+    if(!sameOrderedJson(row,prior.next().value))return;
+    if((++processed&1023)===0)yield;
+  }
   const refine=usesLabelRefinement(base.config,old.projection);
   const changedRecords=new Set<string>();
   for(const [id,row] of after.records){
+    if((++processed&1023)===0)yield;
     const existing=before.records.get(id);
     if(!existing)return;
     if(refine&&row!==existing)changedRecords.add(id);
   }
-  const snapshot=captureSpatialGraph(after);
+  const snapshot=after;
   const {config,view,presentation,unitScale}=base;
   const styles=old.styles.status==='absent'?old.styles:prepareAuthoredStyles(view,snapshot,{schema:data.definitions});
   const referenceLabels=refine?resolveAuthoredLayoutLabels(config.layers,old.projection,snapshot,presentation,styles,
@@ -100,24 +107,28 @@ function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure,id
 
 /** The one previous plan belongs to a committed render of this canvas.
  * Reuse is limited to checked revisions with matching dependencies. */
-export function planCanvas(...input:Parameters<typeof captureCanvasPlan>):CanvasPlan|undefined{
-  return captureCanvasPlan(...input)();
+export function planCanvas(...input:Parameters<typeof canvasPlanSteps>):CanvasPlan|undefined{
+  return finish(canvasPlanSteps(...input));
 }
 
-export function captureCanvasPlan(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan,identify?:LayoutIdentity):()=>CanvasPlan|undefined{
-  if(workspace.editor!==data.editor)return ()=>undefined;
+export function* canvasPlanSteps(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,
+  previous?:CanvasPlan,identify?:LayoutIdentity):Work<CanvasPlan|undefined>{
+  if(workspace.editor!==data.editor)return;
   const reusable=previous?.scope===scope&&isPublishedGraph(previous.data.editor)&&isPublishedGraph(workspace.editor);
-  if(reusable){
-    const refreshed=previous.data===data?geometryPlan(previous,workspace,measure,identify):
-      contentPlan(previous,workspace,data,measure,identify);
-    if(refreshed)return ()=>refreshed;
+  if(reusable&&previous.data===data){
+    const refreshed=geometryPlan(previous,workspace,measure,identify);
+    if(refreshed)return refreshed;
+  }
+  const view=hasFrozenJsonProof(workspace.view)?workspace.view:structuredClone(workspace.view);
+  const snapshot=(yield* capturePublishedGraph(workspace.editor))??captureSpatialGraph(data.snapshot);
+  yield;
+  if(reusable&&previous.data!==data){
+    const refreshed=yield* contentPlan(previous,workspace,data,snapshot,measure,identify);
+    if(refreshed)return refreshed;
   }
   let labels:LayoutLabels|undefined,referenceLabels:LayoutLabels|undefined;
-  const project=captureSpatialPlan({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
+  const plan=yield* projectCapturedSpatial({view,snapshot,schema:data.definitions,presentation:workspace.presentation,
     labelsForPlacementOnly:true,measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify,reusable?previous.plan:undefined);
-  return ()=>{
-    const plan=project();
-    if(plan.status==='authored'&&labels&&referenceLabels)
-      return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
-  };
+  if(plan.status==='authored'&&labels&&referenceLabels)
+    return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
 }

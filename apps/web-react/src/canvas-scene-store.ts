@@ -1,3 +1,4 @@
+import {finish} from '../../../packages/core-model/src/work-steps.js';
 import {reviseFixedPlacement,solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/index.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
@@ -7,7 +8,7 @@ import {measureAuthoredLayoutLabels} from './authored-layout-measurement.js';
 import {layoutWorkerUrl} from './layout-worker-url.js';
 import {CanvasLayoutChannel,canvasIdentity,layoutSource,type PreparedLayout} from './canvas-layout-channel.js';
 import {retainArrangement,retainedSettings,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
-import {captureCanvasPlan,type CanvasPlan} from './visibility-plan.js';
+import {canvasPlanSteps,type CanvasPlan} from './visibility-plan.js';
 import {canvasFrame,previewOrder,sameVisibility,type Visibility} from './canvas-frame.js';
 import {localPlacementBudget,localProjectionLimit,requiresLayoutWorker,yieldCanvasTask} from './canvas-schedule.js';
 
@@ -20,9 +21,9 @@ type Publication={input:SceneInput;mask:Visibility;geometry?:Geometry;frame?:Ret
 // Layout identity and the placement budget are identical on both paths.
 // The publication path can stop here. A worker is started only after the
 // window actually adopts an input that still needs one.
-function captureScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:PlacedCanvas,preview?:PreparedLayout){
-  const project=captureCanvasPlan(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
-  return ()=>resolveScene(project(),usePreviewOrder,prior);
+function* captureScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:PlacedCanvas,preview?:PreparedLayout){
+  const canvas=yield* canvasPlanSteps(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
+  return resolveScene(canvas,usePreviewOrder,prior);
 }
 
 function resolveScene(canvas:CanvasPlan|undefined,usePreviewOrder:boolean,prior?:PlacedCanvas){
@@ -68,6 +69,20 @@ export class CanvasSceneStore {
   };
   snapshot=()=>this.current;
 
+  // Check ownership before resuming any private work, including scanning
+  // the unchanged prefix of a previously projected graph.
+  private async project(work:ReturnType<typeof captureScene>,started:number,live:()=>boolean){
+    for(;;){
+      if(performance.now()-started>=5){
+        await this.nextTask();
+        if(!live())return;
+        started=performance.now();
+      }
+      const step=work.next();
+      if(step.done)return {plan:step.value,started};
+    }
+  }
+
   // A service receipt can prepare the read model before installing it in
   // React. It never changes the displayed revision, hit targets or camera.
   // Keep only one candidate. A scope change or any intervening request
@@ -84,14 +99,12 @@ export class CanvasSceneStore {
     if(!config||!requiresLayoutWorker(config)||
        config.nodeDisplays.length+config.relationDisplays.length>localProjectionLimit)return;
     const input={...last.input,workspace,data};
-    if(performance.now()-started>=5){
-      await this.nextTask();
-      if(last!==this.current||last.input!==this.desired)return;
-      started=performance.now();
-    }
-    const plan=captureScene(input,prior)();
-    if(performance.now()-started>=5)await this.nextTask();
-    if(last!==this.current||last.input!==this.desired)return;
+    const live=()=>last===this.current&&last.input===this.desired;
+    const result=await this.project(captureScene(input,prior),started,live);
+    if(!result||!live())return;
+    if(performance.now()-result.started>=5)await this.nextTask();
+    if(!live())return;
+    const {plan}=result;
     const ready=plan.geometry?compose(input,mask,plan.geometry):undefined;
     this.staged={input,plan,ready};
   }
@@ -169,13 +182,13 @@ export class CanvasSceneStore {
     let started=performance.now();
     const prior=this.committed;
     if(!staged){
-      const project=captureScene(input,prior,preview);
-      if(heavy&&performance.now()-started>=5){
-        await this.nextTask();
-        if(generation!==this.generation)return;
-        started=performance.now();
-      }
-      staged=project();
+      const work=captureScene(input,prior,preview);
+      if(heavy){
+        const result=await this.project(work,started,()=>generation===this.generation);
+        if(!result||generation!==this.generation)return;
+        staged=result.plan;
+        started=result.started;
+      }else staged=finish(work);
     }
     const {canvas,geometry}=staged;
     if(geometry){

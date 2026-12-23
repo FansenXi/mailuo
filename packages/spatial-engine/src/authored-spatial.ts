@@ -1,8 +1,9 @@
+import {finish,type Work} from '../../core-model/src/work-steps.js';
 import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,DomainSchema,GraphSnapshot,ID,ViewDefinition} from '../../core-model/src/index.js';
 import {layoutWithoutSolver,type AuthoredDisplayLayout,type Position} from '../../layout-engine/src/index.js';
 import {isDashedRelationStatus,prepareAuthoredStyles,resolvePresentation,resolveReviewWeight,type PreparedAuthoredStyles,type PresentationConfig} from '../../presentation-engine/src/index.js';
-import {projectAuthoredView,projectCheckedDisplays,refreshRegistry,type AuthoredViewProjectionOptions} from '../../projection-engine/src/authored-view.js';
+import {projectAuthoredView,projectCheckedDisplays,refreshRegistrySteps,type AuthoredViewProjectionOptions} from '../../projection-engine/src/authored-view.js';
 import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,topicChildren,
   checkAuthoredDisplay,checkAuthoredStyles,inspectAuthoredLayerDepths,inspectAuthoredLayerSpaces,type AuthoredDisplayGraph,type AuthoredDisplayIssue} from '../../view-engine/src/index.js';
 import {deriveAuthoredLayerPlan,type AuthoredLayerSpace} from './authored-scale.js';
@@ -129,19 +130,22 @@ export function captureSpatialPlan(input:PrepareAuthoredSpatialInput,identify?:L
   previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>){
   const view=hasFrozenJsonProof(input.view)?input.view:structuredClone(input.view);
   const snapshot=captureSpatialGraph(input.snapshot);
-  return ()=>projectSpatialPlan({...input,view,snapshot},identify,previous);
+  return ()=>finish(projectCapturedSpatial({...input,view,snapshot},identify,previous));
 }
 
-function projectSpatialPlan(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity,
-  previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>):AuthoredLayoutPlan{
+// The owner has detached all lookup maps before giving up control.
+// Both scheduled and immediate callers run exactly the same projection.
+export function* projectCapturedSpatial(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity,
+  previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>):Work<AuthoredLayoutPlan>{
   const {view,snapshot}=input;
   const options={includeHiddenLayers:true,includeCollapsedTopics:true};
   const config=view[AUTHORED_DISPLAY_KEY];
   const full=Object.hasOwn(view,AUTHORED_DISPLAY_KEY)&&checkAuthoredDisplay(config)
-    ?(previous&&refreshRegistry(view.id,config,snapshot,previous.base,previous.registry.projection,previous.registry.checkedIssues?.length===0))
+    ?(previous&&(yield* refreshRegistrySteps(view.id,config,snapshot,previous.base,previous.registry.projection,previous.registry.checkedIssues?.length===0)))
       ??projectCheckedDisplays(view.id,config,snapshot,options)
     :projectAuthoredView(view,snapshot,options);
   if(full.status!=='authored')return full;
+  yield;
   const spatial=structuredClone(input.spatial??parseSpatialConfig(view));
   if(!Number.isFinite(spatial.unitScale)||spatial.unitScale<=0)throw Error('spatial unitScale must be positive');
   const visuals=structuredClone(input.visuals??parseVisuals(view));

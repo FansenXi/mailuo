@@ -5,6 +5,7 @@ import test from 'node:test';
 import {surveyProject} from '../browser/scale/project.mjs';
 
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
+  export {canvasPlanSteps} from './apps/web-react/src/visibility-plan.ts';
   export {CanvasSceneStore,readableScene} from './apps/web-react/src/canvas-scene-store.ts';
   export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
@@ -295,4 +296,28 @@ test('a scheduled projection consumes the captured graph even if the calling pan
   const actual=project();
   assert.deepEqual(actual.base,expected.base);
   assert.deepEqual(actual.registry,expected.registry);
+});
+
+test('a retired scene stops inside capture, the winning projection uses private sealed rows',async()=>{
+  const raw=(await surveyProject(1300,10)).workspace;
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {workspace}=await reader.open({projectId:raw.id,revision:1,workspace:structuredClone(raw),
+    canUndo:false,canRedo:false,readOnly:false});
+  const data=api.readPanelData(workspace.editor);
+  const measure=metrics=>metrics;
+  const build=()=>api.canvasPlanSteps('scope',workspace,data,measure);
+  const retired=build();
+  assert.equal(retired.next().done,false);
+  retired.return();
+  const work=build();
+  assert.equal(work.next().done,false);
+  data.snapshot.records.clear();
+  data.snapshot.relations.clear();
+  let step=work.next();
+  while(!step.done)step=work.next();
+  const expected=api.planAuthoredSpatial({view:structuredClone(workspace.view),snapshot:workspace.editor.snapshot,
+    schema:data.definitions,presentation:workspace.presentation,labelsForPlacementOnly:true});
+  assert.deepEqual(step.value.plan.base,expected.base);
+  assert.deepEqual(step.value.plan.registry.projection,expected.registry.projection);
+  assert.deepEqual(await step.value.plan.layout(),await expected.layout());
 });
