@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {decodeProject} from '../../../dist/project-files/src/index.js';
 import {surveyProject} from './project.mjs';
+import {observeMemory} from './browser-memory.mjs';
 const [out,n='1000',show='12',checkout='.']=process.argv.slice(2),blank=n==='blank',size=blank?0:Number(n),visible=blank?0:Number(show);
 const dir=resolve(out),site=resolve(checkout,'apps/web-react/dist');
 const {workspace,buffer}=blank?{workspace:{relations:[]},buffer:Buffer.alloc(0)}:await surveyProject(size,visible);
@@ -66,6 +67,7 @@ try{
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
   report.browser=browser.version();
   page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
+  const memory=process.env.MAILUO_MEASURE_MEMORY==='1'?await observeMemory(browser,page,report):null;
   page.on('pageerror',e=>report.errors.push(e.message));page.setDefaultTimeout(90000);
   const button=name=>page.getByRole('button',{name,exact:true});
   const shot=key=>page.screenshot({path:join(dir,key+'.png')});
@@ -80,6 +82,7 @@ try{
     if(/^(rename|undo|redo|node|link|firstNode)/.test(name)){
       assert.ok(value.requests.some(r=>r.op.startsWith('commit')&&r.end>0&&r.end<=value.ms),name+' did not observe a completed write');
     }
+    if(memory)await memory(name);
     report.samples.push({name,...value});console.log(name,Math.round(value.ms));await save();
   }
   async function measure(name,kind,action,title,event='pointerdown'){

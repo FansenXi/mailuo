@@ -126,7 +126,10 @@ node tests/browser/journeys/run.mjs displaycompat test-results/single 1440
 node tests/browser/scale/run.mjs test-results/cold blank 0 .
 node tests/browser/scale/run.mjs test-results/sparse 3000 12 .
 node tests/browser/scale/run.mjs test-results/dense 3000 48 .
+MAILUO_MEASURE_MEMORY=1 node tests/browser/scale/run.mjs test-results/memory 3000 48 .
 ```
+
+内存组在打开、第三次改名、重做、第二次建点和连线后单独采样。`results.json` 中的 `before` 和 `live` 分别记录强制回收前后的页面主线程 V8 堆，单位为字节。Linux 上另记录 Chrome 列出的各进程按比例分摊共享页后的常驻内存总和 `pss.bytes`，以及实际采到和列出的进程数。采样最大值只代表这几个时点。强制回收会改变后续操作的时序，耗时对照须另跑一轮，关闭内存采样。
 
 每次运行使用独立的浏览器和临时项目服务。服务在独立的工作线程运行，避免历史写入阻塞发送下一次输入的测试脚本。空项目从首页直接创建第一个节点。后两组固定记录总数，改变当前图层的节点数，依次改名、撤销、重做、建点、连线并核对下载结果。比较时核对输入摘要和浏览器版本，交替运行，避开并行构建与测试。每项用时从浏览器输入事件计到目标状态出现的首个动画帧回调。编辑检查新内容和写入状态，连线检查命名窗口可操作且画布已更新。截图和下载校验在计时之外。`results.json` 还保留请求起止时间和响应体积。
 
