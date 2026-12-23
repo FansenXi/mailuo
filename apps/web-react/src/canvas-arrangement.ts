@@ -44,8 +44,8 @@ function recalled(session:string,canvas:CanvasPlan):Positions|undefined{
 
 /** Only reuse the finished record positions. Project all current relation
  * hubs, membership and caption placements again, including hidden layers. */
-export function retainArrangement(next:CanvasPlan,prior?:PlacedCanvas,session?:string,restored?:AuthoredArrangement){
-  const {plan:{base:{config,unitScale,view},registry:{projection}},labels}=next;
+export function retainedSettings(next:CanvasPlan,prior?:PlacedCanvas,session?:string,restored?:AuthoredArrangement){
+  const {config,unitScale}=next.plan.base;
   if(!config.nodeDisplays.length||allDisplaysPositioned(config))return;
   let positions:Positions|undefined;
   if(prior?.scope===next.scope&&structure(prior)===structure(next))positions=prior.placed.nodePositions;
@@ -58,7 +58,12 @@ export function retainArrangement(next:CanvasPlan,prior?:PlacedCanvas,session?:s
     layers:config.layers.map(l=>({...l,mailuoLayoutMode:'manual' as const})),
     nodeDisplays:config.nodeDisplays.map(n=>({...n,position:positions.get(n.id)})),
   };
-  if(!allDisplaysPositioned(fixed))return;
+  return allDisplaysPositioned(fixed)?fixed:undefined;
+}
+export function retainArrangement(next:CanvasPlan,prior?:PlacedCanvas,session?:string,restored?:AuthoredArrangement){
+  const fixed=retainedSettings(next,prior,session,restored);
+  if(!fixed)return;
+  const {plan:{base:{unitScale,view},registry:{projection}},labels}=next;
   const raw=layoutWithoutSolver(view.id,fixed,projection);
   return raw&&refineAuthoredLayout(fixed,projection,raw,unitScale,labels);
 }

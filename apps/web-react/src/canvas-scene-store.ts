@@ -1,3 +1,4 @@
+import {solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/index.js';
 import {readAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {readExchange,type Workspace} from './workspace.js';
@@ -5,7 +6,7 @@ import {publicationChanges} from './workspace-changes.js';
 import {measureAuthoredLayoutLabels} from './authored-layout-measurement.js';
 import {layoutWorkerUrl} from './layout-worker-url.js';
 import {CanvasLayoutChannel,canvasIdentity,canvasLayoutTask,type PreparedLayout} from './canvas-layout-channel.js';
-import {retainArrangement,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
+import {retainArrangement,retainedSettings,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
 import {planCanvas,type CanvasPlan} from './visibility-plan.js';
 import {canvasFrame,previewOrder,sameVisibility,type Visibility} from './canvas-frame.js';
 import {requiresLayoutWorker,yieldCanvasTask} from './canvas-schedule.js';
@@ -91,16 +92,22 @@ export class CanvasSceneStore {
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
     const order=usePreviewOrder?previewOrder(plan):undefined;
-    const retained=order||same?undefined:retainArrangement(canvas,prior,localSession,restoring?this.previousAutomatic:undefined);
+    const restore=restoring?this.previousAutomatic:undefined;
+    const fixed=heavy&&!order&&!same?retainedSettings(canvas,prior,localSession,restore):undefined;
+    const retained=order||same||heavy?undefined:retainArrangement(canvas,prior,localSession,restore);
     let layout=order?.layout??(same?prior.placed:retained??prepared?.layout);
     if(!layout&&!heavy)layout=plan.layoutNow(prior?.placed);
     if(!layout){
-      const value=await (prepared?.result??this.channel?.run(key,()=>canvasLayoutTask(canvas)));
+      const makeTask=()=>canvasLayoutTask(canvas,fixed);
+      const value=await (fixed?this.channel?.run('retained:'+key,makeTask,true):
+        prepared?.result??this.channel?.run(key,makeTask,true));
       if(generation!==this.generation)return;
-      layout=value??await plan.layout(prior&&{status:'authored',layoutKey:prior.plan.base.layoutKey,layout:prior.placed});
+      layout=value??(fixed?await solveAuthoredLayout(makeTask(),prior?.placed):
+        await plan.layout(prior&&{status:'authored',layoutKey:prior.plan.base.layoutKey,layout:prior.placed}));
     }
+    if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
-    this.publish(input,{canvas,layout,order,retained:same?prior.retained:!!retained});
+    this.publish(input,{canvas,layout,order,retained:same?prior.retained:!!(retained||fixed)});
   }
 
   private publish(input:SceneInput,geometry?:Geometry,error?:string){

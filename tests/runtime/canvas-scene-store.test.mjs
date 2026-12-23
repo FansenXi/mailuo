@@ -40,7 +40,7 @@ test('large manual placement is off render, latest mask wins and a superseded re
   await turn();await turn();
   assert.equal(jobs.length,2);
   jobs[1].resolve(await api.solveAuthoredLayout(jobs[1].task));
-  await turn();
+  await turn();await turn();
   jobs[0].reject(Error('obsolete'));
   await turn();
   assert.equal(published.length,1);
@@ -66,7 +66,7 @@ test('retired views, rebinding and deletion never lend stale click targets to ne
   raw.views[0].authoredDisplay.nodeDisplays.pop();
   const a=await input(),b=await input(raw),c=await input(source,'other');
   store.request(a,{});await turn();await turn();
-  jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));await turn();
+  jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));await turn();await turn();
   assert.equal(api.readableScene(store.snapshot(),b,{}),undefined);
   assert.equal(api.readableScene(store.snapshot(),c,{}),undefined);
   store.request(b,{});await turn();await turn();
@@ -74,4 +74,46 @@ test('retired views, rebinding and deletion never lend stale click targets to ne
   jobs[1].resolve(await api.solveAuthoredLayout(jobs[1].task));await turn();
   assert.equal(published.length,1);
   assert.equal(store.snapshot(),undefined);
+});
+
+const wireBundle=await build({entryPoints:['apps/web-react/src/canvas-layout-transfer.ts'],bundle:true,
+  platform:'node',format:'esm',write:false});
+const wire=await import('data:text/javascript;base64,'+Buffer.from(wireBundle.outputFiles[0].contents).toString('base64'));
+test('incremental task and result transfers reproduce full geometry including map order, undo and hidden layers',async()=>{
+  const {store,jobs}=harness();
+  store.request(await input(),{});await turn();await turn();
+  const initial=jobs[0].task;
+  const original=await api.solveAuthoredLayout(structuredClone(initial));
+  let task=initial,layout=original;
+  const sequence=[];
+  for(const edit of [
+    t=>{t.config.nodeDisplays[0].position.x+=50;},
+    t=>{t.config.nodeDisplays.at(-1).position.y-=8;},
+    t=>{t.graph.edges.reverse();t.graph.nodes.reverse();},
+    t=>{t.config.layers.reverse();t.config.nodeDisplays.reverse();},
+    t=>{t.config.nodeDisplays.push({id:'new',layerId:'plane-0',entityId:'extra',position:{x:12,y:30}});
+      t.graph.nodes.splice(8,0,{kind:'record',nodeDisplayId:'new',renderId:'new-pin',layerId:'plane-0'});},
+  ]){
+    const next=structuredClone(initial);edit(next);
+    sequence.push(next,initial);
+  }
+  for(const [i,next] of sequence.entries()){
+    const delta=structuredClone(wire.taskChanges(task,next));
+    const incoming=wire.applyTaskChanges(task,delta);
+    assert.deepEqual(incoming,next);
+    const solved=await api.solveAuthoredLayout(incoming,layout);
+    const expected=await api.solveAuthoredLayout(structuredClone(next));
+    const response=structuredClone(wire.layoutChanges(layout,solved));
+    const delivered=await wire.applyLayoutChanges(layout,response);
+    if(!i){
+      assert.equal(delta.displays.insert.length,1);assert.equal(delta.edges,undefined);
+      assert.equal(response.coords.changed.size,1);assert.equal(response.members,undefined);
+    }
+    assert.deepEqual(delivered,expected);
+    for(const key of ['nodePositions','positionsByRenderId','hubMembers'])
+      assert.deepEqual([...delivered[key]],[...expected[key]]);
+    layout=delivered;task=incoming;
+  }
+  assert.deepEqual(layout,original);
+  store.reset();
 });

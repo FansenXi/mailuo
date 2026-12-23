@@ -3,15 +3,13 @@ import {authoredLayoutKey,sameLayoutInputs,type LayoutIdentity,type AuthoredLayo
 import {planAuthoredLayerSettings} from '../../../packages/view-engine/src/authored-layer-layout.js';
 import type {CanvasPlan} from './visibility-plan.js';
 
-export type LayoutRequest={id:number;task:AuthoredLayoutTask};
-export type LayoutResponse={id:number;layout:AuthoredDisplayLayout}|{id:number;error:string};
+import {applyLayoutChanges,taskChanges,type LayoutBase,type LayoutRequest,type LayoutResponse} from './canvas-layout-transfer.js';
 type Outcome=AuthoredDisplayLayout|undefined;
-type Pending={id:number;key:string;result:Promise<Outcome>;resolve:(value:Outcome)=>void;reject:(error:Error)=>void};
+type Pending={input?:AuthoredLayoutTask;incremental:boolean;id:number;key:string;result:Promise<Outcome>;resolve:(value:Outcome)=>void;reject:(error:Error)=>void};
 
 /** The projection already contains complete hub membership. Drop workspace
  * data, label text, style metadata and opaque extension payloads at the port. */
-export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan):AuthoredLayoutTask{
-  const {config}=base;
+export function canvasLayoutTask({plan:{base,registry},labels}:CanvasPlan,config:AuthoredLayoutTask['config']=base.config):AuthoredLayoutTask{
   const nodes=registry.projection.nodes.map(node=>{
     const {kind,renderId,layerId}=node;
     return kind==='record'?{kind,renderId,layerId,nodeDisplayId:node.nodeDisplayId}:
@@ -53,6 +51,7 @@ export type PreparedLayout={key:string;task:AuthoredLayoutTask;result:Promise<Ou
 /** A single owner per canvas scope. Keep at most one active computation and
  * one waiting input. Only the latest subscriber may publish the answer. */
 export class CanvasLayoutChannel {
+  private base?:LayoutBase;
   private worker?:Worker;
   private port?:MessagePort;
   private active?:Pending;
@@ -76,14 +75,14 @@ export class CanvasLayoutChannel {
     return prepared;
   }
 
-  run(key:string,task:()=>AuthoredLayoutTask):Promise<Outcome>{
+  run(key:string,task:()=>AuthoredLayoutTask,incremental=false):Promise<Outcome>{
     if(this.closed)return Promise.resolve(undefined);
     if(this.waiting?.pending.key===key)return this.waiting.pending.result;
     this.cancelWaiting();
     if(this.active?.key===key)return this.active.result;
     let resolve!:(value:Outcome)=>void,reject!:(error:Error)=>void;
     const result=new Promise<Outcome>((ok,fail)=>{resolve=ok;reject=fail;});
-    this.waiting={pending:{id:++this.serial,key,result,resolve,reject},task};
+    this.waiting={pending:{id:++this.serial,key,result,resolve,reject,incremental},task};
     this.dispatch();
     return result;
   }
@@ -103,24 +102,36 @@ export class CanvasLayoutChannel {
         // Transfer a private port once, before loading any solver code.
         const {port1,port2}=new MessageChannel();
         this.port=port1;
-        port1.onmessage=({data}:MessageEvent<LayoutResponse>)=>{
-          const current=this.active;
-          if(!current||current.id!==data.id)return;
-          this.active=undefined;
-          if('error' in data)current.reject(new Error(data.error));
-          else current.resolve(data.layout);
-          this.dispatch();
-        };
+        port1.onmessage=({data}:MessageEvent<LayoutResponse>)=>{void this.receive(data);};
         // Script loading, CSP and clone failures fall back to the local solver.
         // A valid solver error is delivered above and is never retried.
         worker.onerror=event=>{event.preventDefault();this.close();};
         worker.onmessageerror=port1.onmessageerror=()=>this.close();
         worker.postMessage(null,[port2]);
       }
-      this.port.postMessage({id:pending.id,task:task()} satisfies LayoutRequest);
+      const input=pending.input=task();
+      const prior=pending.incremental?this.base:undefined;
+      const message:LayoutRequest=prior?{id:pending.id,from:prior.id,changes:taskChanges(prior.task,input)}:
+        {id:pending.id,task:input};
+      this.port.postMessage(message);
     }catch{this.close();}
   }
+  private async receive(data:LayoutResponse){
+    const current=this.active;
+    if(!current||current.id!==data.id)return;
+    if('error' in data)current.reject(new Error(data.error));
+    else try{
+      if('from' in data&&(!this.base||this.base.id!==data.from)){this.close();return;}
+      const layout='layout' in data?data.layout:await applyLayoutChanges(this.base!.layout,data.changes);
+      if(this.active!==current)return;
+      this.base=current.incremental?{id:data.id,task:current.input!,layout}:undefined;
+      current.resolve(layout);
+    }catch{this.close();return;}
+    this.active=undefined;
+    this.dispatch();
+  }
   close(){
+    this.base=undefined;
     this.closed=true;
     this.port?.close();
     this.port=undefined;

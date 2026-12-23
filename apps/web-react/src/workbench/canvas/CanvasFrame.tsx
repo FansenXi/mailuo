@@ -19,7 +19,7 @@ export function CanvasFrame({
   layers: {layerEditorOpen},
   styles: {stylePanelOpen, nodeStyleOpen},
   tools: {relationChoiceBusy, canvasTypeLocked, canvasCreateMode},
-  authoredScene: {spatialProjectionPending},
+  authoredScene: {spatialProjectionPending,versionedCanvas},
   positionEditor: {placement},
   selectNode: {pickingRelationRole},
   children,
@@ -32,7 +32,7 @@ export function CanvasFrame({
         inert={
           projectPreparing || relationChoiceBusy || !!participantReview || canvasTypeLocked || spatialProjectionPending ? true : undefined
         }
-        data-projection-pending={spatialProjectionPending ? 'true' : undefined}
+        data-projection-pending={spatialProjectionPending || versionedCanvas.refreshing ? 'true' : undefined}
         data-editor-open={mode !== 'explore' || layerEditorOpen || stylePanelOpen || nodeStyleOpen}
         data-picking-relation-role={pickingRelationRole ? activeRelationRole : undefined}
         data-creating-node={canvasCreateMode ? 'true' : undefined}

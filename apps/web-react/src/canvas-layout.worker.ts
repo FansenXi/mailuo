@@ -1,18 +1,20 @@
-import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/authored-layout.js';
 import {solveAuthoredLayout} from '../../../packages/spatial-engine/src/authored-layout-task.js';
-import type {LayoutRequest,LayoutResponse} from './canvas-layout-channel';
+import {applyTaskChanges,layoutChanges,type LayoutBase,type LayoutRequest,type LayoutResponse} from './canvas-layout-transfer.js';
 
-// ELK also supports running as a standalone worker. Its lazy import claims
-// self.onmessage, so only the initial port hand-off uses the global channel.
+// ELK installs a global message handler. Keep the private port and the
+// one successful task/layout pair alive for this canvas only.
 self.addEventListener('message',({ports:[port]}:MessageEvent)=>{
-  // The last layout is the weak key for reusable raw solver layers. It
-  // holds no chain of earlier revisions. This port runs one job at a time.
-  let previous:AuthoredDisplayLayout|undefined;
-  port.onmessage=async({data:{id,task}}:MessageEvent<LayoutRequest>)=>{
+  let base:LayoutBase|undefined;
+  port.onmessage=async({data}:MessageEvent<LayoutRequest>)=>{
+    const {id}=data;
     try{
-      const layout=await solveAuthoredLayout(task,previous);
-      port.postMessage({id,layout} satisfies LayoutResponse);
-      previous=layout;
+      const prior='from' in data&&data.from===base?.id?base:undefined;
+      if('from' in data&&!prior)throw Error('排布任务基线不匹配');
+      const task='task' in data?data.task:applyTaskChanges(prior!.task,data.changes);
+      const layout=await solveAuthoredLayout(task,base?.layout);
+      const message:LayoutResponse=prior?{id,from:prior.id,changes:layoutChanges(prior.layout,layout)}:{id,layout};
+      port.postMessage(message);
+      base={id,task,layout};
     }catch(error){
       port.postMessage({id,error:error instanceof Error?error.message:String(error)} satisfies LayoutResponse);
     }
