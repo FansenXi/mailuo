@@ -383,6 +383,7 @@ export interface SpatialWorkspaceProps extends ReadingInteraction,EmptyWorkspace
   editAttention?:ReadingContext;
   viewScopeId?:string;
   projectionPending?:boolean;
+  retainingFrame?:boolean;
   temporaryNavigation?:boolean;
   onReady?:()=>void;
   resolveMacroTarget?:(recordId:string)=>string|undefined;

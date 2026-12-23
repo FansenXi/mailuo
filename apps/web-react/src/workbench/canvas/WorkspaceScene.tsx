@@ -61,6 +61,7 @@ export function WorkspaceScene({
           key={workspaceCacheKey}
           dormant={empty && !canvasCreateMode}
           projectionPending={spatialProjectionPending}
+          retainingFrame={versionedCanvas.refreshing && !!currentSpatialProjection}
           preparingFirstRecord={empty && mode === 'record'}
           viewScopeId={viewScopeId}
           temporaryNavigation={!!reveal}

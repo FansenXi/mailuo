@@ -1,3 +1,4 @@
+import {presentationFrame} from './presentation-frame.js';
 import {paintedRelations,semanticGeometry} from '../authored-edge-semantics.js';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {SpatialWorkspaceProps, QualityTier, SpatialHandle} from './contracts.js';
@@ -19,7 +20,9 @@ export function SpatialWorkspace(props:SpatialWorkspaceProps){
   // Keep the committed scene and its camera alive while another view is laid out.
   // The parent blocks interaction and covers the old view during this handoff.
   const committedProps=useRef<SpatialWorkspaceProps|undefined>(undefined);
-  useLayoutEffect(()=>{if(!props.projectionPending)committedProps.current=props;},[props]);
+  const previous=committedProps.current;
+  const frame=presentationFrame(previous,props);
+  useLayoutEffect(()=>{if(!frame.projectionPending)committedProps.current=frame;},[frame]);
   useEffect(()=>{
     if(mounted)return;
     if(!props.dormant){setMounted(true);return;}
@@ -28,12 +31,16 @@ export function SpatialWorkspace(props:SpatialWorkspaceProps){
     return ()=>window.cancelIdleCallback(id);
   },[mounted,props.dormant]);
   if(!mounted&&props.dormant)return null;
-  const previous=committedProps.current;
   const changingView=props.projectionPending&&previous&&previous.viewScopeId!==props.viewScopeId;
-  return <WorkspaceScene {...(changingView?{...previous,projectionPending:true}:props)}/>;
+  if(changingView){
+    const blocked={...previous,projectionPending:true};
+    return <WorkspaceScene frame={blocked} live={blocked}/>;
+  }
+  return <WorkspaceScene frame={frame} live={props}/>;
 }
 
-function WorkspaceScene(props:SpatialWorkspaceProps){
+// A pending creation may keep the previous picture, never its event handlers.
+function WorkspaceScene({frame:props,live}:{frame:SpatialWorkspaceProps;live:SpatialWorkspaceProps}){
   const motion=useMotionConfig();
   const reducedMotion=useReducedMotion();
   const [attempt,setAttempt]=useState(0);
@@ -58,7 +65,7 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
   // only consumes zoom at the label threshold. The rig and overlays still
   // receive the exact value on every change.
   const detailAt=.8;
-  const adapterZoom=props.authoredProjection?props.semanticZoom>=detailAt:props.semanticZoom;
+  const adapterZoom=props.authoredProjection?live.semanticZoom>=detailAt:live.semanticZoom;
   const edges=props.authoredProjection?.edges;
   const judgments=useMemo(()=>edges&&props.relationIndex?paintedRelations(edges,props.relationIndex):props.relations,
     [edges,props.relationIndex,props.relations]);
@@ -82,7 +89,7 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
         selectedId:props.selectedId,
         focusLayerId:props.focusLayerId,
         level:props.level,
-        semanticZoom:props.semanticZoom,
+        semanticZoom:live.semanticZoom,
         presentation:props.presentation,
       });
       if(result.authoredLayers){
@@ -100,7 +107,7 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
             const name=rawName&&rawName!==node.entityId?rawName:
               typeof title==='string'&&title.trim()?title.trim():'未命名记录';
             // The 3D rig's overview is 0.52; its distance limit can keep a small scene below 1.35.
-            const stage=authoredNodeLabelStage(props.semanticZoom,node.renderId,props.selectedNodeRenderId,detailAt);
+            const stage=authoredNodeLabelStage(live.semanticZoom,node.renderId,props.selectedNodeRenderId,detailAt);
             result.labels.set(node.renderId,{...label,label:authoredNodeLabel(style,stage,name,label.layerQualifier)});
           }
         }
@@ -125,14 +132,15 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
 
   // The real renderer reports initialization failure through CanvasErrorBoundary.
   // A second context on a throwaway canvas cannot guarantee that this one works.
+  const reportFallback=live.onFallback;
   const onFallback=useCallback((reason:string)=>{
     setFallback(reason);
-    props.onFallback(reason);
-  },[props]);
+    reportFallback(reason);
+  },[reportFallback]);
 
   const retry=()=>{setFallback(null);previousError.current=null;setAttempt(value=>value+1);};
 
-  if(props.dormant&&(adapterError||fallback||!adapter))return null;
+  if(live.dormant&&(adapterError||fallback||!adapter))return null;
   if(adapterError){
     return <div className="spatial-fallback" data-spatial-fallback="adapter" role="alert">
       <p>三维画布暂不可用</p>
@@ -152,55 +160,55 @@ function WorkspaceScene(props:SpatialWorkspaceProps){
   }
 
   return <div className="spatial-workspace" data-quality={qualityTier}>
-    <SpatialCanvas key={attempt} dormant={props.dormant} preparingFirstRecord={props.preparingFirstRecord}
+    <SpatialCanvas key={attempt} dormant={live.dormant} preparingFirstRecord={live.preparingFirstRecord}
       projectionPending={props.projectionPending}
       viewId={props.view.id}
       viewScopeId={props.viewScopeId}
-      dragPreview={props.dragPreview}
+      dragPreview={live.dragPreview}
       authoredUnitScale={props.authoredUnitScale}
-      temporaryNavigation={props.temporaryNavigation}
+      temporaryNavigation={live.temporaryNavigation}
       adapter={adapter}
-      showNodeContentAction={props.showNodeContentAction}
+      showNodeContentAction={live.showNodeContentAction}
       contentRecordIds={props.contentRecordIds}
       recordAppearances={props.recordAppearances}
-      onOpenNodeContent={props.projectionPending?undefined:props.onOpenNodeContent}
+      onOpenNodeContent={props.projectionPending?undefined:live.onOpenNodeContent}
       selectedNodeRenderId={props.selectedNodeRenderId}
       selectedNodeRenderIds={props.selectedNodeRenderIds}
       searchMatchRenderIds={props.searchMatchRenderIds}
       focusLayerId={props.focusLayerId}
-      workLayerId={props.workLayerId}
+      workLayerId={live.workLayerId}
       focusContextRenderIds={props.focusContextRenderIds}
       readingContext={props.readingContext}
-      highlightedRenderId={props.highlightedRenderId}
-      onHighlightDisplay={props.projectionPending?undefined:props.onHighlightDisplay}
-      onReadingLink={props.projectionPending?undefined:props.onReadingLink}
+      highlightedRenderId={live.highlightedRenderId}
+      onHighlightDisplay={props.projectionPending?undefined:live.onHighlightDisplay}
+      onReadingLink={props.projectionPending?undefined:live.onReadingLink}
       selectedId={props.selectedId}
       hoveredId={null}
       level={props.level}
-      semanticZoom={props.semanticZoom}
-      inspectorOpen={props.inspectorOpen}
-      inspectorSide={props.inspectorSide}
+      semanticZoom={live.semanticZoom}
+      inspectorOpen={live.inspectorOpen}
+      inspectorSide={live.inspectorSide}
       qualityTier={qualityTier}
       reducedMotion={reducedMotion}
       motion={motion}
-      handleRef={props.controls??handleRef}
-      onReady={props.onReady}
-      resolveMacroTarget={props.resolveMacroTarget}
-      contextEntryId={props.contextEntryId}
-      onSelect={props.onSelect}
-      displayPick={props.displayPick}
-      placement={props.placement}
-      blankCreation={props.blankCreation}
-      nodeDrag={props.nodeDrag}
+      handleRef={live.controls??handleRef}
+      onReady={live.onReady}
+      resolveMacroTarget={live.resolveMacroTarget}
+      contextEntryId={live.contextEntryId}
+      onSelect={live.onSelect}
+      displayPick={live.displayPick}
+      placement={live.placement}
+      blankCreation={live.blankCreation}
+      nodeDrag={live.nodeDrag}
       selectedRelationId={props.selectedRelationId}
       selectedRelationRenderId={props.selectedRelationRenderId}
       relationIds={relationIds}
-      onSelectRelation={props.onSelectRelation}
-      suppressDoubleSelectNavigation={props.suppressDoubleSelectNavigation}
-      onSemanticZoom={props.onSemanticZoom}
-      onLayerZoomInput={props.onLayerZoomInput}
-      onLevelChange={props.onLevelChange}
-      onStats={props.onStats}
+      onSelectRelation={live.onSelectRelation}
+      suppressDoubleSelectNavigation={live.suppressDoubleSelectNavigation}
+      onSemanticZoom={live.onSemanticZoom}
+      onLayerZoomInput={live.onLayerZoomInput}
+      onLevelChange={live.onLevelChange}
+      onStats={live.onStats}
       visibleCount={props.graph.nodes.filter(node=>node.entityId).length}
       hiddenCount={props.graph.hiddenCount??0}
       warningCount={authoredStyles?.value?.warningCount||adapter.warnings.length}

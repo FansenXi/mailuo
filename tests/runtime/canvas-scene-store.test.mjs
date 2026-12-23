@@ -6,6 +6,7 @@ import {surveyProject} from '../browser/scale/project.mjs';
 
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   export {canvasPlanSteps} from './apps/web-react/src/visibility-plan.ts';
+  export {presentationFrame} from './apps/web-react/src/spatial/presentation-frame.ts';
   export {CanvasSceneStore,readableScene} from './apps/web-react/src/canvas-scene-store.ts';
   export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
   export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
@@ -347,4 +348,27 @@ test('full worker transfers preserve the exact order, precision and independent 
   solved.hubMembers.clear();
   assert.equal(packLayout(task,solved),undefined);
   store.reset();
+});
+
+test('a pending marker keeps one visual revision until its new record is drawable',()=>{
+  const projection={nodes:[{entityId:'a'}]};
+  const displayed={viewScopeId:'work',focusLayerId:'top',authoredRegistry:{projection},
+    selectedId:'a',records:new Map([['a',{}]])};
+  const next={...displayed,authoredRegistry:{projection},retainingFrame:true,
+    selectedId:'b',selectedNodeRenderIds:new Set(['node-b']),records:new Map([...displayed.records,['b',{}]])};
+  assert.equal(api.presentationFrame(displayed,next),displayed);
+  const later={...next,selectedId:'c',records:new Map([...next.records,['c',{}]])};
+  assert.equal(api.presentationFrame(displayed,later),displayed);
+  assert.equal(api.presentationFrame(undefined,next),next);
+  for(const change of [
+    {retainingFrame:false},{projectionPending:true},{viewScopeId:'other'},{focusLayerId:'base'},
+    {authoredRegistry:{projection:{...projection}}},{authoredRegistry:undefined},{readingContext:{}},
+    {selectedId:'a'},{selectedId:null},{selectedId:'missing'},{selectedRelationId:'r'},
+    {selectedNodeRenderId:'node-b'},{selectedNodeRenderIds:new Set(['node-a','node-b'])},
+  ]){
+    const current={...next,...change};
+    assert.equal(api.presentationFrame(displayed,current),current);
+  }
+  const updated={...displayed,readingContext:{}};
+  assert.equal(api.presentationFrame(updated,next),next);
 });
