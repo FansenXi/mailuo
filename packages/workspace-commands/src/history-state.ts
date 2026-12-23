@@ -64,14 +64,20 @@ export function retainSchemaReminder(target: Workspace, current: Workspace): Wor
     return target;
   }
   if (prior !== undefined && !recognized(prior)) throw Error('项目提醒设置包含无法识别的数据，无法安全撤销或重做');
-  const result = {...target},
-    value = object(existing) ? existing.schemaDropReminderDisabled : undefined;
+  const value = object(existing) ? existing.schemaDropReminderDisabled : undefined;
   if (value !== undefined && typeof value !== 'boolean') throw Error('项目提醒设置无效，无法安全撤销或重做');
   const restored: Record<string, unknown> = object(prior) ? {...prior} : {format: 'mailuo-editor-preferences', version: 1};
   if (value === undefined) delete restored.schemaDropReminderDisabled;
   else restored.schemaDropReminderDisabled = value;
-  if (Object.keys(restored).length === 2) delete result.mailuoEditorPreferences;
-  else result.mailuoEditorPreferences = restored;
+  // The validation proof belongs to this exact frozen snapshot. Replacing
+  // its root for an unchanged reminder discards that proof for the next edit.
+  if (Object.keys(restored).length > 2) {
+    if (object(prior) && prior.schemaDropReminderDisabled === value) return target;
+    return {...target, mailuoEditorPreferences: restored};
+  }
+  if (prior === undefined) return target;
+  const result = {...target};
+  delete result.mailuoEditorPreferences;
   return result;
 }
 const actionKeys = {

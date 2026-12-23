@@ -8,6 +8,13 @@ const base={format:'mailuo-workspace',formatVersion:'0.5.3',id:'test:reminder-hi
 const api=createWorkspaceHistoryApi();let session=await api.startWorkspaceSession(base.id,base),index=0;
 async function execute(action){const request={workspaceId:base.id,expectedRevision:session.revision,requestId:`req:${++index}`,action};const plan=await api.prepareHistoryAction(session,request);session=(await api.commitHistoryAction(session,plan)).session;return structuredClone(session.workspace);}
 const renamed=await execute({kind:'edit',operations:[{type:'record.upsert',value:{...base.records[0],fields:{name:'甲新',year:1664}}}]});
+// Unrelated project preferences must not detach a verified snapshot on
+// travel. Losing that identity forces the following edit to capture it again.
+const original=session.workspace;
+await execute({kind:'undo'});
+await execute({kind:'redo'});
+assert.equal(session.workspace,original);
+assert.ok(Object.isFrozen(original.mailuoEditorPreferences));
 const deleted=await execute({kind:'edit',operations:[{type:'schema.migrate',value:{next:{id:'person',version:2,fields:[{id:'name',dataType:'string',required:true}]},drop:['year']}},{type:'project.preference.schema-drop-reminder',disabled:true}]});
 assert.equal(deleted.mailuoEditorPreferences.schemaDropReminderDisabled,true);
 const withPreference=value=>({...structuredClone(value),mailuoEditorPreferences:{...value.mailuoEditorPreferences,schemaDropReminderDisabled:true}});
