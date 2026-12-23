@@ -3,7 +3,7 @@ import {historyGraphLimit,normalHistorySpace} from './history-cache-space.js';
 import {tryBackgroundHash,type HashInput} from './history-hash-thread.js';
 import {maxWireParts,type WireRanges} from './history-wire-parts.js';
 import {assertFrozenJsonData} from '../../package-io/src/json-data.js';
-import {decodeWorkspaceVersioned,validateFrozenWorkspaceV3,validateWorkspaceV3Json,importWorkspaceJson} from '../../package-io/src/index.js';
+import {isFrozenWorkspaceResource,decodeWorkspaceVersioned,validateFrozenWorkspaceV3,validateWorkspaceV3Json,importWorkspaceJson} from '../../package-io/src/index.js';
 
 // Node can hash UTF-8 directly without allocating a second full copy of a
 // session. Small and medium inputs use the built-in implementation; large
@@ -359,7 +359,10 @@ async function validateWorkspace(text:string,version:unknown,owned?:object):Prom
   const key=sha256&&decoder+':'+sha256;
   if(!key||!validatedWorkspaces.has(key)){
     if(decoder==='legacy')importWorkspaceJson(text,'local.workspace');
-    else if(owned)await validateFrozenWorkspaceV3(owned);
+    else if(owned){
+      // A checked resource still went through the frozen JSON boundary above.
+      if(!isFrozenWorkspaceResource(owned))await validateFrozenWorkspaceV3(owned);
+    }
     else if(decoder==='v3')await validateWorkspaceV3Json(text);
     else await decodeWorkspaceVersioned(text);
     if(!key)return;

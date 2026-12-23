@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as commands from '../../dist/workspace-commands/src/index.js';
-import {migrateWorkspaceV2ToV3} from '../../dist/package-io/src/index.js';
+import {isFrozenWorkspaceResource,readWorkspaceResource,migrateWorkspaceV2ToV3} from '../../dist/package-io/src/index.js';
 
 const fixture=JSON.parse(await readFile(new URL('../fixtures/authored-view-two-layers.json',import.meta.url),'utf8'));
 async function initial(){
@@ -209,4 +209,28 @@ test('only a frozen history preview shares view rows, including after restored p
   const saved=await api.commitHistoryAction(session,preview);
   assert.deepEqual(saved.session.workspace,publicBatch.workspace);
   assert.equal((await api.commitHistoryAction(saved.session,preview)).receipt.replayed,true);
+});
+
+test('only a checked immutable V3 resource can be shared by the initial compact revision',async()=>{
+  const text=JSON.stringify(await initial());
+  const open=await readWorkspaceResource(text,true);
+  const editable=await readWorkspaceResource(text);
+  assert.equal(isFrozenWorkspaceResource(editable),false);
+  assert.equal(isFrozenWorkspaceResource(open),true);
+  assert.throws(()=>{open.records[0].fields.name='changed';},TypeError);
+  const api=commands.createWorkspaceHistoryApi({...commands.createInMemoryWorkspaceHistoryStore(),compactHistory:true});
+  const session=await api.startWorkspaceSession('private',open);
+  assert.equal(session.workspace,open);
+  const other=await api.startWorkspaceSession('other',editable);
+  assert.notEqual(other.workspace,editable);
+  editable.records[0].fields.name='external edit';
+  assert.deepEqual(other.workspace,session.workspace);
+  assert.deepEqual((await api.loadWorkspaceSession('private')).workspace,other.workspace);
+  const invalid=Object.freeze({...open,records:[...open.records,open.records[0]]});
+  assert.equal(isFrozenWorkspaceResource(invalid),false);
+  await assert.rejects(api.startWorkspaceSession('invalid',invalid));
+  await assert.rejects(readWorkspaceResource(JSON.stringify(invalid),true));
+  await assert.rejects(readWorkspaceResource('{"formatVersion":"0.5.3",'+text.slice(1),true),/duplicate/i);
+  const prior={...fixture,formatVersion:'0.5.2',exchange:{format:'mailuo-exchange',version:1}};
+  assert.equal(isFrozenWorkspaceResource(await readWorkspaceResource(JSON.stringify(prior),true)),false);
 });

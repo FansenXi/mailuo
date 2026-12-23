@@ -6,7 +6,7 @@ import {createHistoryWindow} from './history-window.js';
 import {borrowedHistorySpace,normalHistorySpace,planHistorySpace,type HistorySpace} from './history-cache-space.js';
 import {createHistoryGroupIndex,groupIndexBudget,historyTextCache,rowsPerGroup,workspaceGroupSize,workspaceTables} from './history-text-cache.js';
 import {createPrivateHistoryPacker,mapActionValues,shareJson,transformHistoryStacks} from './history-stacks.js';
-import {parseExactJson,createFrozenWorkspaceValidatorV3,type PortablePackV3} from '../../package-io/src/index.js';
+import {parseExactJson,isFrozenWorkspaceResource,createFrozenWorkspaceValidatorV3,type PortablePackV3} from '../../package-io/src/index.js';
 import {beginHistoryWire,canBeginHistoryWire,copyHistoryWire,createPrivateHistoryDigest,digest,historyWireLimit,prepareHistoryWire,primeHistoryWire,
   reopenedWireBytes,resizeHistoryWireCache,retainHistoryWire,snapshotWireParts,validateWorkspaceJson,validateHistoryWorkspaceV3} from './workspace-validation.js';
 import {parseCitations,parseSourceVersions,validateCitationResources} from '../../citation-engine/src/index.js';
@@ -829,7 +829,11 @@ export function createWorkspaceHistoryApi(store:WorkspaceHistoryStore=createInMe
   const api:WorkspaceHistoryApi={
     async startWorkspaceSession(workspaceId,workspace){
       if(!nonempty(workspaceId))throw Error('invalid workspace identity');
-      const {text,captured:initial}=captureJson(workspace,'workspace');
+      const shared=!!store.compactHistory&&isFrozenWorkspaceResource(workspace);
+      // Opening the file already detached and validated this exact resource.
+      // Every other caller must still cross the ordinary JSON capture boundary.
+      const {text,captured:initial}=shared?{text:undefined,captured:workspace}:captureJson(workspace,'workspace');
+      if(shared)deeplyFrozen.add(workspace);
       const state:State={workspaceId,revision:0,workspace:initial as Workspace,past:[],future:[],receipts:[],untrustedRequestIds:[]};
       const compact=!!store.compactHistory&&object(initial)&&initial.formatVersion==='0.5.3';
       if(compact){

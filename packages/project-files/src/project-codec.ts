@@ -1,5 +1,5 @@
 import {decodeWorkspaceZipBytes,decodeZipBytes,encodeZipBytes} from '../../archive-engine/src/index.js';
-import {decodePackArchiveV2,decodePackArchiveV3,decodeWorkspaceVersioned,importPackArchive,migrateWorkspaceV2ToV3,parseExactJson,safeExchangePath,type PortablePackV2,type PortablePackV3} from '../../package-io/src/index.js';
+import {decodePackArchiveV2,decodePackArchiveV3,readWorkspaceResource,importPackArchive,migrateWorkspaceV2ToV3,parseExactJson,safeExchangePath,type PortablePackV2,type PortablePackV3} from '../../package-io/src/index.js';
 
 export interface ProjectResourceDescriptor {
   kind:string;path:string;size:number;sha256:string;required?:boolean;[key:string]:unknown;
@@ -62,7 +62,7 @@ function parseManifest(value:unknown):ProjectManifest{
   if(workspaces!==1)throw Error('project must contain exactly one workspace');
   ensureJson(value,'manifest');return value as unknown as ProjectManifest;
 }
-async function checkProject(manifest:ProjectManifest,resources:Map<string,Uint8Array>,options:ProjectCodecOptions):Promise<{workspace:PortablePackV2|PortablePackV3;unverifiedResources:string[]}>{
+async function checkProject(manifest:ProjectManifest,resources:Map<string,Uint8Array>,options:ProjectCodecOptions,immutable=false):Promise<{workspace:PortablePackV2|PortablePackV3;unverifiedResources:string[]}>{
   parseManifest(manifest);
   if(!(resources instanceof Map))throw Error('project resources must be a Map');
   const declared=new Set(manifest.resources.map(item=>item.path)),unverifiedResources:string[]=[];
@@ -74,7 +74,7 @@ async function checkProject(manifest:ProjectManifest,resources:Map<string,Uint8A
     if(bytes.length!==item.size)throw Error(`project resource size mismatch: ${item.path}`);
     if(await hash(bytes)!==item.sha256)throw Error(`project resource checksum mismatch: ${item.path}`);
     if(item.kind==='workspace'){
-      workspace=(await decodeWorkspaceVersioned(text(bytes,item.path))).raw;
+      workspace=await readWorkspaceResource(text(bytes,item.path),immutable);
       const marker=workspace.mailuoLocalSnapshot;
       if(object(marker)&&marker.format==='mailuo-local-snapshot-session')throw Error('named snapshot cannot be used as the current project workspace');
       if(workspace.id!==manifest.projectId)throw Error('projectId does not match workspace.id');
@@ -93,11 +93,18 @@ export async function previewProject(bytes:Uint8Array):Promise<{manifest:Project
   if(!file)throw Error('missing project manifest');
   return {manifest:parseManifest(parseExactJson(text(file,'manifest.json'),'project manifest')),resourcesVerified:false};
 }
-export async function decodeProject(bytes:Uint8Array,options:ProjectCodecOptions={}):Promise<OpenProject>{
+export function decodeProject(bytes:Uint8Array,options:ProjectCodecOptions={}):Promise<OpenProject>{
+  return readProject(bytes,options,false);
+}
+/** Local history owns the immutable V3 resource for the first revision. */
+export function decodeSessionProject(bytes:Uint8Array):Promise<OpenProject>{
+  return readProject(bytes,{},true);
+}
+async function readProject(bytes:Uint8Array,options:ProjectCodecOptions,immutable:boolean):Promise<OpenProject>{
   const originalBytes=copy(bytes),entries=decodeZipBytes(originalBytes),manifestBytes=entries.get('manifest.json');
   if(!manifestBytes)throw Error('missing project manifest');
   const manifest=parseManifest(parseExactJson(text(manifestBytes,'manifest.json'),'project manifest'));
-  entries.delete('manifest.json');const checked=await checkProject(manifest,entries,options);
+  entries.delete('manifest.json');const checked=await checkProject(manifest,entries,options,immutable);
   return {manifest,resources:entries,workspace:checked.workspace,unverifiedResources:checked.unverifiedResources,originalBytes};
 }
 /** Validate every resource required for a new project write. */
@@ -189,7 +196,7 @@ export async function convertWorkspaceToProject(input:Uint8Array,options:{name:s
     const upgraded={...raw,formatVersion:'0.5.2',views:raw.views??[],exchange:{format:'mailuo-exchange',version:1,...(oldExchange?{displacedRoot:oldExchange}:{})}};
     ensureJson(upgraded,'workspace');workspaceBytes=encoder.encode(JSON.stringify(upgraded));raw=upgraded;
   }else if(raw.formatVersion!=='0.5.2'&&raw.formatVersion!=='0.5.3')throw Error('unsupported source workspace version; use an explicit migration first');
-  const checked=(await decodeWorkspaceVersioned(text(workspaceBytes,'source workspace'))).raw;
+  const checked=await readWorkspaceResource(text(workspaceBytes,'source workspace'));
   const marker=checked.mailuoLocalSnapshot;
   if(object(marker)&&marker.format==='mailuo-local-snapshot-session')throw Error('import named snapshots through the browser snapshot recovery');
   const workspaceDescriptor:ProjectResourceDescriptor={kind:'workspace',path:'workspace.json',size:workspaceBytes.length,sha256:await hash(workspaceBytes)};

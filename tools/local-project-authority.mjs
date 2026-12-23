@@ -2,7 +2,7 @@ import {committedWorkspace, workspaceDigest} from './commit-workspace.mjs';
 import {randomUUID, createHash} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
-import {createEmptyProject, decodeProject, encodeProject, projectOpeningView, replaceEditedProjectWorkspace, replaceProjectWorkspace, convertWorkspaceToCurrentProject} from '../dist/project-files/src/project-codec.js';
+import {createEmptyProject, decodeProject, decodeSessionProject, encodeProject, projectOpeningView, replaceEditedProjectWorkspace, replaceProjectWorkspace, convertWorkspaceToCurrentProject} from '../dist/project-files/src/project-codec.js';
 import {HistoryBaselineChanged, activeEditBaselineForSession, digestWorkspaceSession, createWorkspaceHistoryApi, digestHistoryRequest} from '../dist/workspace-commands/src/workspace-history.js';
 import {sameValue} from '../dist/workspace-commands/src/value-equality.js';
 import {requireJsonValue} from '../dist/workspace-commands/src/versioned-batch.js';
@@ -185,7 +185,7 @@ export class LocalProjectAuthority {
 
   async #open(bytes,source,fileName) {
     const input = Uint8Array.from(bytes);
-    const project = await decodeProject(input);
+    const project = await decodeSessionProject(input);
     if (project.workspace.formatVersion !== '0.5.3') throw Error('需要当前格式的项目');
     const sessionId = randomUUID();
     const directory = join(this.#root, sessionId);

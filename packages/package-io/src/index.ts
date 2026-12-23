@@ -633,14 +633,42 @@ export function createFrozenWorkspaceProjectionReaderV3({immutableViews=false}={
       validatedContexts,validatedContextVersions};
   };
 }
-/** Explicit dispatcher for a project container's current workspace resource. */
-export async function decodeWorkspaceVersioned(text:string):Promise<DecodedWorkspaceV2|DecodedWorkspaceV3>{
+// Only a private, exactly parsed, fully validated V3 resource can seed a
+// session without a capture. Public editable results never receive a proof.
+const frozenResources=new WeakSet<object>();
+export function isFrozenWorkspaceResource(value:unknown):value is PortablePackV3{
+  return value!==null&&typeof value==='object'&&frozenResources.has(value);
+}
+function freezeParsed(value:unknown){
+  if(!value||typeof value!=='object')return;
+  for(const child of Object.values(value))freezeParsed(child);
+  Object.freeze(value);
+}
+
+function parseVersionedResource(text:string){
   const value=parseExactJson(text,'workspace');
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('unsupported workspace');
   const version=(value as Record<string,unknown>).formatVersion;
-  if(version==='0.5.2')return decodeParsedWorkspace(value as PortablePackV2,false);
-  if(version==='0.5.3')return decodeParsedWorkspace(value as PortablePackV3,true);
+  if(version==='0.5.2')return value as PortablePackV2;
+  if(version==='0.5.3')return value as PortablePackV3;
   throw Error('unsupported workspace version');
+}
+
+/** Check a container resource without allocating an editable graph that
+ * the container would immediately discard. */
+export async function readWorkspaceResource(text:string,immutable=false){
+  const value=parseVersionedResource(text);
+  if(immutable&&value.formatVersion==='0.5.3'){
+    freezeParsed(value);
+    await validateFrozenWorkspaceV3(value);
+    frozenResources.add(value);
+  }else await validateParsedWorkspace(value,value.formatVersion==='0.5.3',false);
+  return value;
+}
+
+export async function decodeWorkspaceVersioned(text:string):Promise<DecodedWorkspaceV2|DecodedWorkspaceV3>{
+  const value=parseVersionedResource(text);
+  return value.formatVersion==='0.5.3'?decodeParsedWorkspace(value,true):decodeParsedWorkspace(value,false);
 }
 // Private to the exact-text decoders above. JSON.parse creates a fresh,
 // acyclic tree of plain data. parseExactJson also rejects duplicate keys,
