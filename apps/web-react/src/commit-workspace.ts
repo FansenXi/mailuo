@@ -67,8 +67,7 @@ function sealWorkspace(data:unknown):WorkspaceData{
       // Both sources are private plain data. A delta can contain a new
       // sequence of thousands of previously sealed rows. Build its dense
       // index directly, preserving row identity and exact order.
-      for(let i=0;i<value.length;i++)value[i]=seal(value[i]);
-      return frozenJsonSequence(value);
+      return frozenJsonSequence(value,seal);
     }
     const object=value as Record<string,unknown>;
     for(const key of Object.keys(object))object[key]=seal(object[key]);

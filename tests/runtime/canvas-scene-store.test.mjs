@@ -144,6 +144,14 @@ test('frozen arrays cannot attest to mutable children or make a bad replacement 
   };
   assert.throws(()=>frozenJsonSequence([{}]));
   assert.throws(()=>frozenJsonSequence([NaN]));
+  assert.throws(()=>frozenJsonSequence([{}],()=>Object.freeze({unchecked:{}})));
+  const borrowed=Object.freeze({id:'retained'});
+  assertFrozenJsonData(borrowed);
+  let prepared=0;
+  const mixed=frozenJsonSequence([borrowed,{id:'new'}],row=>{prepared++;return Object.freeze(row);});
+  assert.equal(prepared,1);
+  assert.equal(mixed[0],borrowed);
+  assert.ok(hasFrozenJsonProof(mixed)&&hasFrozenJsonProof(mixed[1]));
   const config=freeze(structuredClone(source.views[0].authoredDisplay));
   assertFrozenJsonData(config);
   assert.ok(checkAuthoredDisplay(config));
