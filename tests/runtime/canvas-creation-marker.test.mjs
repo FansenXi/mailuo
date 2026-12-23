@@ -22,7 +22,8 @@ function setup(t){
   let checks=0,projects=0;
   const canvas={current:{hasDisplayFrame:id=>{checks++;return ready.has(id);}}};
   function mount(id){
-    const element={offsetParent:{clientWidth:500},firstElementChild:{clientWidth:80},
+    const host={clientWidth:500};
+    const element={host,closest(selector){assert.equal(selector,'.canvas-frame');return host;},firstElementChild:{clientWidth:80},
       hidden:false,style:{setProperty(key,value){this[key]=value;}},toggleAttribute(key,value){this[key]=value;}};
     const draft={anchor:{x:320,y:110},project:()=>{projects++;return draft.anchor;}};
     const stop=trackCreationMarker(element,canvas,draft,id?{renderId:id,finish:()=>finished.push(id)}:undefined);
@@ -40,15 +41,18 @@ test('pending creation follows camera and resize events but never schedules its 
   assert.deepEqual(counts(),[0,1]);
   publishCanvasFrame({current:canvas.current});
   assert.deepEqual(counts(),[0,1]);
+  const [resize]=observers;
+  assert.equal(element.style['--label-offset'],undefined);
+  resize();
+  assert.equal(element.style['--label-offset'],'-40px');
   draft.anchor={x:480,y:11};
   publishCanvasFrame(canvas);
   assert.equal(element.style.left,'480px');
   assert.equal(element.style.top,'11px');
   assert.equal(element.style['--label-offset'],'-64px');
   assert.equal(element['data-below'],true);
-  element.offsetParent.clientWidth=620;
+  element.host.clientWidth=620;
   element.firstElementChild.clientWidth=100;
-  const [resize]=observers;
   resize();
   assert.equal(element.style['--label-offset'],'-50px');
   draft.anchor=null;

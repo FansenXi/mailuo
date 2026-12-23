@@ -19,7 +19,7 @@
 }
 .canvas-create-hint:hover{background:var(--ml-panel-hover)}
 .canvas-create-hint kbd{margin-left:4px;padding:1px 3px;border:1px solid var(--ml-line-strong);border-radius:3px;color:var(--ml-text-muted)}
-.canvas-node-name-editor{position:absolute;z-index:40;width:252px;max-width:calc(100% - 16px);max-height:calc(100% - 48px);overflow:auto;box-sizing:border-box;padding:10px;color:var(--ml-text);background:var(--ml-panel);border:1px solid var(--ml-line-strong);border-radius:var(--ml-radius);font:12px/1.4 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+.canvas-node-name-editor{position:absolute;left:8px;top:8px;contain:layout;z-index:40;width:252px;max-width:calc(100% - 16px);max-height:calc(100% - 48px);overflow:auto;box-sizing:border-box;padding:10px;color:var(--ml-text);background:var(--ml-panel);border:1px solid var(--ml-line-strong);border-radius:var(--ml-radius);font:12px/1.4 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
 .canvas-node-name-editor *{box-sizing:border-box}
 .canvas-node-name-editor__label{display:block;color:var(--ml-text-muted);font-size:11px}
 .canvas-node-name-editor input{display:block;width:100%;margin-top:5px;padding:6px 8px;color:var(--ml-text);background:var(--ml-bg);border:1px solid var(--ml-line-strong);border-radius:var(--ml-radius);font:inherit}

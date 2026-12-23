@@ -7,14 +7,19 @@ type Publication={renderId:string;finish:()=>void};
 // The submitted point follows actual camera frames until handoff. Each
 // published marker keeps its own deadline, including when filtered out.
 export function trackCreationMarker(el:HTMLElement,canvas:CanvasRef,draft:CanvasCreateDraft,publication?:Publication){
-  const host=el.offsetParent,label=el.firstElementChild;
-  let width=host?.clientWidth??0,labelWidth=label?.clientWidth??0;
+  // Enter removes the form and inserts a marker in the same commit. Reading
+  // offsetParent/clientWidth here would make it lay out the entire workbench
+  // before the next key. The anchor is already known, and the initial resize
+  // notification clamps the label before the first paint.
+  const host=el.closest('.canvas-frame'),label=el.firstElementChild;
+  let width=0,labelWidth=0;
   let previous:CanvasCreateDraft['anchor']|undefined,previousWidth=0,previousLabel=0;
   let active=true;
   const observer=new ResizeObserver(()=>{
     if(!active)return;
     width=host?.clientWidth??0;
-    if(label?.clientWidth)labelWidth=label.clientWidth;
+    const measured=label?.clientWidth;
+    if(measured)labelWidth=measured;
     sync();
   });
   if(host)observer.observe(host);
@@ -41,7 +46,7 @@ export function trackCreationMarker(el:HTMLElement,canvas:CanvasRef,draft:Canvas
     if(!p||previous?.x===p.x&&previous.y===p.y&&width===previousWidth&&labelWidth===previousLabel)return;
     const left=Math.max(4,Math.min(width-labelWidth-4,p.x-labelWidth/2));
     el.style.left=p.x+'px';el.style.top=p.y+'px';
-    el.style.setProperty('--label-offset',left-p.x+'px');
+    if(width&&labelWidth)el.style.setProperty('--label-offset',left-p.x+'px');
     el.toggleAttribute('data-below',p.y<42);
     previous=p;previousWidth=width;previousLabel=labelWidth;
   }

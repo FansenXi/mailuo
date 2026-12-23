@@ -34,6 +34,10 @@ export function CanvasNodeNameEditor({anchor,onCommit,onCancel,onCommitted,pendi
   const inputRef=useRef<HTMLInputElement>(null);
   const formRef=useRef<HTMLFormElement>(null);
   const hidden=hideWhileSaving&&busy;
+  // Focus the mounted field immediately. ResizeObserver supplies the first
+  // complete size before paint, including any validation message. Measuring
+  // and moving the form before focus would force two synchronous layouts.
+  useLayoutEffect(()=>{if(active)inputRef.current?.focus({preventScroll:true});},[active]);
   useLayoutEffect(()=>{
     const form=formRef.current,host=form?.offsetParent;
     if(!form||!host)return;
@@ -41,19 +45,18 @@ export function CanvasNodeNameEditor({anchor,onCommit,onCancel,onCommitted,pendi
     // below the click, flipping above it when the bottom status bar is near.
     const fit=()=>{
       const gap=14,margin=8;
-      const maxLeft=host.clientWidth-form.offsetWidth-margin;
-      const maxTop=host.clientHeight-form.offsetHeight-40;
+      const {offsetWidth:width,offsetHeight:height}=form;
+      const maxLeft=host.clientWidth-width-margin;
+      const maxTop=host.clientHeight-height-40;
       const below=anchor.y+gap;
-      form.style.left=Math.max(margin,Math.min(maxLeft,anchor.x-form.offsetWidth/2))+'px';
-      form.style.top=Math.max(margin,Math.min(maxTop,below<=maxTop?below:anchor.y-gap-form.offsetHeight))+'px';
+      form.style.left=Math.max(margin,Math.min(maxLeft,anchor.x-width/2))+'px';
+      form.style.top=Math.max(margin,Math.min(maxTop,below<=maxTop?below:anchor.y-gap-height))+'px';
     };
-    fit();
     const observer=new ResizeObserver(fit);
     observer.observe(host);observer.observe(form);
     return ()=>observer.disconnect();
   },[anchor,hidden,active]);
   const inFlight=useRef(false),completed=useRef(false),composing=useRef(false);
-  useLayoutEffect(()=>{if(active)inputRef.current?.focus({preventScroll:true});},[active]);
   useEffect(()=>{if(error&&!busy)inputRef.current?.focus();},[error,busy]);
   useEffect(()=>{if(!pendingOutcome&&!confirmed&&uncertain){setError('');setUncertain(false);}},[pendingOutcome,confirmed,uncertain]);
   async function submit(event:FormEvent<HTMLFormElement>){
