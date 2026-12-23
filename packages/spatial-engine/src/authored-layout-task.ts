@@ -91,15 +91,14 @@ export function bindAuthoredLayout(task:AuthoredLayoutTask,identify:LayoutIdenti
   const {viewId,config,graph,unitScale,labels}=task;
   const layoutKey=identify(task);
   const refine=(raw:AuthoredDisplayLayout)=>refineAuthoredLayout(config,graph,raw,unitScale,labels);
-  const layoutNow=()=>{
+  const layoutNow=(previous?:AuthoredDisplayLayout)=>{
     // A small grid fits in the edit render. Caption refinement for large
     // sets of unlinked notes still belongs on the layout worker.
     const {layers,nodeDisplays}=config;
     const local=layers.length===1&&!graph.edges.length&&
       (nodeDisplays.length<=12||nodeDisplays.some(n=>n.mailuoParentDisplayId));
     if(!local&&!allDisplaysPositioned(config))return;
-    const raw=layoutWithoutSolver(viewId,config,graph);
-    return raw&&refine(raw);
+    return layoutWithoutSolver(viewId,config,graph,{previous,refine});
   };
   const layout=async(previous?:ReusableAuthoredLayout)=>previous?.status==='authored'&&previous.layoutKey===layoutKey?previous.layout:
     await solveAuthoredLayout(task,previous?.status==='authored'?previous.layout:undefined);

@@ -100,7 +100,7 @@ export type ReusableAuthoredLayout=Pick<Extract<PreparedAuthoredSpatial,{status:
 export type AuthoredLayoutPlan=
   |Exclude<PreparedAuthoredSpatial,{status:'authored'}>
   |{status:'authored';base:SpatialBase;registry:AuthoredRenderRegistry;
-    layoutNow:()=>AuthoredDisplayLayout|undefined;
+    layoutNow:(previous?:AuthoredDisplayLayout)=>AuthoredDisplayLayout|undefined;
     layout:(previous?:ReusableAuthoredLayout)=>Promise<AuthoredDisplayLayout>};
 
 // Copy indexes even for immutable inputs. Only rows with a recursive

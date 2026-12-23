@@ -174,7 +174,7 @@ export function useVersionedAuthoredCanvas(scope:string|undefined,workspace:Work
   const immediate=useMemo(()=>{
     if(!plan||cached)return;
     try{
-      const placed=plan.layoutNow();
+      const placed=plan.layoutNow(last?.scope===scope?last?.placed:undefined);
       if(placed)return {layout:placed};
     }catch(error){return {error:String(error)};}
   },[plan,cached]);

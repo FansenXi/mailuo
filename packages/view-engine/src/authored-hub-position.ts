@@ -29,6 +29,19 @@ function visitNear(index:RecordIndex,from:Position,to:Position,visit:(id:number,
     for(let id=0;id<count;id++)if(!tryRecord(id))return false;
     return true;
   }
+  // A short segment plus one cell of padding covers all possible hits.
+  // For longer diagonals keep the bounded line walk. Use offsets even for
+  // very large world coordinates, where adding 1 can leave a float unchanged.
+  const x0=Math.floor(Math.min(from.x,to.x)/CELL)-1,y0=Math.floor(Math.min(from.y,to.y)/CELL)-1;
+  const width=Math.floor(Math.max(from.x,to.x)/CELL)-x0+2,height=Math.floor(Math.max(from.y,to.y)/CELL)-y0+2;
+  if(width*height<=(steps+1)*9&&Number.isSafeInteger(x0)&&Number.isSafeInteger(y0)&&
+    Number.isSafeInteger(x0+width)&&Number.isSafeInteger(y0+height)){
+    for(let x=x0;x<x0+width;x++)for(let y=y0;y<y0+height;y++){
+      const bucket=cells.get(cellKey(x,y));
+      if(bucket)for(const id of bucket)if(!tryRecord(id))return false;
+    }
+    return true;
+  }
   const seen=new Set<string>();
   for(let step=0;step<=steps;step++){
     const t=steps?step/steps:0,cx=Math.floor((from.x+dx*t)/CELL),cy=Math.floor((from.y+dy*t)/CELL);
@@ -44,6 +57,27 @@ function segmentDistanceSquared(x:number,y:number,from:Position,to:Position):num
   const dx=to.x-from.x,dy=to.y-from.y,length=dx*dx+dy*dy;
   const t=length?Math.max(0,Math.min(1,((x-from.x)*dx+(y-from.y)*dy)/length)):0;
   return (x-from.x-t*dx)**2+(y-from.y-t*dy)**2;
+}
+
+// Only this closure appends hubs. The public one-shot positioner also
+// accepts mutable arrays, so never assume those are append-only.
+export function createAuthoredHubSequence(records:readonly Position[]){
+  const cells=new Map<string,Position[]>();
+  const place=createAuthoredHubPositioner(records);
+  return (members:readonly Position[])=>{
+    const center=centroid(members.length?members:records);
+    // The largest candidate radius is 120 and clearance is capped at 24.
+    const cx=Math.floor(center.x/CELL),cy=Math.floor(center.y/CELL);
+    const nearby:Position[]=[];
+    for(let x=-3;x<=3;x++)for(let y=-3;y<=3;y++){
+      const bucket=cells.get(cellKey(cx+x,cy+y));
+      if(bucket)for(const point of bucket)nearby.push(point);
+    }
+    const point=place(members,nearby);
+    const key=cellKey(Math.floor(point.x/CELL),Math.floor(point.y/CELL)),bucket=cells.get(key);
+    if(bucket)bucket.push(point);else cells.set(key,[point]);
+    return point;
+  };
 }
 
 /** Build one immutable record index for a layer's current layout pass. */

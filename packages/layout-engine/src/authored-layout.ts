@@ -2,7 +2,7 @@ import type {AuthoredDisplayConfig,AuthoredGraphProjection} from '../../core-mod
 import type {Position} from './index.js';
 import {layoutTopicForest} from './topic-layout.js';
 import {placeIndependentComponents} from './component-grid.js';
-import {placeAuthoredHubs} from './authored-hubs.js';
+import {placeAuthoredHubs,rememberHubPositions} from './authored-hubs.js';
 import type {LayoutConstraint} from './local-layout.js';
 import {authoredLayerLayoutMode} from '../../view-engine/src/authored-layer-layout.js';
 
@@ -178,14 +178,16 @@ function* layoutSteps(viewId:string,config:LayoutSettings,
     if(!members.length||members.some(position=>!position))throw Error(`missing hub members ${node.displayId}`);
     hubMembers.set(node.renderId,memberIds);
   }
-  placeAuthoredHubs(fullGraph,positionsByRenderId);
-  return finish({nodePositions,positionsByRenderId,hubMembers});
+  const planes=placeAuthoredHubs(fullGraph,positionsByRenderId,pass?.previous);
+  const layout=finish({nodePositions,positionsByRenderId,hubMembers});
+  if(pass)rememberHubPositions(layout,planes);
+  return layout;
 }
 
 // A frame may be built synchronously only when no layer asks for a solver.
 // Do not start ELK or retain intermediate state during a React render.
-export function layoutWithoutSolver(viewId:string,config:LayoutSettings,graph:LayoutProjection){
-  const first=layoutSteps(viewId,config,graph).next();
+export function layoutWithoutSolver(viewId:string,config:LayoutSettings,graph:LayoutProjection,pass?:LayoutPass){
+  const first=layoutSteps(viewId,config,graph,pass).next();
   return first.done?first.value:undefined;
 }
 
