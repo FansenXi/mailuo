@@ -29,7 +29,8 @@ function observeCosts(){
     }).observe({type:'long-animation-frame'});
   }
 }
-function observe(probe){
+function observe({probe,early}){
+  const events=early?(window.nextEvents=[]):undefined;
   const times=window.trace=[];
   const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
   // The next task cannot run while the current input handler still holds
@@ -76,18 +77,41 @@ function observe(probe){
   document.addEventListener('pointerdown',e=>{
     if(!e.isTrusted||!e.target.closest(canvas))return;
     place=e.timeStamp;
+    events?.push({event:'down',stamp:place,handler:performance.now(),trusted:e.isTrusted});
   },true);
   document.addEventListener('focusin',e=>{
-    if(e.target.matches(form)&&place!=null&&!e.target.disabled){next('place',place);place=null;}
+    if(e.target.matches(form)&&place!=null&&!e.target.disabled){
+      events?.push({event:'focus',at:performance.now()});
+      next('place',place);place=null;
+    }
   },true);
   document.addEventListener('keydown',event=>{
     if(event.key!=='Enter'||!event.target.matches(form)||!event.isTrusted)return;
+    events?.push({event:'enter',stamp:event.timeStamp,handler:performance.now(),trusted:event.isTrusted});
     const field=event.target;
     observeChange('continue',event,()=>!field.isConnected&&document.querySelector(canvas+':not([inert])')&&!document.querySelector('.canvas-frame[inert]'));
   },true);
   const tasks=window.tasks=[];
   new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([e.startTime,e.duration]);}).observe({type:'longtask'});
 }
+// The driver's clock only schedules the attempt. Browser event timestamps
+// include input queuing and keep the observed gap independent of that timer.
+function nextClicks(events,count){
+  const times=[];
+  assert.equal(events.length,3*count+2);
+  for(let i=0;i<events.length;i+=3){
+    const down=events[i],focus=events[i+1];
+    assert.ok(down.event==='down'&&down.trusted);
+    assert.equal(focus.event,'focus');
+    if(!i)continue;
+    const enter=events[i-1];
+    assert.ok(enter.event==='enter'&&enter.trusted);
+    times.push({gap:down.stamp-enter.stamp,handled:down.handler-enter.stamp,
+      focused:focus.at-enter.stamp,accept:focus.at-down.stamp,queued:down.handler-down.stamp});
+  }
+  return times;
+}
+
 try{
   server=await startTestSite(checkout);
   browser=await chromium.launch({headless:true,executablePath:process.env.MAILUO_EDGE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal']});
@@ -114,8 +138,9 @@ try{
   await button('编辑记录').click();
   const field=page.locator('#field-name');
   await field.click();await field.press('Control+a');
-  const probe=process.env.MAILUO_PROBE_NEXT==='1';
-  await page.evaluate(observe,probe);
+  const early=process.env.MAILUO_EARLY_CLICK==='1';
+  const probe=early||process.env.MAILUO_PROBE_NEXT==='1';
+  await page.evaluate(observe,{probe,early});
   profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
   if(profiler){
     await page.evaluate(observeCosts);
@@ -148,21 +173,28 @@ try{
   const collision=process.env.MAILUO_CLICK_ON_RECEIPT==='1';
   if(collision)info.clickOnReceipt=true;
   const arrival=collision?page.waitForResponse('**/commit-canvas-node'):undefined;
+  const point=i=>i===names.length?[box.x+box.width*.80,box.y+box.height*.74]:
+    [box.x+box.width*(.26+i*.24),box.y+box.height*.16];
   for(const [i,name] of names.entries()){
-    const x=box.x+box.width*(.26+i*.24),y=box.y+box.height*.16;
     if(arrival&&i===1){
-      await page.mouse.move(x,y);
+      await page.mouse.move(...point(i));
       await arrival;
       await page.mouse.down();
       await page.mouse.up();
-    }else await page.mouse.click(x,y);
+    }else if(!early||!i)await page.mouse.click(...point(i));
     await entry.waitFor({timeout:6000});
     await page.keyboard.insertText(name);
     assert.equal(await entry.inputValue(),name);
-    await page.keyboard.press('Enter');
+    // The next click races the Enter acknowledgement. Only the receipt
+    // experiment triggers its second point from a response instead.
+    if(early&&!(arrival&&!i)){
+      const press=page.keyboard.press('Enter');
+      await new Promise(resolve=>setTimeout(resolve,12));
+      await Promise.all([press,page.mouse.click(...point(i+1))]);
+    }else await page.keyboard.press('Enter');
   }
   if(probe){
-    await page.mouse.click(box.x+box.width*.80,box.y+box.height*.74);
+    if(!early)await page.mouse.click(...point(names.length));
     await entry.waitFor({timeout:6000});
     const cancelled='下一笔取消';
     await page.keyboard.insertText(cancelled);
@@ -204,6 +236,7 @@ try{
   for(const [key,count] of [['input',text.length],['place',names.length+Number(probe)],['continue',names.length]]){
     assert.equal(trace.filter(t=>t.name===key).length,count,key);
   }
+  if(early)info.timings=nextClicks(await page.evaluate(()=>window.nextEvents),names.length);
   info.passed=true;
 }catch(error){
   info.failure=error.message;await page?.screenshot({path:join(out,'failed.png')}).catch(()=>{});
@@ -219,7 +252,7 @@ try{
         .map(e=>[e.name.split('/').at(-1),e.startTime,e.responseStart,e.responseEnd,e.encodedBodySize]),
     })));
   }catch(error){info.profileError=error.message;}
-  if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks})).catch(()=>({})));
+  if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks,events:window.nextEvents})).catch(()=>({})));
   await writeFile(join(out,'results.json'),JSON.stringify(info,null,2));
   console.log(info.trace?.map(t=>[t.name,Math.round(t.ms)]));
   await browser?.close();await server?.close();

@@ -136,6 +136,8 @@ node --expose-gc tests/browser/scale/kernel.mjs . 3000 10 chain 0
 
 设置 `MAILUO_PROBE_NEXT=1` 时，第三次回车后立即点击第四个位置，实际输入后取消。下载副本只能包含前三个新节点。`available` 单列控件可用时刻，`trace` 仍等到主线程能处理下一项任务或真实输入，两者分开统计。
 
+设置 `MAILUO_EARLY_CLICK=1` 会同时启用第四次落点。驱动端发出回车后约 12 ms 就点击下一处，不等浏览器确认按键已处理。可与 `MAILUO_CLICK_ON_RECEIPT=1` 合用，此时第二个落点仍由响应头触发。每轮核对四次可信点击、三次可信回车、四次聚焦的先后顺序和下载内容。`timings` 中的 `gap` 为浏览器实际收到的事件间隔，`handled` 和 `focused` 从回车起算到处理下一次点击、命名框获得焦点。`queued` 和 `accept` 分别从点击起算到处理点击和聚焦。时间单位为毫秒。
+
 先运行 `npm run build:core`，再运行 `node tests/browser/scale/rebuild.mjs` 对照增量更新与完整重建。脚本在子线程执行实际摘要模块，对 3,000 条记录分别显示 12、48 和全部记录，依次修改名称、位置、节点、关系与可见范围，再恢复原始数据。每一步从独立 JSON 重新打开，比较工作区、关系投影、布局和两类画面。排布输入和结果分别执行增量编码、结构化克隆和还原，逐项核对位置表顺序和最终画面。[场景测试](../tests/runtime/canvas-scene-store.test.mjs)另行覆盖请求被取代、过期错误和撤销。此项只核对正确性。
 
 [图层目录验收](../tests/browser/scale/last-layer.mjs)从首页打开多层项目，用滚轮到达末层，核对菜单位置、Esc 关闭后的焦点、展开内容和滚回首层后的点击目标。
