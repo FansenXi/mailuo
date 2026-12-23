@@ -24,9 +24,8 @@ const maxFragmentBytes=16*1024*1024;
 // that admission ceiling. Public byte inputs keep their capture policy.
 const privateStreamLimit=historyGraphLimit/2;
 const nativeBuffer=nativeCrypto&&host?.getBuiltinModule?(host.getBuiltinModule('node:buffer') as {Buffer?:{byteLength(text:string):number}})?.Buffer:undefined;
-// Keep large digests on Web Crypto. The native host can measure and
-// encode its segments directly into one contiguous input without first
-// allocating a second full JavaScript string.
+// Bound speculative encoding and worker dispatch. The installed session
+// may still share its own string blocks above this limit.
 export function historyWireLimit(){
   // The writer budgets UTF-16 code units. Check the actual byte count
   // separately before selecting the bounded native hashing path.
@@ -255,13 +254,9 @@ export async function prepareHistoryWire(parts:readonly string[],units:number){
     const value=pending?pending.then(result=>result??hashWireInput(input)):hashWireInput(input);
     return {bytes,value};
   }
-  const encoded=new Uint8Array(bytes),encoder=new TextEncoder();
-  let offset=0;
-  for(const block of input){
-    if(typeof block==='string')offset+=encoder.encodeInto(block,encoded.subarray(offset)).written;
-    else{encoded.set(block,offset);offset+=block.byteLength;}
-  }
-  return {bytes,value:await digest(encoded)};
+  // wireInput captured an independent sequence before yielding. Oversized
+  // text shares the same block boundaries without a contiguous byte copy.
+  return {bytes,value:digestOwnedHistory(nativeCrypto.createHash('sha256'),input)};
 }
 export async function digestHistoryWire(parts:readonly string[]){
   const {bytes,value}=await prepareHistoryWire(parts,0);

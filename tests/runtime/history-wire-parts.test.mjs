@@ -355,3 +355,43 @@ test('a long multilingual wire image can switch projects, roll the byte budget a
     assert.deepEqual(await digestHistoryWire(frozen),{bytes:Buffer.byteLength(expected),value:hash(expected)});
   }
 });
+
+test('the local writer can keep a bounded text index past the byte cache limit',async t=>{
+  const limit=historyWireLimit();
+  if(!limit)return t.skip('requires a Node history adapter');
+  const writer=createCompactWriter();
+  const chunk='x'.repeat(64*1024);
+  const rows=Object.freeze(Array(Math.ceil(limit/chunk.length)+3).fill(chunk));
+  const make=records=>({version:3,state:Object.freeze({workspace:Object.freeze({records})})});
+  const first=make(rows),base=JSON.stringify(first);
+  const previous={},stream={};
+  assert.ok(base.length>limit);
+  const text=writer(first,previous,{state:{},serialized:base},undefined,stream);
+  assert.equal(text,base);
+  assert.ok(stream.parts&&stream.parts.length<=maxWireParts);
+  const changed=make(Object.freeze(rows.with(2,'更新')));
+  const next={};
+  const encoded=writer(changed,{}, {state:previous,serialized:text},undefined,next);
+  assert.ok(next.parts&&next.parts.length<=maxWireParts&&Object.isFrozen(next.parts));
+  const expected=JSON.stringify(changed);
+  assert.equal(encoded,expected);
+  assert.ok(encoded.length>limit);
+  const digest=t.mock.method(crypto.subtle,'digest');
+  assert.deepEqual(await digestHistoryWire(next.parts),{bytes:Buffer.byteLength(expected),value:hash(expected)});
+  assert.equal(digest.mock.callCount(),0);
+});
+
+test('a large ordered digest captures the sequence of strings before yielding',async t=>{
+  const limit=historyWireLimit();
+  if(!limit)return t.skip('requires a Node history adapter');
+  const block='空🌐'.repeat(80000);
+  const parts=Array(Math.ceil(limit/Buffer.byteLength(block))+1).fill(block);
+  const expected=createHash('sha256');
+  for(const part of parts)expected.update(part);
+  const bytes=Buffer.byteLength(block)*parts.length;
+  const digest=t.mock.method(crypto.subtle,'digest');
+  const pending=digestHistoryWire(parts);
+  parts.fill('已变更');
+  assert.deepEqual(await pending,{bytes,value:expected.digest('hex')});
+  assert.equal(digest.mock.callCount(),0);
+});

@@ -1,6 +1,6 @@
 import {historyPrefixBudget,type HistoryPrefix} from './history-hash-prefix.js';
 import {assertFrozenJsonData,hasFrozenJsonProof} from '../../core-model/src/json-data.js';
-import {createCompactWriter,offsetBudget} from './history-wire.js';
+import {createCompactWriter,offsetBudget,type WireStream} from './history-wire.js';
 import {createHistoryFootprint} from './history-footprint.js';
 import {createHistoryWindow} from './history-window.js';
 import {borrowedHistorySpace,normalHistorySpace,planHistorySpace,type HistorySpace} from './history-cache-space.js';
@@ -24,7 +24,6 @@ import {createHistoryReceipts} from './history-receipts.js';
 
 interface Envelope {format:'mailuo-workspace-history-session';version:2|3;state:State|Record<string,unknown>;checksum:string;}
 interface CapturedSession {state:State;serialized:string;wire?:{parts:readonly string[];bytes:number};}
-interface WireStream {limit:number;parts?:readonly string[];}
 interface CapturedPlan {base:CapturedSession;request:HistoryRequest;requestDigest:string;edit?:State;}
 
 const clone=<T>(value:T):T=>structuredClone(value);
@@ -159,7 +158,10 @@ async function prepareSuccessor(state:State,base:CapturedSession,compact?:boolea
   const early=open?.prefix&&beginHistoryWire(open.prefix);
   try{
     const envelope={...plan.body,checksum:await plan.checksum()};
-    const stream:WireStream|undefined=limit?{limit}:undefined;
+    // Publication always owns the ordered session text. Keep its bounded
+    // block index even when the byte stream exceeds the worker allowance.
+    // pinCapture still charges any additional retention against the store.
+    const stream:WireStream|undefined=limit?{}:undefined;
     const image=open?.finish(envelope.checksum);
     const serialized=image?.text??writeEnvelope(envelope,state,base,undefined,stream);
     const next:CapturedSession={state,serialized};

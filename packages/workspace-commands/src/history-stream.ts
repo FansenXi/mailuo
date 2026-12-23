@@ -7,9 +7,9 @@ const batch=1024*1024;
 const schedule=(globalThis as {setImmediate?:(fn:()=>void)=>unknown}).setImmediate;
 const turn=()=>new Promise<void>(resume=>schedule?schedule(resume):setTimeout(resume,0));
 
-/** Only an immutable session string or the canonical encoder's private
- * bytes may outlive a turn here. Node consumes each update synchronously. */
-export async function digestOwnedHistory(hash:Digest,input:string|readonly (Uint8Array|number)[]){
+/** The writer owns the fragment sequence and the backing buffers. Its
+ * strings are immutable. Node consumes each update synchronously. */
+export async function digestOwnedHistory(hash:Digest,input:string|readonly (string|Uint8Array|number)[]){
   const parts=typeof input==='string'?[input]:input;
   const punctuation=new Uint8Array(1);
   let remaining=batch;

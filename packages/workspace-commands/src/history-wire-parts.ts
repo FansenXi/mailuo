@@ -74,10 +74,10 @@ export function createWireParts(source:string,previous:WireRanges|undefined){
       index++;offset=next;
     }
   }
-  function finish(limit:number){
+  function finish(limit?:number){
     flush();
     const length=parts.reduce((sum,part)=>sum+part.length,0);
-    if(length<blockSize||length>limit||parts.length>maxWireParts)return {text:parts.join('')};
+    if(length<blockSize||(limit!==undefined&&length>limit)||parts.length>maxWireParts)return {text:parts.join('')};
     let text='';
     for(let i=0;i<parts.length;i++)text+=parts[i]!;
     return {text,parts:Object.freeze(parts)};

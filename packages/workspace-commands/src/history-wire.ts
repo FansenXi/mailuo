@@ -25,6 +25,9 @@ const hasToJSON=(value:object)=>typeof (value as {toJSON?:unknown}).toJSON==='fu
 const inheritedSerializer=()=>Object.hasOwn(Object.prototype,'toJSON')||Object.hasOwn(Array.prototype,'toJSON');
 type Envelope={version:number;state:object};
 type Base={state:object;serialized:string};
+// Speculative and reopened images have a size allowance. A committed
+// string already belongs to its session. Its index still obeys maxWireParts.
+export interface WireStream {limit?:number;parts?:readonly string[];}
 type Image={text:string;parts?:readonly string[];arrays:Map<string,Index>;workspace?:WorkspaceIndex};
 
 /**
@@ -51,7 +54,7 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
     if(ranges)layout.fallback=new WeakRef(ranges);
     return ranges;
   }
-  function encode(envelope:Envelope,base:Base,limit:number,open:boolean):Image{
+  function encode(envelope:Envelope,base:Base,limit:number|undefined,open:boolean):Image{
     const hint=last.get(base.state);
     const prior=hint?.text===base.serialized?hint:undefined;
     const arrays=new Map<string,Index>();
@@ -70,7 +73,7 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
     const chunks:string[]=[];
     // A cold verification can build the same block boundaries while
     // re-encoding. Installation still requires full equality below.
-    const output=limit>0&&base.serialized.length<=limit&&!inheritedSerializer()
+    const output=(limit===undefined||limit>0&&base.serialized.length<=limit)&&!inheritedSerializer()
       ?createWireParts(base.serialized,prior?.parts?.deref()??prior?.fallback?.deref()):undefined;
     let length=0;
     const append=(text:string)=>{
@@ -208,10 +211,10 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
     last=new WeakMap([[owner,image]]);
     latest=new WeakRef(image);
   }
-  function write(envelope:Envelope,owner:object,base:Base,expected?:string,stream?:{limit:number;parts?:readonly string[]}):string{
+  function write(envelope:Envelope,owner:object,base:Base,expected?:string,stream?:WireStream):string{
     if(stream)stream.parts=undefined;
     if(envelope.version!==3||!Object.isFrozen(envelope.state))return JSON.stringify(envelope);
-    const image=encode(envelope,base,stream?.limit??0,false);
+    const image=encode(envelope,base,stream?stream.limit:0,false);
     const {text,parts}=image;
     // A verified store can rebuild an index after reopening. Keep the
     // store-owned string only when this local encoding is byte-for-byte equal.
