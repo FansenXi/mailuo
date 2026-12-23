@@ -92,6 +92,7 @@ export function selectAuthoredSpatial(scene:AuthoredCanvasFrame,selection:Author
 /** Full layer projection and style resolver for one snapshot. Neither depends
  * on selection, zoom, visibility overrides or an in-progress style edit. */
 export interface AuthoredRenderRegistry {
+  readonly checkedIssues?:readonly AuthoredDisplayIssue[];
   readonly projection:AuthoredGraphProjection;
   readonly styles:PreparedAuthoredStyles;
 }
@@ -123,7 +124,7 @@ export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:
   const options={includeHiddenLayers:true,includeCollapsedTopics:true};
   const config=view[AUTHORED_DISPLAY_KEY];
   const full=Object.hasOwn(view,AUTHORED_DISPLAY_KEY)&&checkAuthoredDisplay(config)
-    ?(previous&&refreshRegistryNodes(view.id,config,snapshot,previous.base,previous.registry.projection))
+    ?(previous&&refreshRegistryNodes(view.id,config,snapshot,previous.base,previous.registry.projection,previous.registry.checkedIssues?.length===0))
       ??projectCheckedDisplays(view.id,config,snapshot,options)
     :projectAuthoredView(view,snapshot,options);
   if(full.status!=='authored')return full;
@@ -139,7 +140,7 @@ export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:
   const task={viewId:view.id,config:full.config,graph:full.projection,unitScale:spatial.unitScale,labels:labelMetrics};
   const {layoutKey,layoutNow,layout}=bindAuthoredLayout(task,identify);
   const base:SpatialBase={status:'authored',view,snapshot,config:full.config,layoutKey,unitScale:spatial.unitScale,visuals,presentation};
-  return {status:'authored',base,registry:{projection:full.projection,styles},layoutNow,layout};
+  return {status:'authored',base,registry:{projection:full.projection,styles,checkedIssues:full.issues},layoutNow,layout};
 }
 
 type LayerPlacement=Exclude<PreparedAuthoredSpatial,{status:'authored'}>|
@@ -211,8 +212,19 @@ export function composeAuthoredCanvasFrame(prepared:Extract<PreparedAuthoredSpat
   return frame;
 }
 
+/** Internal live view. The store owns both the plan and the layout.
+ * Borrow positions read-only and reuse only this exact plan's diagnostics.
+ * Public and offline frames still receive independent, editable maps. */
+export function composePublishedCanvas(plan:Extract<AuthoredLayoutPlan,{status:'authored'}>,
+  layout:AuthoredDisplayLayout,options:AuthoredSpatialOptions):AuthoredCanvasFrame{
+  const {base,registry}=plan;
+  const authored=projectCheckedDisplays(base.view.id,base.config,base.snapshot,options,registry.projection,registry.checkedIssues);
+  const {config,...frame}=composeFrame({...base,layout},authored,options,true);
+  return frame;
+}
+
 function composeFrame(prepared:Extract<PreparedAuthoredSpatial,{status:'authored'}>,
-  authored:ReturnType<typeof projectCheckedDisplays>,options:AuthoredSpatialOptions):Scene{
+  authored:ReturnType<typeof projectCheckedDisplays>,options:AuthoredSpatialOptions,borrow=false):Scene{
   const {config,projection:graph,issues}=authored;
   // Explicit depth signals are honored first; only when neither is present does the plan fall back
   // to the deterministic author-order depth. This keeps the authored V3 layer depth field and the
@@ -248,8 +260,8 @@ function composeFrame(prepared:Extract<PreparedAuthoredSpatial,{status:'authored
     if(savedSpaces!==undefined)return savedSpaces.spaces.get(layerId);
     return undefined;
   };
-  const positions=new Map([...prepared.layout.positionsByRenderId].map(([id,point])=>[id,{...point}]));
-  const nodePositions=new Map([...prepared.layout.nodePositions].map(([id,point])=>[id,{...point}]));
+  const positions=borrow?prepared.layout.positionsByRenderId:new Map([...prepared.layout.positionsByRenderId].map(([id,point])=>[id,{...point}]));
+  const nodePositions=borrow?prepared.layout.nodePositions:new Map([...prepared.layout.nodePositions].map(([id,point])=>[id,{...point}]));
   // Stable per-layer mapping: a layer's scale/origin come from its persisted space when present,
   // otherwise from an adaptive, deterministic normalization of its content extent. Once persisted
   // (on the first layout edit) they never change, so moving one display never rescales or recentres

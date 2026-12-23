@@ -86,7 +86,7 @@ export function deriveAuthoredLayerPlan(config:AuthoredDisplayConfig,layout:Pick
   for(const display of config.nodeDisplays){
     const point=layout.nodePositions.get(display.id);
     if(!point)continue;
-    pointsByLayer.get(display.layerId)?.push({x:point.x,y:point.y});
+    pointsByLayer.get(display.layerId)?.push(point);
   }
   for(const layer of config.layers)boxes.set(layer.id,bboxOf(pointsByLayer.get(layer.id)??[]));
   const nonEmpty=[...boxes.values()].filter((box):box is LayerBbox=>!!box&&box.diag>0);
@@ -118,20 +118,21 @@ export function deriveAuthoredLayerPlan(config:AuthoredDisplayConfig,layout:Pick
   // cross-layer reading routes, shared records refine the alignment of those routes.
   const crossLayerRoutes=config.transitions??[];
   const persistedLayers=new Set(config.layers.filter(layer=>!!spaceOf?.(layer.id)).map(layer=>layer.id));
-  const displayById=new Map(config.nodeDisplays.map(display=>[display.id,display]));
+
   interface LayerAnchor {a:string;ax:number;ay:number;b:string;bx:number;by:number;weight:number;}
   const anchors:LayerAnchor[]=[];
-  const anchorPoint=(displayId:string)=>{
-    const display=displayById.get(displayId),position=display?layout.nodePositions.get(display.id):undefined;
-    return display&&position?{layer:display.layerId,x:position.x,y:position.y}:undefined;
-  };
-  const addAnchor=(firstId:string,secondId:string,weight:number)=>{
-    const first=anchorPoint(firstId),second=anchorPoint(secondId);
-    if(!first||!second||first.layer===second.layer)return;
-    if(!transforms.has(first.layer)||!transforms.has(second.layer))return;
-    anchors.push({a:first.layer,ax:first.x,ay:first.y,b:second.layer,bx:second.x,by:second.y,weight});
-  };
-  if(crossLayerRoutes.length){
+  if(crossLayerRoutes.length&&persistedLayers.size<config.layers.length){
+    const displayById=new Map(config.nodeDisplays.map(display=>[display.id,display]));
+    const anchorPoint=(displayId:string)=>{
+      const display=displayById.get(displayId),position=display?layout.nodePositions.get(display.id):undefined;
+      return display&&position?{layer:display.layerId,x:position.x,y:position.y}:undefined;
+    };
+    const addAnchor=(firstId:string,secondId:string,weight:number)=>{
+      const first=anchorPoint(firstId),second=anchorPoint(secondId);
+      if(!first||!second||first.layer===second.layer)return;
+      if(!transforms.has(first.layer)||!transforms.has(second.layer))return;
+      anchors.push({a:first.layer,ax:first.x,ay:first.y,b:second.layer,bx:second.x,by:second.y,weight});
+    };
     const displaysByEntity=new Map<string,string[]>();
     for(const display of config.nodeDisplays){
       const list=displaysByEntity.get(display.entityId);

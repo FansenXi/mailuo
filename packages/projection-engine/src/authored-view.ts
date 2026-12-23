@@ -36,7 +36,7 @@ export function projectAuthoredView(view:ViewDefinition,graph:AuthoredDisplayGra
 // rows are identical, and every endpoint still resolves in the new view.
 export function refreshRegistryNodes(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
   prior:{view:ViewDefinition;config:AuthoredDisplayConfig;snapshot:AuthoredDisplayGraph},
-  full:AuthoredGraphProjection):Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined{
+  full:AuthoredGraphProjection,cleanBase=false):Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined{
   const displays=config.relationDisplays;
   if(prior.view.id!==viewId||displays!==prior.config.relationDisplays||!hasFrozenJsonProof(displays)||
       full.issues.length||full.invalidatedTargets.length||full.orphanedOverrides.length)return;
@@ -44,8 +44,19 @@ export function refreshRegistryNodes(viewId:string,config:AuthoredDisplayConfig,
     const row=graph.relations.get(relationId);
     if(!row||row!==prior.snapshot.relations.get(relationId)||!hasFrozenJsonProof(row))return;
   }
-  const issues=diagnoseAuthoredDisplay(config,graph);
-  if(issues.length)return;
+  // With identical layers, routes, endpoint rows and every original
+  // node, a verified clean binding cannot break when a new pin appears.
+  const append=cleanBase&&config.layers===prior.config.layers&&config.transitions===prior.config.transitions&&
+    config.nodeDisplays.length>=prior.config.nodeDisplays.length&&
+    prior.config.nodeDisplays.every((n,i)=>n===config.nodeDisplays[i]&&graph.records.has(n.entityId));
+  if(append){
+    const layers=new Set(config.layers.map(l=>l.id));
+    for(let i=prior.config.nodeDisplays.length;i<config.nodeDisplays.length;i++){
+      const node=config.nodeDisplays[i]!;
+      if(!layers.has(node.layerId)||!graph.records.has(node.entityId))return;
+    }
+  }else if(diagnoseAuthoredDisplay(config,graph).length)return;
+  const issues:AuthoredDisplayIssue[]=[];
   const nodes:AuthoredGraphProjection['nodes']=[];
   for(const display of config.nodeDisplays){
     const same=full.nodes[nodes.length];
@@ -77,7 +88,7 @@ function visibleRegistry(full:AuthoredGraphProjection,nodes:Set<string>,relation
 /** Internal projection of an already inspected view. The returned config
  * belongs to the caller. Visibility and topology are evaluated on every call. */
 export function projectCheckedDisplays(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
-  options:AuthoredViewProjectionOptions,full?:AuthoredGraphProjection):Extract<AuthoredViewProjectionResult,{status:'authored'}>{
+  options:AuthoredViewProjectionOptions,full?:AuthoredGraphProjection,checkedIssues?:readonly AuthoredDisplayIssue[]):Extract<AuthoredViewProjectionResult,{status:'authored'}>{
   const visibleLayers=new Set(config.layers.filter(layer=>
     (layer.visible||options.includeHiddenLayers||(options.sessionRevealedLayerIds?.has(layer.id)??false))&&!(options.sessionHiddenLayerIds?.has(layer.id)??false),
   ).map(layer=>layer.id));
@@ -98,7 +109,7 @@ export function projectCheckedDisplays(viewId:string,config:AuthoredDisplayConfi
   const projection:AuthoredGraphProjection=selected??projectAuthoredDisplays({viewId,records:graph.records,relations:graph.relations,
     nodeDisplays:config.nodeDisplays,relationDisplays:config.relationDisplays,visibleNodeDisplayIds,visibleRelationDisplayIds,
     invalidatedTargets:options.invalidatedTargets});
-  const issues=diagnoseAuthoredDisplay(config,graph);
+  const issues=checkedIssues?structuredClone([...checkedIssues]):diagnoseAuthoredDisplay(config,graph);
   // A missing author layer is a lost target, not a visibility filter. Carry its affected display
   // or branch identities forward so an explicit prior state can prevent silent reattachment.
   const targets=new Map(projection.invalidatedTargets.map(target=>[targetKey(target),target]));

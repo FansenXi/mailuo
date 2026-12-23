@@ -46,6 +46,11 @@ function unique(set:Set<string>,value:string,label:string):void{
 // A successful shape check on a deeply immutable JSON subtree survives
 // graph edits. Target validity still depends on the current graph.
 const checkedDisplays=new WeakSet<object>();
+// Collection proofs are independent. Changing a coordinate cannot invalidate
+// the shape or branch-id uniqueness of an unchanged frozen line collection.
+// The node collection still owns duplicate-id and topic cycle checks.
+const checkedLayers=new WeakSet<object>(),checkedNodes=new WeakSet<object>(),checkedLines=new WeakSet<object>();
+const checkedNodeRows=new WeakSet<object>(),checkedLineRows=new WeakSet<object>();
 
 /** Only this exact marker is interpreted. Unknown or future values stay opaque. */
 export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConfig {
@@ -55,7 +60,7 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
   const nodeDisplays=array(value.nodeDisplays,'authoredDisplay.nodeDisplays');
   const relationDisplays=array(value.relationDisplays,'authoredDisplay.relationDisplays');
   const layerIds=new Set<string>(),nodeIds=new Set<string>(),displayIds=new Set<string>();
-  layers.forEach((raw,index)=>{
+  if(!checkedLayers.has(layers))layers.forEach((raw,index)=>{
     const label=`authoredDisplay.layers[${index}]`,layer=fieldObject(raw,label);
     id(layer.id,`${label}.id`);id(layer.name,`${label}.name`);
     if(typeof layer.visible!=='boolean')throw Error(`${label}.visible must be a boolean`);
@@ -64,7 +69,13 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
     unique(layerIds,layer.id,'layer');
   });
   let hasParents=false;
-  nodeDisplays.forEach((raw,index)=>{
+  if(!checkedNodes.has(nodeDisplays))nodeDisplays.forEach((raw,index)=>{
+    if(raw&&typeof raw==='object'&&checkedNodeRows.has(raw)){
+      const node=raw as AuthoredDisplayConfig['nodeDisplays'][number];
+      unique(nodeIds,node.id,'node display');
+      if(node.mailuoParentDisplayId!==undefined)hasParents=true;
+      return;
+    }
     const label=`authoredDisplay.nodeDisplays[${index}]`,node=fieldObject(raw,label);
     id(node.id,`${label}.id`);id(node.entityId,`${label}.entityId`);id(node.layerId,`${label}.layerId`);
     unique(nodeIds,node.id,'node display');
@@ -81,11 +92,16 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       throw Error(`${label}.mailuoTopicSide must be left or right`);
     if(node.mailuoCollapsed!==undefined&&typeof node.mailuoCollapsed!=='boolean')
       throw Error(`${label}.mailuoCollapsed must be a boolean`);
+    if(hasFrozenJsonProof(raw))checkedNodeRows.add(node);
     // Legacy projects may contain a fixed flag before positions were materialized. Keep that state
     // readable so manual -> auto can ask for confirmation instead of silently deleting it.
   });
   if(hasParents)checkTopicParents(nodeDisplays as AuthoredDisplayConfig['nodeDisplays']);
-  relationDisplays.forEach((raw,index)=>{
+  if(!checkedLines.has(relationDisplays))relationDisplays.forEach((raw,index)=>{
+    if(raw&&typeof raw==='object'&&checkedLineRows.has(raw)){
+      unique(displayIds,(raw as {id:string}).id,'relation display');
+      return;
+    }
     const label=`authoredDisplay.relationDisplays[${index}]`,display=fieldObject(raw,label);
     id(display.id,`${label}.id`);id(display.relationId,`${label}.relationId`);id(display.layerId,`${label}.layerId`);
     unique(displayIds,display.id,'relation display');
@@ -98,6 +114,7 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       if(branch.semanticId!==undefined)id(branch.semanticId,`${branchLabel}.semanticId`);
       unique(branchIds,branch.id,`branch in ${display.id}`);
     });
+    if(hasFrozenJsonProof(raw))checkedLineRows.add(display);
   });
   if(value.transitions!==undefined){
     const transitionIds=new Set<string>();
@@ -109,7 +126,12 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       unique(transitionIds,transition.id,'transition');
     });
   }
-  if(hasFrozenJsonProof(value))checkedDisplays.add(value);
+  if(hasFrozenJsonProof(value)){
+    checkedDisplays.add(value);
+    checkedLayers.add(layers);
+    checkedNodes.add(nodeDisplays);
+    checkedLines.add(relationDisplays);
+  }
   return true;
 }
 

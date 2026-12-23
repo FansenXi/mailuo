@@ -117,3 +117,33 @@ test('incremental task and result transfers reproduce full geometry including ma
   assert.deepEqual(layout,original);
   store.reset();
 });
+
+test('frozen arrays cannot attest to mutable children or make a bad replacement display valid',async()=>{
+  const {assertFrozenJsonData,frozenJsonSequence,hasFrozenJsonProof}=await import('../../dist/core-model/src/json-data.js');
+  const {checkAuthoredDisplay}=await import('../../dist/view-engine/src/authored-display.js');
+  const freeze=value=>{
+    if(!value||typeof value!=='object'||Object.isFrozen(value))return value;
+    for(const child of Object.values(value))freeze(child);
+    return Object.freeze(value);
+  };
+  assert.throws(()=>frozenJsonSequence([{}]));
+  assert.throws(()=>frozenJsonSequence([NaN]));
+  const config=freeze(structuredClone(source.views[0].authoredDisplay));
+  assertFrozenJsonData(config);
+  assert.ok(checkAuthoredDisplay(config));
+  const copy=[...config.nodeDisplays],fresh=frozenJsonSequence(copy);
+  assert.ok(!hasFrozenJsonProof(copy)&&hasFrozenJsonProof(fresh));
+  copy.reverse();
+  assert.deepEqual(fresh,config.nodeDisplays);
+  const [one,two]=config.nodeDisplays;
+  const [line]=config.relationDisplays;
+  for(const invalid of [
+    {nodeDisplays:[...config.nodeDisplays,one]},
+    {nodeDisplays:[{...one,mailuoParentDisplayId:two.id},{...two,mailuoParentDisplayId:one.id}]},
+    {relationDisplays:[...config.relationDisplays,line]},
+    {relationDisplays:[{...line,branches:[line.branches[0],line.branches[0]]}]},
+  ]){
+    const bad=freeze({...config,...invalid});assertFrozenJsonData(bad);
+    assert.throws(()=>checkAuthoredDisplay(bad));
+  }
+});

@@ -65,7 +65,7 @@ function contentPlan(previous:CanvasPlan,workspace:Workspace,data:EditorPanelDat
   const styles=old.styles.status==='absent'?old.styles:prepareAuthoredStyles(view,snapshot,{schema:data.definitions});
   const referenceLabels=refine?resolveAuthoredLayoutLabels(config.layers,old.projection,snapshot,presentation,styles,
     data.definitions,{previous:old.referenceLabels,changedRecords}):old.referenceLabels;
-  const registry={projection:old.projection,styles,referenceLabels};
+  const registry={projection:old.projection,styles,referenceLabels,checkedIssues:old.checkedIssues};
   const labels=measureReference(referenceLabels,measure);
   const {layoutKey,layoutNow,layout}=bindAuthoredLayout({viewId:view.id,config,graph:registry.projection,unitScale,labels},identify);
   return {scope,data,labels,plan:{status:'authored',base:{...base,snapshot,layoutKey},registry,layoutNow,layout}};

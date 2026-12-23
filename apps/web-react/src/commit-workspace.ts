@@ -1,5 +1,5 @@
 import {applyDetachedJsonDelta,applyJsonDelta} from '../../../packages/workspace-commands/src/history-json-delta.ts';
-import {assertFrozenJsonData,hasFrozenJsonProof} from '../../../packages/core-model/src/json-data.ts';
+import {assertFrozenJsonData,hasFrozenJsonProof,frozenJsonSequence} from '../../../packages/core-model/src/json-data.ts';
 import {workspaceSha256} from './workspace-digest.ts';
 import type {WorkspaceDigestChannel} from './workspace-digest-channel';
 export {workspaceSha256} from './workspace-digest.ts';
@@ -61,12 +61,20 @@ export function snapshotSha256(snapshot:RemoteProjectSnapshot):Promise<string>{
 // Called only with a private JSON.parse result or a detached delta applied
 // to a previously sealed base. A shallow freeze alone is never a proof.
 function sealWorkspace(data:unknown):WorkspaceData{
-  function seal(value:unknown){
-    if(!value||typeof value!=='object'||hasFrozenJsonProof(value))return;
-    for(const key of Object.keys(value))seal((value as Record<string,unknown>)[key]);
-    Object.freeze(value);
+  function seal(value:unknown):unknown{
+    if(!value||typeof value!=='object'||hasFrozenJsonProof(value))return value;
+    if(Array.isArray(value)){
+      // Both sources are private plain data. A delta can contain a new
+      // sequence of thousands of previously sealed rows. Build its dense
+      // index directly, preserving row identity and exact order.
+      for(let i=0;i<value.length;i++)value[i]=seal(value[i]);
+      return frozenJsonSequence(value);
+    }
+    const object=value as Record<string,unknown>;
+    for(const key of Object.keys(object))object[key]=seal(object[key]);
+    return Object.freeze(object);
   }
-  seal(data);
+  data=seal(data);
   assertFrozenJsonData(data);
   return data as WorkspaceData;
 }

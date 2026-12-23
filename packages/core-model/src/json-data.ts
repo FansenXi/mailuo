@@ -60,3 +60,19 @@ export function assertFrozenJsonData(value:unknown):void{
 export function hasFrozenJsonProof(value:unknown):boolean{
   return value!==null&&typeof value==='object'&&immutableData.has(value);
 }
+
+/** Construct, rather than inspect, a dense ordinary array. Never attest to
+ * the supplied container. Values must already be immutable JSON, including
+ * rows borrowed from a previously verified revision. */
+export function frozenJsonSequence<T>(items:readonly T[]):readonly T[]{
+  if('toJSON' in Array.prototype||'toJSON' in Object.prototype)throw Error('workspace must be immutable plain JSON data');
+  const copy:T[]=[];
+  for(let i=0;i<items.length;i++){
+    const value=items[i]!;
+    if(!hasFrozenJsonProof(value))assertFrozenJsonData(value);
+    copy.push(value);
+  }
+  Object.freeze(copy);
+  immutableData.add(copy);
+  return copy;
+}

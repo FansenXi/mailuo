@@ -1,4 +1,4 @@
-import {composeAuthoredCanvasFrame,type PreparedAuthoredSpatial} from '../../../packages/spatial-engine/src/index.js';
+import {composePublishedCanvas,type PreparedAuthoredSpatial} from '../../../packages/spatial-engine/src/index.js';
 import {layoutWithoutSolver,type Position} from '../../../packages/layout-engine/src/index.js';
 import {allDisplaysPositioned} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {explicitAuthoredLayerLayoutMode} from '../../../packages/view-engine/src/authored-layer-layout.js';
@@ -87,9 +87,9 @@ export function canvasFrame(plan:CanvasPlan['plan'],layout:NonNullable<ReturnTyp
     const visible=layer.visible||layer.id===revealLayerId||selectedLayerIds?.has(layer.id);
     (visible?sessionRevealedLayerIds:sessionHiddenLayerIds).add(layer.id);
   }
-  const frame=composeAuthoredCanvasFrame(prepared,{revealedNodeDisplayIds,
+  const frame=composePublishedCanvas(plan,layout,{revealedNodeDisplayIds,
     ...displayFilters(prepared,sessionNodeDisplayIdsByLayer,relationIds),
     useAuthoredLayerDepth:depth,useAuthoredLayerSpace:depth,sessionHiddenLayerIds,sessionRevealedLayerIds,
-  },plan.registry.projection);
+  });
   return order?{...frame,positions:order.positions,nodePositions:order.nodePositions}:frame;
 }
