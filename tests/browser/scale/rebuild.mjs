@@ -1,0 +1,113 @@
+// node tests/browser/scale/rebuild.mjs after build:core. Correctness only.
+// Use the shipping digest worker and its actual messages on a separate thread.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {Worker as NodeWorker,isMainThread,workerData,parentPort} from 'node:worker_threads';
+import {WorkspaceDigestChannel} from '../../../apps/web-react/src/workspace-digest-channel.ts';
+
+if(!isMainThread){
+  globalThis.self={
+    postMessage:data=>parentPort.postMessage(data),
+    addEventListener:(type,run)=>parentPort.on('message',data=>run({data})),
+  };
+  await import(workerData);
+}else await verify();
+
+async function verify(){
+  const {surveyProject}=await import('./project.mjs');
+  const {build}=await import('esbuild');
+  const root=fileURLToPath(new URL('../../../',import.meta.url));
+  const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
+    export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
+    export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
+    export {planAuthoredSpatial,composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
+    export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
+    export {parseWorkspace,materializeWorkspace,createProjectWorkspaceReader} from './apps/web-react/src/workspace.ts';
+    export {readCommitReply,CommitWorkspaceText} from './apps/web-react/src/commit-workspace.ts';
+    export {diffJson} from './packages/workspace-commands/src/history-json-delta.ts';
+  `},bundle:true,platform:'node',format:'esm',write:false});
+  const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+  const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  let postings=0,replies=0;
+  globalThis.Worker=class {
+    constructor(url){
+      this.worker=new NodeWorker(new URL(import.meta.url),{workerData:url.href});
+      this.worker.on('message',data=>{
+        assert.match(data.digest,/^[a-f0-9]{64}$/);
+        replies++;
+        this.onmessage({data});
+      });
+      this.worker.on('error',error=>{throw error;});
+    }
+    postMessage(data){postings++;this.worker.postMessage(data);}
+    terminate(){void this.worker.terminate();}
+  };
+  const scope='survey',measure=x=>x;
+  const sizes=[12,48,3000];
+  for(const visible of sizes){
+    const started=postings;
+    const {workspace:raw}=await surveyProject(3000,visible);
+    const reader=api.createProjectWorkspaceReader({immutableViews:true});
+    let {snapshot,workspace}=await reader.open({projectId:raw.id,revision:1,workspace:structuredClone(raw),canUndo:false,canRedo:false,readOnly:false});
+    const channel=new WorkspaceDigestChannel();
+    try{
+      assert.equal(await channel.open(snapshot.workspace,JSON.stringify(snapshot.workspace)),digest(raw));
+      let data=api.readPanelData(workspace.editor);
+      let previous=api.planCanvas(scope,workspace,data,measure,undefined,api.canvasIdentity());
+      let previousLayout={status:'authored',layoutKey:previous.plan.base.layoutKey,layout:await previous.plan.layout()};
+      const actions=[
+        ['rename',w=>{w.records[1].fields.name='本次调查的完整注记';}],
+        ['other',w=>{w.records.at(-1).fields.name='更远的观测点';}],
+        ['move',w=>{w.views[0].authoredDisplay.nodeDisplays[2].position.x+=100;}],
+        ['new node',w=>{
+          const node=w.views[0].authoredDisplay.nodeDisplays[0];
+          w.records.push({...w.records[0],id:'r-new',fields:{name:'新记录😀'}});
+          w.views[0].authoredDisplay.nodeDisplays.push({...node,entityId:'r-new',id:'n-new',position:{x:0,y:0}});
+        }],
+        ['reorder',w=>w.views[0].authoredDisplay.nodeDisplays.reverse()],
+        ['repeat display',w=>{const d=w.views[0].authoredDisplay.nodeDisplays;d.splice(1,0,{...d[0],id:'n-extra',position:{x:8,y:-1}});}],
+        ['remove display',w=>w.views[0].authoredDisplay.nodeDisplays.splice(1,1)],
+        ['relation',w=>{w.relations[1].extension={metadata:77};}],
+        ['hide',w=>{w.views[0].authoredDisplay.layers.at(-1).visible=!w.views[0].authoredDisplay.layers.at(-1).visible;}],
+        ['restore',w=>{Object.assign(w,structuredClone(raw));}],
+      ];
+      for(const [action,apply] of actions){
+        const expected=structuredClone(snapshot.workspace);
+        apply(expected);
+        const revision=snapshot.revision+1;
+        const req={requestId:'r'+revision,expectedRevision:snapshot.revision};
+        const delta={projectId:raw.id,revision,status:'committed',canUndo:true,canRedo:false,readOnly:false,
+          receipt:{requestId:req.requestId,committedRevision:revision,replayed:false},
+          workspaceDelta:{version:1,baseRevision:revision-1,changes:api.diffJson(snapshot.workspace,expected),sha256:digest(expected)}};
+        const body=new api.CommitWorkspaceText('projection',channel);
+        const reply=await api.readCommitReply(delta,req,snapshot,()=>assert.fail('Unexpected read repair'),body);
+        const next=await reader.consume(reply,body,workspace);
+        assert.deepEqual(await api.materializeWorkspace(next),expected);
+        data=api.readPanelData(next.editor,data);
+        const live=api.planCanvas(scope,next,data,measure,previous,api.canvasIdentity(previous));
+        const detached=await api.parseWorkspace(JSON.stringify(expected));
+        const independent=api.readPanelData(detached.editor);
+        const fresh=api.planAuthoredSpatial(structuredClone({view:detached.view,snapshot:independent.snapshot,schema:independent.definitions,presentation:detached.presentation}));
+        assert.deepEqual(live.plan.registry.projection,fresh.registry.projection);
+        const layout=await live.plan.layout(previousLayout);
+        const fullLayout=await fresh.layout();
+        assert.deepEqual(layout,fullLayout);
+        for(const options of [{},{includeHiddenLayers:true,includeCollapsedTopics:true,useAuthoredLayerDepth:true}]){
+          const frame=api.composeAuthoredCanvasFrame({...live.plan.base,layout},options,live.plan.registry.projection);
+          const full=api.composeAuthoredCanvasFrame({...fresh.base,layout:fullLayout},options);
+          assert.deepEqual(frame,full);
+        }
+        const hit=live.plan.registry.projection===previous.plan.registry.projection;
+        if(action==='rename'||action==='other')assert.equal(hit,true);
+        if(action==='relation')assert.equal(hit,false);
+        console.log('PASS',visible,action,'projection',hit?'reuse':'rebuild','workspace',digest(expected));
+        previousLayout={status:'authored',layoutKey:live.plan.base.layoutKey,layout};
+        snapshot=reply;workspace=next;previous=live;
+      }
+      assert.equal(postings-started,1+actions.length);
+      assert.equal(replies,postings);
+    }finally{channel.close();}
+  }
+  console.log('Verified worker messages',postings);
+}

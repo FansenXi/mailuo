@@ -29,7 +29,7 @@ function observeCosts(){
     }).observe({type:'long-animation-frame'});
   }
 }
-function observe(){
+function observe(probe){
   const times=window.trace=[];
   const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
   // The next task cannot run while the current input handler still holds
@@ -46,6 +46,9 @@ function observe(){
   }
   channel.port1.onmessage=({data})=>ready(data,'task');
   function next(name,start){
+    // The DOM can be ready before the thread is free. Retain that earlier
+    // milestone separately, without changing the measured release time.
+    if(probe)(window.available??=[]).push({name,start,at:performance.now()});
     waiting.set(++sequence,{name,start});
     channel.port2.postMessage(sequence);
   }
@@ -111,7 +114,8 @@ try{
   await button('编辑记录').click();
   const field=page.locator('#field-name');
   await field.click();await field.press('Control+a');
-  await page.evaluate(observe);
+  const probe=process.env.MAILUO_PROBE_NEXT==='1';
+  await page.evaluate(observe,probe);
   profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
   if(profiler){
     await page.evaluate(observeCosts);
@@ -157,6 +161,18 @@ try{
     assert.equal(await entry.inputValue(),name);
     await page.keyboard.press('Enter');
   }
+  if(probe){
+    await page.mouse.click(box.x+box.width*.80,box.y+box.height*.74);
+    await entry.waitFor({timeout:6000});
+    const cancelled='下一笔取消';
+    await page.keyboard.insertText(cancelled);
+    assert.equal(await entry.inputValue(),cancelled);
+    await page.waitForFunction(count=>window.trace.length>=count,text.length+2*names.length+1);
+    info.available=await page.evaluate(()=>window.available);
+    await shot('02-next-input');
+    await page.keyboard.press('Escape');
+    await entry.waitFor({state:'detached'});
+  }
   // Capturing the surface can occupy the compositor for multiple frames.
   // Wait for the final readiness observation before requesting any pixels.
   await page.waitForFunction(count=>window.trace.length>=count,text.length+2*names.length);
@@ -181,7 +197,7 @@ try{
   assert.deepEqual(writes.map(x=>x.revision),writes.map((_,i)=>i));
   assert.deepEqual(errors,[]);
   const trace=await page.evaluate(()=>window.trace);
-  for(const [key,count] of [['input',text.length],['place',names.length],['continue',names.length]]){
+  for(const [key,count] of [['input',text.length],['place',names.length+Number(probe)],['continue',names.length]]){
     assert.equal(trace.filter(t=>t.name===key).length,count,key);
   }
   info.passed=true;
