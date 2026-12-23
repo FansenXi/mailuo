@@ -124,7 +124,16 @@ export function useHistory({
       };
     },
   });
-  useEffect(() => () => projectService.dispose(), [projectService]);
+  useEffect(() => {
+    const close = (event: PageTransitionEvent) => {
+      if (!event.persisted) projectService.dispose();
+    };
+    window.addEventListener('pagehide', close);
+    return () => {
+      window.removeEventListener('pagehide', close);
+      projectService.dispose();
+    };
+  }, [projectService]);
   useEffect(() => {
     projectService.cutSelection();
     setCutMark(undefined);

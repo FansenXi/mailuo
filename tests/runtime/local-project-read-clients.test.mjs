@@ -73,6 +73,17 @@ test('readers retain independent edit focus, previews, receipts and undo across 
   const reused=await call('commit-field-intent',a,{...pending,intent:intent('伪造')});
   assert.equal(reused.status,400);assert.match(reused.value.error,/reused/);
 
+  assert.equal((await call('disconnect',randomUUID(),{})).status,400);
+  assert.deepEqual(await ok('disconnect',a,{}),{disconnected:true});
+  assert.equal((await call('snapshot',a)).status,400);
+  assert.equal((await ok('snapshot',b)).revision,5);
+  await Promise.all(peers.map(peer=>ok('disconnect',peer.clientId,{})));
+  assert.match((await call('snapshot',b)).value.error,/会话不存在/);
+  const resumed=await ok('clients',undefined,{});
+  assert.equal(resumed.revision,5);
+  assert.equal((await ok('commit-field-intent',resumed.clientId,pending)).receipt.replayed,true);
+  await ok('disconnect',resumed.clientId,{});
+
   const restarted=new LocalProjectAuthority(root),reconnected=await restarted.connect(opened.sessionId);
   const durable=await restarted.commitFieldIntent(opened.sessionId,reconnected.clientId,pending);
   assert.equal(durable.receipt.replayed,true);assert.equal(durable.revision,5);

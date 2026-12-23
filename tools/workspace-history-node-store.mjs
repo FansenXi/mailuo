@@ -1,3 +1,4 @@
+import {getHeapStatistics} from 'node:v8';
 import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,readFile,readdir,realpath,rmdir,stat} from 'node:fs/promises';
 import {basename,dirname,join,resolve} from 'node:path';
@@ -85,10 +86,18 @@ async function sequence(root){
 const currentHeader='{"format":"mailuo-workspace-history-session","version":2,';
 const receiptBytes=createReceiptByteIndex();
 const measureHistory=createStoreHistoryFootprint(receiptBytes.bytes);
+// An open editor needs a working copy even when the serialized document
+// alone exceeds the normal history allowance. Share one slot process-wide,
+// reserve at least 3/4 of the heap for verification, publication and clients.
+// Small projects do not acquire the large budget for retaining old edits.
+const workingLimit=Math.min(512*1024**2,Math.floor(getHeapStatistics().heap_size_limit/4));
+function generationLimit(compact,characters){
+  return compact?Math.max(historyGraphLimit,Math.min(workingLimit,characters*16)):historyGraphLimit;
+}
 let latestVerified;
 function remember(root,record,inspection,frame,compactHistory,pin){
   const state={root,record,inspection,chain:frame.chain,image:frame.image,compactHistory,anchor:undefined};
-  const budget=historyGraphLimit-measureHistory(record,frame.image);
+  const budget=generationLimit(compactHistory,record.serialized.length)-measureHistory(record,frame.image);
   const latestAnchor=latestVerified?.anchor;
   latestVerified=record.version!==1&&budget>=0?state:undefined;
   if(latestVerified&&compactHistory){
@@ -229,7 +238,7 @@ async function readLatest(root,compactHistory,{allowMigration=true,listing=false
   // An indexed v3 record charges at least two copies of its wire bytes.
   // Rebuild it only if it could fit, and avoid parsing an exported session
   // a second time just to discard its object graph on a successful rebuild.
-  const prepared=compactHistory&&record.serialized.length<=historyGraphLimit/2&&record.serialized.startsWith(compactHeader)?
+  const prepared=compactHistory&&record.serialized.length<=generationLimit(compactHistory,record.serialized.length)/2&&record.serialized.startsWith(compactHeader)?
     checked.prepareImage(frame.image?.serialized?.checksum):undefined;
   const image=prepared?{...record,serialized:prepared.image}:frame.image??packRecord(frame.record).image;
   return remember(root,record,inspection,{chain:frame.chain,image,anchorBytes:frame.anchorBytes},compactHistory,prepared?.pin??checked.pin);
@@ -343,6 +352,11 @@ export function createNodeWorkspaceHistoryStore(directory,{compactHistory=false}
   }
   return {
     compactHistory,
+    release(){
+      if(latestVerified?.root!==root)return;
+      latestVerified=undefined;
+      activateHistoryCache();
+    },
     reuseRead(workspaceId,hint,requestId){
       const saved=hints.get(hint),state=saved?.state.deref();
       if(!state||state!==latestVerified||state.record.workspaceId!==workspaceId)return;

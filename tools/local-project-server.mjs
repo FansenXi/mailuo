@@ -59,6 +59,8 @@ export async function createProjectServer({root, site, token}) {
           return json(response, 200, await authority.connect(sessionId));
         const clientId = request.headers['x-mailuo-client'];
         if (typeof clientId !== 'string') return json(response, 400, {error:'缺少项目客户端'});
+        if (request.method === 'POST' && segments.length === 4 && segments[3] === 'disconnect')
+          return json(response, 200, await authority.disconnect(sessionId, clientId));
         if (request.method === 'GET' && segments.length === 4 && segments[3] === 'snapshot')
           return json(response, 200, await authority.snapshot(sessionId, clientId));
         if (request.method === 'GET' && segments.length === 4 && segments[3] === 'layer-targets')

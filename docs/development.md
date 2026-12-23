@@ -32,6 +32,8 @@ npm start
 
 [画布更新](../apps/web-react/src/visibility-plan.ts)只复用同一会话中已校验的投影。记录字段变更时保留端点绑定，更新受影响的标签。自定义样式可能引用其他记录或来源，会重新解析。增删节点、修改关系或更改类型定义时重建投影。坐标复用还要逐项比对图层、节点位置、主题方向、连线端点、聚合节点成员和参与排布的标签尺寸。[一致性测试](../tests/runtime/visibility-plan.test.mjs)逐步与完整重建核对。
 
+每个已发布的布局可以保留一份独立的图层坐标和关系位置。复用前要比对本层全部记录的位置、聚合节点顺序和本层成员。标签避让和跨层优化仍按当前布局重新计算。
+
 [生产构建](../apps/web-react/vite.config.ts)把布局线程和主线程放在同一个模块图中，两者共用一份 ELK 文件。线程不可用时由主线程计算。[浏览器回归](../tests/browser/journeys/solvertransfer.mjs)分别走两条路径，比对资源地址、节点位置和导出的项目。
 
 ## 一次编辑经过的模块
@@ -54,6 +56,12 @@ npm start
 [切换选区](../apps/web-react/src/workbench/navigation/createSelectionGuard.ts)时，画布与搜索共用同一套草稿确认和过期检查。等待写入期间切换项目、改选同一记录的另一处显示或发起新搜索，都会使旧请求失效。[恢复协调器](../apps/web-react/src/workbench/drafts/useRecoveryActions.ts)核对回执并决定何时恢复队列。字段、批量编辑、位移、专题和图层各自恢复自己的输入。
 
 [工作区权限](../apps/web-react/src/workbench/project/createAvailability.ts)决定当前图层是否允许编辑。[画布操作条件](../apps/web-react/src/workbench/canvas/createCanvasAccess.ts)在此基础上区分新建主题与修改已有选择。菜单和快捷键使用[同一组命令](../apps/web-react/src/workbench/canvas/createCanvasCommands.ts)。重命名提交前由[记录编辑](../apps/web-react/src/workbench/records/createCanvasRename.ts)复核字段和所选显示，[画布焦点](../apps/web-react/src/workbench/canvas/useCanvasFocus.ts)只在投影就绪、用户还未转向其他控件时恢复。
+
+## 本机编辑会话
+
+本机服务进程只保留一代已验证的工作区。普通历史图的预算为 64 MiB，大型紧凑会话按序列化长度估算工作集，上限取 V8 堆上限的四分之一和 512 MiB 中的较小值。实际准入还要扣除磁盘映像、撤销栈和工作区对象的占用。这个预算只约束常驻历史，执行命令、校验和导出时的峰值另计。每次发布仍校验磁盘上的依赖文件。
+
+切换项目或离开页面时，客户端用 `POST /api/sessions/{id}/disconnect` 释放自己的焦点和预览。最后一个客户端退出后，服务在写入队列末尾释放工作区。浏览器保留页面和写入结果待核对时，客户端继续有效。断网和进程强制退出可能使通知无法送达。
 
 ## 验证
 

@@ -81,7 +81,7 @@ function bindProject(directory,project,metadata,sha256,store){
     readOnly:project.unverifiedResources.length>0,loadProject:sourceReader(directory,sha256),metadata,store};
 }
 function editingSession(binding){
-  return {...binding,currentRevision:0,clients:new Map(),cuts:new Map(),unchanged:new Map(),previews:new Map(),queue:Promise.resolve()};
+  return {...binding,currentRevision:0,clients:new Map(),closing:new Set(),cuts:new Map(),unchanged:new Map(),previews:new Map(),queue:Promise.resolve()};
 }
 // Staging has no publication or user-visible side effects. A previous
 // verified generation can save the first read, never the final CAS or
@@ -228,10 +228,34 @@ export class LocalProjectAuthority {
     session.clients.set(clientId, undefined);
     try{return {sessionId,clientId,...await this.snapshot(sessionId, clientId)};}
     catch(error){
-      session.clients.delete(clientId);
-      if(!session.clients.size)this.#sessions.delete(sessionId);
+      this.#releaseClient(sessionId,session,clientId);
       throw error;
     }
+  }
+
+  #releaseClient(sessionId,session,clientId){
+    session.clients.delete(clientId);
+    session.closing.delete(clientId);
+    session.cuts.delete(clientId);
+    for(const [id,item] of session.previews)if(item.clientId===clientId)session.previews.delete(id);
+    for(const entries of [session.pinBaselines,session.fieldGroups]){
+      if(entries)for(const key of entries.keys())if(JSON.parse(key)[0]===clientId)entries.delete(key);
+    }
+    if(!session.clients.size&&this.#sessions.get(sessionId)===session){
+      this.#sessions.delete(sessionId);
+      session.store.release();
+    }
+  }
+
+  async disconnect(sessionId,clientId){
+    const {session}=await this.#client(sessionId,clientId);
+    session.closing.add(clientId);
+    // Let pending edits and the publication barrier finish before evicting
+    // the last working copy. A concurrent connection owns its own focus.
+    return this.#enqueue(session,()=>{
+      this.#releaseClient(sessionId,session,clientId);
+      return {disconnected:true};
+    });
   }
 
   async list(catalog){
@@ -257,7 +281,7 @@ export class LocalProjectAuthority {
   async #client(sessionId, clientId) {
     const session = this.#sessions.get(sessionId);
     if (!session) throw Error('项目会话不存在');
-    if (!session.clients.has(clientId)) throw Error('项目客户端不存在，请重新连接');
+    if (!session.clients.has(clientId)||session.closing.has(clientId)) throw Error('项目客户端不存在，请重新连接');
     return {session, get api(){
       let api=session.clients.get(clientId);
       if(!api){

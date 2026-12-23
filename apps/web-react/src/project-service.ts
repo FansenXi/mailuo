@@ -212,11 +212,15 @@ export class ProjectService {
     if(expected){this.requireResolvedEdit();this.#check(expected,true);}
     // The service revision can outlive this page. Resuming does not write the
     // source file, so a later revision remains unsaved after a page reload.
-    this.#remote={client,reader,snapshot:captured,name,openedFromFile:snapshot.openedFromFile===true,directFields:snapshot.capabilities?.directFieldIntent===true,directNodes:snapshot.capabilities?.directCanvasNode===true,directRecords:snapshot.capabilities?.directRecordCreation===true,directSources:snapshot.capabilities?.directSourceCreation===true,directLayers:snapshot.capabilities?.directLayerEdit===true,directLinks:snapshot.capabilities?.directCanvasLink===true,directOffsets:snapshot.capabilities?.directPositionOffset===true,directOffsetFreeze:snapshot.capabilities?.directPositionOffsetFreeze===true};
+    const previous=this.#remote?.client;
     const pending=client.pending();
-    if(pending){if(pending.path==='commit')this.#remote.pending={kind:'action',path:'commit',request:pending.request as RemoteHistoryRequest};
-      else if(/^commit-[a-z][a-z0-9-]*$/.test(pending.path))this.#remote.pending={kind:'plan',path:pending.path,request:pending.request};
-      else throw Error('待核对的请求类型无法识别，请保留当前数据。');}
+    if(pending&&pending.path!=='commit'&&!/^commit-[a-z][a-z0-9-]*$/.test(pending.path))
+      throw Error('待核对的请求类型无法识别，请保留当前数据。');
+    this.#remote={client,reader,snapshot:captured,name,openedFromFile:snapshot.openedFromFile===true,directFields:snapshot.capabilities?.directFieldIntent===true,directNodes:snapshot.capabilities?.directCanvasNode===true,directRecords:snapshot.capabilities?.directRecordCreation===true,directSources:snapshot.capabilities?.directSourceCreation===true,directLayers:snapshot.capabilities?.directLayerEdit===true,directLinks:snapshot.capabilities?.directCanvasLink===true,directOffsets:snapshot.capabilities?.directPositionOffset===true,directOffsetFreeze:snapshot.capabilities?.directPositionOffsetFreeze===true};
+    if(pending)this.#remote.pending=pending.path==='commit'
+      ?{kind:'action',path:'commit',request:pending.request as RemoteHistoryRequest}
+      :{kind:'plan',path:pending.path,request:pending.request};
+    if(previous&&previous.clientId!==client.clientId)previous.disconnect?.();
     this.#cutUncertain=false;this.#fileGeneration++;
     return workspace;
   }
@@ -863,6 +867,7 @@ export class ProjectService {
             const workspace=selectWorkspaceView(captured.workspace,current.view.id);
             if(this.#remote!==remote||!canAdopt())throw Error('项目或输入已变化，草稿仍然保留。');
             client.acknowledge(plan.path,plan.request);
+            if(fresh!==client)client.disconnect?.();
             remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
             return {state:this.historyState()!,workspace,outcome:'not-committed',focusContinues:false,previewExpired:
               !usesDirectCommit(plan.path,(plan.request as {direct?:boolean}).direct===true)};
@@ -882,6 +887,7 @@ export class ProjectService {
         const offsetPlan=verify&&plan?.path==='commit-position-offset'?plan?.request as {intent?:ProjectPositionOffsetIntent}:undefined;
         const focusContinues=!client.resumedPending&&result.status==='committed'&&!later&&(!!pending&&pending.action.kind==='edit'&&!!pending.action.groupId&&!pending.action.cancelGroup||!!fieldPlan?.intent?.groupId||!!offsetPlan?.intent?.groupId);
         client.acknowledge(pending?'commit':plan!.path,pending??plan!.request);
+        if(fresh!==client)client.disconnect?.();
         remote.client=fresh;remote.snapshot=captured.snapshot;remote.name=captured.snapshot.name;remote.pending=undefined;
         if(plan?.path==='commit-cut'){remote.cut=undefined;this.#cutUncertain=false;}
         if(result.status==='committed')rememberEdit(result.projectId,fresh.sessionId,later?undefined:result.revision);
@@ -991,6 +997,6 @@ export class ProjectService {
     }
     throw Error('项目服务尚未连接');
   }
-  dispose():void{this.#remote=undefined;this.#cutUncertain=false;this.#fileGeneration++;}
+  dispose():void{this.#remote?.client.disconnect?.();this.#remote=undefined;this.#cutUncertain=false;this.#fileGeneration++;}
 
 }

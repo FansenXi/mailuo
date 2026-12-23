@@ -178,6 +178,16 @@ export class ProjectClient {
     const headers=new Headers(init.headers);headers.set('X-Mailuo-Client',this.clientId);
     return ProjectClient.send(this.token,`/api/sessions/${encodeURIComponent(this.sessionId)}/${path}`,{...init,headers});
   }
+  disconnect():void{
+    // A lost reply can still require this client's focus and preview. Keep
+    // its identity until the request is resolved, even across a reload.
+    try{
+      if(this.pending()?.clientId===this.clientId)return;
+      const key='mailuo.service-client.v1:'+this.sessionId;
+      if(sessionStorage.getItem(key)===this.clientId)sessionStorage.removeItem(key);
+      void this.request('disconnect',{method:'POST',keepalive:true}).catch(()=>{});
+    }catch{/* Retain the client if recovery storage is unavailable. */}
+  }
   async snapshot():Promise<RemoteProjectSnapshot> {
     return ProjectClient.value(await this.request('snapshot'));
   }
