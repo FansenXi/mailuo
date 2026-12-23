@@ -355,6 +355,7 @@ button.authoring-layer-list__visibility:hover:not(:disabled),
   border:1px solid var(--ml-line-strong);
   border-radius:var(--ml-radius);
 }
+.authoring-layer-list__menu[data-above] { top:auto; bottom:100%; }
 .authoring-layer-list__menu button {
   display:block;
   width:100%;

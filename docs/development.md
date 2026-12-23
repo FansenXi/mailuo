@@ -110,10 +110,13 @@ node tests/browser/scale/run.mjs test-results/dense 3000 48 .
 
 ~~~sh
 node tests/browser/scale/continuation.mjs test-results/input . 3000 10 chain
+node tests/browser/scale/last-layer.mjs test-results/directory .
 node --expose-gc tests/browser/scale/kernel.mjs . 3000 10 chain 0
 ~~~
 
 [连续输入](../tests/browser/scale/continuation.mjs)从首页打开项目，连续输入六个字，再依次点击三个落点、命名并按回车。每个事件都要等编辑控件可用，再记录浏览器处理下一项任务或真实输入的较早时间。最后一次计时完成后再请求截图，最终下载副本核对名称、位置和关系。该指标与画布完成更新、历史落盘分别统计。
+
+[图层目录验收](../tests/browser/scale/last-layer.mjs)从首页打开多层项目，用滚轮到达末层，核对菜单位置、Esc 关闭后的焦点、展开内容和滚回首层后的点击目标。
 
 [服务端矩阵](../tests/browser/scale/kernel.mjs)依次接收构建目录、总记录数、当前层节点数、连线形态和预写入的历史长度。每组独立启动进程。固定其余变量后，分别改变以下条件。
 

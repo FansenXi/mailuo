@@ -1,6 +1,6 @@
 import type {EditActivity} from './edit-activity';
 import {EditButton,GuardedButton} from './EditButton';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useId,useRef,useState} from 'react';
 import {describeLayerNameParts,describeLayerNames,initialLayerListState,observeLayerCount,setLayerListExpanded} from './AuthoringLayerListState';
 import {useDismissiblePopup} from './use-dismissible-popup';
 import './AuthoringLayerList.css';
@@ -48,6 +48,24 @@ export function AuthoringLayerList({layers,currentLayerId,onSelect,onToggleVisib
   const panelId=useId();
   const menuAnchor=useRef<HTMLButtonElement>(null);
   const menuRef=useDismissiblePopup<HTMLDivElement>(!!openMenu,()=>setOpenMenu(undefined),menuAnchor,'menu');
+  useLayoutEffect(()=>{
+    const menu=menuRef.current;
+    const row=menuAnchor.current?.closest('.authoring-layer-list__row');
+    const panel=menu?.closest('.authoring-layer-list__panel');
+    if(!menu||!row||!panel)return;
+    const fit=()=>{
+      const bounds=panel.getBoundingClientRect(),anchor=row.getBoundingClientRect();
+      const height=menu.getBoundingClientRect().height;
+      const below=bounds.bottom-anchor.bottom,above=anchor.top-bounds.top;
+      menu.toggleAttribute('data-above',height>below&&height<=above);
+      // A short dock may not have room on either side without scrolling.
+      if(height>below&&height>above)menu.scrollIntoView({block:'nearest',inline:'nearest'});
+    };
+    fit();
+    const observer=new ResizeObserver(fit);
+    observer.observe(panel);observer.observe(menu);
+    return ()=>observer.disconnect();
+  },[openMenu,menuRef]);
   useEffect(()=>setListState(previous=>observeLayerCount(previous,layers.length)),[layers.length]);
   useEffect(()=>{if(preview||!layers.some(layer=>layer.id===openMenu))setOpenMenu(undefined);},[preview,layers,openMenu]);
   function reorder(id:string,index:number){
