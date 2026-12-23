@@ -5,6 +5,24 @@ import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {WorkspaceActions} from '../useWorkspaceActions';
 
+// Native dialogs can return focus during a React commit, while synthetic
+// events are suppressed. Scope the hint to this window without a root
+// :has(:focus-within) invalidating every canvas label on each focus change.
+function trackCanvasFocus(root: HTMLDivElement | null) {
+  if (!root) return;
+  const update = () => {
+    const host = root.ownerDocument.activeElement?.closest('.spatial-canvas-host');
+    root.toggleAttribute('data-canvas-focus', !!host && root.contains(host));
+  };
+  update();
+  root.addEventListener('focusin', update, true);
+  root.addEventListener('focusout', update, true);
+  return () => {
+    root.removeEventListener('focusin', update, true);
+    root.removeEventListener('focusout', update, true);
+  };
+}
+
 type Inputs =
   Pick<WorkbenchState,
     'reader' | 'files' | 'searchForm' | 'layers' | 'selection' | 'viewport' | 'dock' | 'session' | 'clipboard' |
@@ -43,6 +61,7 @@ export function WorkbenchFrame({
         data-details={detailsOpen && panelPlace === 'docked'}
         data-file-reader={previewReading?.fromFile || undefined}
         inert={historyPending || projectPreparing ? true : undefined}
+        ref={trackCanvasFocus}
         onPointerDownCapture={(event) => {
           if (pendingSearchEnter && event.target instanceof Element && !event.target.closest('.floating-search'))
             setPendingSearchEnter(undefined);

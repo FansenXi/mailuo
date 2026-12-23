@@ -36,9 +36,12 @@ export async function run(ctx){
   }
   async function create(key,name){
     const zoom=await page.evaluate(()=>window.__spatialDebug.snapshot().camera.extraZoom);
+    const shortcut=page.locator('.topic-row kbd').filter({hasText:'Tab'}).first();
+    await shortcut.waitFor({state:'visible'});
     await page.keyboard.press(key);
     const input=page.getByLabel('主题名称',{exact:true});
     await input.fill(name);
+    assert.equal(await shortcut.isVisible(),false,'编辑名称时隐藏画布快捷键');
     await input.press('Enter');
     await input.waitFor({state:'hidden'});
     await heading(name).waitFor();
