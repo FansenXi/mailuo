@@ -1,4 +1,4 @@
-import {displayLabels, groupLayerDisplays} from '../../editor-panel-data';
+import {displayLabels} from '../../editor-panel-data';
 import {useMemo} from 'react';
 import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
@@ -29,7 +29,7 @@ export function useContents({
   selection: {canvasSelection, canvasSelectionRef, replaceSelection},
   live: {liveQueue},
   feedback: {setNotice},
-  views: {authoredConfig, authoringLayer},
+  views: {authoredConfig, authoringLayer, layerGroups},
   catalogLabels: {referenceRecordNames, relationTypes},
   contextProjection: {sceneGraph},
   inspectLine: {relationName},
@@ -40,10 +40,9 @@ export function useContents({
     () => displayLabels(authoredConfig?.nodeDisplays ?? [], (id) => referenceRecordNames.get(id) ?? '未命名节点'),
     [authoredConfig, referenceRecordNames],
   );
-  const groups = useMemo(() => groupLayerDisplays(authoredConfig), [authoredConfig]);
   const layerContents = useMemo(() => {
     const contents = new Map<string, AuthoringLayerContent>();
-    for (const [id, layer] of groups) {
+    for (const [id, layer] of layerGroups) {
       const nodes = layer.nodes.map((item) => ({id: item.id, label: nodeLabels.get(item.id)!}));
       const relations = layer.relations.map((item) => {
         const rel = snapshot?.relations.get(item.relationId);
@@ -57,7 +56,7 @@ export function useContents({
       contents.set(id, {nodes, relations: disambiguateOptions(relations)});
     }
     return contents;
-  }, [groups, nodeLabels, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames]);
+  }, [layerGroups, nodeLabels, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames]);
   const layerRelationSummary = useMemo(() => {
     if (!authoringLayer || !sceneGraph) return;
     // Branches of the same display (including multiple semantics) count together.

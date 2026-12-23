@@ -107,6 +107,10 @@
   border-bottom:1px solid var(--ml-line);
 }
 .authoring-layer-list__row {
+  /* Only the fixed-height row may skip rendering. Menus and expanded
+     contents are its siblings and keep their own size and overflow. */
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto var(--ml-row);
   container-type:inline-size;
   display:flex;
   align-items:center;

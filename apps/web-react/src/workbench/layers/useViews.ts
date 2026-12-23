@@ -1,5 +1,6 @@
 import {hasFrozenJsonProof} from '../../../../../packages/core-model/src/json-data.js';
 import {useEffect, useMemo, useState} from 'react';
+import {groupLayerDisplays} from '../../editor-panel-data';
 import {readExchange} from '../../workspace';
 import {readingViews} from '../../reading-views';
 import {writePinnedWindows} from '../../pinned-window-storage';
@@ -34,6 +35,7 @@ export function useViews({
     return inspectAuthoredDisplay(ws.view);
   }, [ws?.view]);
   const authoredConfig = authoredView?.status === 'authored' ? authoredView.config : undefined;
+  const layerGroups = useMemo(() => groupLayerDisplays(authoredConfig), [authoredConfig]);
   const authoringLayer =
     authoredConfig?.layers.find((layer) => layer.id === authoringLayerId) ??
     authoredConfig?.layers.find((layer) => layer.visible) ??
@@ -41,12 +43,7 @@ export function useViews({
   const autoCanvasCreation = (() => {
     if (!authoringLayer) return undefined;
     try {
-      return (
-        authoredLayerLayoutMode(
-          authoringLayer,
-          authoredConfig?.nodeDisplays.filter((node) => node.layerId === authoringLayer.id),
-        ) === 'auto'
-      );
+      return authoredLayerLayoutMode(authoringLayer, layerGroups.get(authoringLayer.id)?.nodes) === 'auto';
     } catch {
       return undefined;
     }
@@ -105,7 +102,7 @@ export function useViews({
   }
 
   return {
-    authoredView, authoredConfig, authoringLayer, autoCanvasCreation, manageViews, setManageViews,
+    authoredView, authoredConfig, layerGroups, authoringLayer, autoCanvasCreation, manageViews, setManageViews,
     availableViews, selectedViewId, appearances, selectedViewIndex, readerViews, viewScopeId, layerName
   };
 }
