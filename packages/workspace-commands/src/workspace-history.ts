@@ -52,6 +52,12 @@ const packHistory=createPrivateHistoryPacker();
 const verifiedSnapshots=new WeakSet<Entry>();
 const historyWindow=createHistoryWindow(verifiedSnapshots);
 const digestCompact=createPrivateHistoryDigest();
+// The file reader proves an entire JSON tree before history borrows it.
+// Its descendants need not be visited again just to join our private set.
+// Either proof permits byte reuse. Only history owns publication authority.
+function reusableEncoding(value:object){
+  return deeplyFrozen.has(value)||hasFrozenJsonProof(value);
+}
 function canonicalCompact(payload:unknown){
   return encodeCompact(reuse=>{
     const encoder=new TextEncoder(),encode=(value:unknown)=>encoder.encode(canonical(value));
@@ -68,7 +74,7 @@ function canonicalCompact(payload:unknown){
         // Only group complete runs in a private, deeply frozen stack.
         // An incomplete tail still reuses its individual unchanged rows.
         const stride=depth===1?rowsPerGroup:workspaceGroupSize;
-        const group=field&&value.length>=stride&&deeplyFrozen.has(value)?
+        const group=field&&value.length>=stride&&reusableEncoding(value)?
           depth===1?groupIndexes?.get(field):field==='views'?undefined:workspaceIndexes[table++]:undefined;
         let i=0;
         if(group){
@@ -102,7 +108,7 @@ function canonicalCompact(payload:unknown){
         }
         punctuation('}');
       }else{
-        bytes(object(value)&&deeplyFrozen.has(value)?reuse(value,encode):encode(value));
+        bytes(object(value)&&reusableEncoding(value)?reuse(value,encode):encode(value));
       }
     }
     append(payload,0);

@@ -383,3 +383,41 @@ test('a delta receipt uses the exact workspace slice across edits, group replace
     assert.deepEqual(JSON.parse(api.serializeWorkspaceSession(session)).state.workspace,session.workspace);
   }
 });
+
+test('compact checksums reuse verified file rows across edits and history traversal',async()=>{
+  const {readWorkspaceResource}=await import('../../dist/package-io/src/index.js');
+  const {workspaceGroupSize}=await import('../../dist/workspace-commands/src/history-text-cache.js');
+  const doc=structuredClone(fixture);
+  for(let i=0;i<2*workspaceGroupSize;i++)
+    doc.records.push({...doc.records[1],id:'stable-'+i});
+  const resource=await readWorkspaceResource(JSON.stringify(doc),true);
+  const api=createWorkspaceHistoryApi({...createInMemoryWorkspaceHistoryStore(),compactHistory:true});
+  const last=canonical(doc.records.at(-1));
+  const older=canonical(doc.records[workspaceGroupSize+1]);
+  const original=TextEncoder.prototype.encode;
+  // Count actual canonical encodings, including partial tail rows. An
+  // ordered history image uses the original key order and is independent.
+  const counts=[0,0];
+  TextEncoder.prototype.encode=function(text){
+    if(text?.includes(older))counts[0]++;
+    if(text?.includes(last))counts[1]++;
+    return original.call(this,text);
+  };
+  try{
+    let current=await api.startWorkspaceSession('imported-file',resource);
+    const initial=[...counts];
+    assert.ok(initial.every(n=>n>0));
+    for(const kind of ['edit','undo','redo']){
+      const row=structuredClone(current.workspace.records[0]);
+      row.fields.name='修改首条记录';
+      const action=kind==='edit'?{kind,operations:[{type:'record.upsert',expectedRevision:row.revision??0,value:row}]}:{kind};
+      const plan=await api.prepareHistoryAction(current,{workspaceId:current.workspaceId,expectedRevision:current.revision,
+        requestId:'imported-'+current.revision,action});
+      current=(await api.commitHistoryAction(current,plan)).session;
+      const {state,checksum}=JSON.parse(api.serializeWorkspaceSession(current));
+      assert.equal(checksum,hash(canonical(state)));
+      assert.deepEqual(counts,initial,kind+' re-encoded an unchanged group or tail row');
+    }
+    assert.equal(current.workspace.records[0].fields.name,'修改首条记录');
+  }finally{TextEncoder.prototype.encode=original;}
+});
