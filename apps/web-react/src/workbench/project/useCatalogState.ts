@@ -21,12 +21,12 @@ function createReadModels(inputs: LiveInputCoordinator) {
     const slice = await catalog.prepare(next, prior, started);
     await sceneStore.stage(next, prior, catalog.readPanel(next.editor), slice);
   }
-  return {catalog, sceneStore, prepareCatalog};
+  return {catalog, sceneStore, prepareCatalog, yieldPublication: resume};
 }
 
 export function useCatalogState({session, inputs}: {session: Session; inputs: LiveInputCoordinator}) {
   const {ws} = session;
-  const [{catalog, sceneStore, prepareCatalog}] = useState(() => createReadModels(inputs));
+  const [{catalog, sceneStore, prepareCatalog, yieldPublication}] = useState(() => createReadModels(inputs));
   const directory = useMemo(() => catalog.read(ws), [catalog, ws]);
   const panelData = ws ? catalog.readPanel(ws.editor) : undefined;
   const snapshot = panelData?.snapshot;
@@ -34,5 +34,5 @@ export function useCatalogState({session, inputs}: {session: Session; inputs: Li
     return catalog.readPanel(current.editor);
   }
 
-  return {panelData, snapshot, editorData, directory, prepareCatalog, sceneStore};
+  return {panelData, snapshot, editorData, directory, prepareCatalog, yieldPublication, sceneStore};
 }

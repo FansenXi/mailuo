@@ -65,6 +65,7 @@ export type {
 
 export interface ProjectServiceHost {
   prepareCatalog?:(next:Workspace,previous:Workspace,started:number)=>Promise<void>;
+  yieldPublication?:()=>Promise<void>;
   pendingInputFrame?:()=>Promise<void>|undefined;
   workspace:Workspace|null; revision:number; draftRevision:number; cacheKey:string; sessionId?:string;
   pendingDraft:boolean; readOnly:boolean;
@@ -279,8 +280,11 @@ export class ProjectService {
       const frame=host.pendingInputFrame?.();
       if(frame)await frame;
       if(this.#remote!==remote)throw Error('项目会话已变化');
-      const started=performance.now();
-      const projection=await remote.reader.consume(result,encoded,current);
+      let started=performance.now();
+      const projection=await remote.reader.consume(result,encoded,current,()=>{
+        if(host.yieldPublication&&performance.now()-started>=5)
+          return host.yieldPublication().then(()=>{started=performance.now();});
+      });
       const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');
       if(submission.kind==='plan')submission.verify?.(workspace);

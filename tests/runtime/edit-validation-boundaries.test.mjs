@@ -385,3 +385,19 @@ test('shared rows stay valid across new types but not a superseding definition o
   }
   function readFresh(ws){return createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(freezeData(structuredClone(ws)));}
 });
+
+test('a paused projection copies its own validated revision when a later one finishes first',async()=>{
+  const {createFrozenWorkspaceProjectionReaderV3}=await import('../../dist/package-io/src/index.js');
+  const read=createFrozenWorkspaceProjectionReaderV3({immutableViews:true});
+  const base=freezeData(fresh()),[row,...rest]=base.records;
+  const next=freezeData({...base,records:[{...row,fields:{...row.fields,name:'后续修改'}},...rest]});
+  const paused=Promise.withResolvers(),resume=Promise.withResolvers();
+  const first=read(base,()=>{paused.resolve();return resume.promise;});
+  await paused.promise;
+  const second=await read(next);
+  assert.equal(second.snapshot.records.get(row.id).fields.name,'后续修改');
+  second.snapshot.records.clear();
+  resume.resolve();
+  assert.deepEqual(await first,await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(base));
+  assert.deepEqual(await read(next),await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(next));
+});

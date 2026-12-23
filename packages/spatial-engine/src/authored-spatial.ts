@@ -119,8 +119,22 @@ export function captureSpatialGraph(input:AuthoredDisplayGraph){
  * has a matching layout can consume the new data without a pending frame. */
 export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity,
   previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>):AuthoredLayoutPlan{
+  return captureSpatialPlan(input,identify,previous)();
+}
+
+// Detach the graph before resolving display bindings. A scheduled reader can
+// retire this private work here. Its presentation and measurement callbacks
+// must still belong to the same revision when the second stage runs.
+export function captureSpatialPlan(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity,
+  previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>){
   const view=hasFrozenJsonProof(input.view)?input.view:structuredClone(input.view);
   const snapshot=captureSpatialGraph(input.snapshot);
+  return ()=>projectSpatialPlan({...input,view,snapshot},identify,previous);
+}
+
+function projectSpatialPlan(input:PrepareAuthoredSpatialInput,identify?:LayoutIdentity,
+  previous?:Extract<AuthoredLayoutPlan,{status:'authored'}>):AuthoredLayoutPlan{
+  const {view,snapshot}=input;
   const options={includeHiddenLayers:true,includeCollapsedTopics:true};
   const config=view[AUTHORED_DISPLAY_KEY];
   const full=Object.hasOwn(view,AUTHORED_DISPLAY_KEY)&&checkAuthoredDisplay(config)

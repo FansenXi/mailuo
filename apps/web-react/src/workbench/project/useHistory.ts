@@ -12,7 +12,7 @@ type Inputs =
   >;
 
 export function useHistory({
-  catalog: {prepareCatalog},
+  catalog: {prepareCatalog, yieldPublication},
   positions: {positionHistoryDraft, batchPositionGroup},
   research: {contextHistoryDraft, liveContextGroups},
   styles: {nodeHistoryDraft, edgeHistoryDraft},
@@ -62,6 +62,7 @@ export function useHistory({
       return {
         ...serviceHost.current,
         prepareCatalog,
+        yieldPublication,
         pendingInputFrame: () => liveInputs.pendingInputFrame(),
         draftRevision: draftClock.current,
         workspace: latestWorkspace.current,

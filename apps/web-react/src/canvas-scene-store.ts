@@ -7,7 +7,7 @@ import {measureAuthoredLayoutLabels} from './authored-layout-measurement.js';
 import {layoutWorkerUrl} from './layout-worker-url.js';
 import {CanvasLayoutChannel,canvasIdentity,layoutSource,type PreparedLayout} from './canvas-layout-channel.js';
 import {retainArrangement,retainedSettings,rememberArrangement,placedArrangement,type PlacedCanvas} from './canvas-arrangement.js';
-import {planCanvas,type CanvasPlan} from './visibility-plan.js';
+import {captureCanvasPlan,type CanvasPlan} from './visibility-plan.js';
 import {canvasFrame,previewOrder,sameVisibility,type Visibility} from './canvas-frame.js';
 import {localPlacementBudget,localProjectionLimit,requiresLayoutWorker,yieldCanvasTask} from './canvas-schedule.js';
 
@@ -20,8 +20,12 @@ type Publication={input:SceneInput;mask:Visibility;geometry?:Geometry;frame?:Ret
 // Layout identity and the placement budget are identical on both paths.
 // The publication path can stop here. A worker is started only after the
 // window actually adopts an input that still needs one.
-function planScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:PlacedCanvas,preview?:PreparedLayout){
-  const canvas=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
+function captureScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:PlacedCanvas,preview?:PreparedLayout){
+  const project=captureCanvasPlan(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
+  return ()=>resolveScene(project(),usePreviewOrder,prior);
+}
+
+function resolveScene(canvas:CanvasPlan|undefined,usePreviewOrder:boolean,prior?:PlacedCanvas){
   if(!canvas)throw Error('当前视图没有可用的图层');
   const {plan}=canvas,key=plan.base.layoutKey;
   const same=prior?.plan.base.layoutKey===key;
@@ -32,7 +36,7 @@ function planScene({scope,workspace,data,usePreviewOrder}:SceneInput,prior?:Plac
     {canvas,layout:revised??prior.placed,retained:prior.retained}:undefined;
   return {canvas,geometry};
 }
-type Staged={input:SceneInput;plan:ReturnType<typeof planScene>;ready?:Publication};
+type Staged={input:SceneInput;plan:ReturnType<typeof resolveScene>;ready?:Publication};
 
 function compose(input:SceneInput,mask:Visibility,geometry:Geometry){
   const {canvas,layout,order}=geometry;
@@ -85,7 +89,7 @@ export class CanvasSceneStore {
       if(last!==this.current||last.input!==this.desired)return;
       started=performance.now();
     }
-    const plan=planScene(input,prior);
+    const plan=captureScene(input,prior)();
     if(performance.now()-started>=5)await this.nextTask();
     if(last!==this.current||last.input!==this.desired)return;
     const ready=plan.geometry?compose(input,mask,plan.geometry):undefined;
@@ -159,9 +163,18 @@ export class CanvasSceneStore {
     const heavy=config&&requiresLayoutWorker(config);
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
-    const started=performance.now();
+    let started=performance.now();
     const prior=this.committed;
-    const {canvas,geometry}=staged??planScene(input,prior,preview);
+    if(!staged){
+      const project=captureScene(input,prior,preview);
+      if(heavy&&performance.now()-started>=5){
+        await this.nextTask();
+        if(generation!==this.generation)return;
+        started=performance.now();
+      }
+      staged=project();
+    }
+    const {canvas,geometry}=staged;
     if(geometry){
       if(heavy&&performance.now()-started>=5)await this.nextTask();
       if(generation===this.generation)this.publish(input,geometry);

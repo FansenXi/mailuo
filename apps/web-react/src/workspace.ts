@@ -217,10 +217,10 @@ function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace
  * Full replies and read repairs retain their ordinary text boundary. */
 export function createProjectWorkspaceReader(options?:{immutableViews:boolean}){
   const project=createFrozenWorkspaceProjectionReaderV3(options);
-  async function read(input:{text:string;workspace?:RemoteProjectSnapshot['workspace']},prior?:Workspace){
+  async function read(input:{text:string;workspace?:RemoteProjectSnapshot['workspace']},prior?:Workspace,beforeCopy?:()=>Promise<void>|undefined){
     const {workspace}=input;
     if(!workspace)return parseProjectWorkspace(input.text,prior);
-    const decoded=await project(workspace);
+    const decoded=await project(workspace,beforeCopy);
     const result=workspaceFromProjection({...decoded,raw:workspace as unknown as PortablePackV3},true);
     return publishProjectWorkspace(result,prior);
   }
@@ -229,8 +229,8 @@ export function createProjectWorkspaceReader(options?:{immutableViews:boolean}){
       const {snapshot,input,prime}=captureWorkspaceSnapshot(source);
       return {snapshot,workspace:await read(input),prime};
     },
-    consume(reply:RemoteCommitResult,body:CommitWorkspaceText,prior?:Workspace){
-      return read(body.consume(reply),prior);
+    consume(reply:RemoteCommitResult,body:CommitWorkspaceText,prior?:Workspace,beforeCopy?:()=>Promise<void>|undefined){
+      return read(body.consume(reply),prior,beforeCopy);
     }
   };
 }

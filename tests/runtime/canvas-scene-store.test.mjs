@@ -11,7 +11,7 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
   export {readCommitReply,CommitWorkspaceText} from './apps/web-react/src/commit-workspace.ts';
   export {diffJson} from './packages/workspace-commands/src/history-json-delta.ts';
   export {createProjectWorkspaceReader,parseProjectWorkspace} from './apps/web-react/src/workspace.ts';
-  export {prepareAuthoredSpatial,composePreparedAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
+  export {prepareAuthoredSpatial,composePreparedAuthoredSpatial,captureSpatialPlan,planAuthoredSpatial} from './packages/spatial-engine/src/index.ts';
 `},bundle:true,platform:'node',format:'esm',write:false,logLevel:'silent'});
 const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const source=(await surveyProject(240,8,{topology:'dense'})).workspace;
@@ -20,6 +20,12 @@ async function input(raw=source,scope='current'){
   return {workspace,scope,data:api.readPanelData(workspace.editor),usePreviewOrder:false,restoring:false};
 }
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
+// A slow capture can take its own scheduled turn. Wait for the observable
+// handoff, retaining the assertions on exactly which jobs and frames exist.
+async function until(ready){
+  for(let attempt=0;attempt<8&&!ready();attempt++)await turn();
+  assert.ok(ready(),'expected a job or publication within the bounded stages');
+}
 function harness(){
   const jobs=[],published=[];
   const store=new api.CanvasSceneStore(()=>({cancelWaiting(){},close(){},run(key,create){
@@ -36,14 +42,14 @@ test('large manual placement is off render, latest mask wins and a superseded re
   const first=await input(),second=await input();
   store.request(first,{});
   assert.equal(jobs.length,0);
-  await turn();await turn();
+  await until(()=>jobs.length>0);
   assert.equal(jobs.length,1);
   store.request(second,{});
   store.request(second,{revealLayerId:'plane-1'});
-  await turn();await turn();
+  await until(()=>jobs.length>1);
   assert.equal(jobs.length,2);
   jobs[1].resolve(await api.solveAuthoredLayout(jobs[1].task));
-  await turn();await turn();
+  await until(()=>store.snapshot());
   jobs[0].reject(Error('obsolete'));
   await turn();
   assert.equal(published.length,1);
@@ -76,11 +82,11 @@ test('retired views, rebinding and deletion never lend stale click targets to ne
   const raw=structuredClone(source);
   raw.views[0].authoredDisplay.nodeDisplays.pop();
   const a=await input(),b=await input(raw),c=await input(source,'other');
-  store.request(a,{});await turn();await turn();
-  jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));await turn();await turn();
+  store.request(a,{});await until(()=>jobs.length>0);
+  jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));await until(()=>store.snapshot());
   assert.equal(api.readableScene(store.snapshot(),b,{}),undefined);
   assert.equal(api.readableScene(store.snapshot(),c,{}),undefined);
-  store.request(b,{});await turn();await turn();
+  store.request(b,{});await until(()=>jobs.length>1);
   store.request(c,{});store.reset();
   jobs[1].resolve(await api.solveAuthoredLayout(jobs[1].task));await turn();
   assert.equal(published.length,1);
@@ -92,7 +98,7 @@ const wireBundle=await build({entryPoints:['apps/web-react/src/canvas-layout-tra
 const wire=await import('data:text/javascript;base64,'+Buffer.from(wireBundle.outputFiles[0].contents).toString('base64'));
 test('incremental task and result transfers reproduce full geometry including map order, undo and hidden layers',async()=>{
   const {store,jobs}=harness();
-  store.request(await input(),{});await turn();await turn();
+  store.request(await input(),{});await until(()=>jobs.length>0);
   const initial=wire.compactTask(jobs[0].task);
   const original=await api.solveAuthoredLayout(structuredClone(initial));
   let task=initial,layout=original;
@@ -176,10 +182,10 @@ test('a fixed scene can change branches without another placement and still publ
   const {store,jobs}=harness();
   const start=await input();
   store.request(start,{});
-  await turn();await turn();
+  await until(()=>jobs.length>0);
   const layout=await api.solveAuthoredLayout(jobs[0].task);
   jobs[0].resolve(layout);
-  await turn();await turn();
+  await until(()=>store.snapshot());
   const initial=store.snapshot().frame;
   const reduced=structuredClone(source);
   const removed=reduced.views[0].authoredDisplay.relationDisplays.shift();
@@ -187,7 +193,7 @@ test('a fixed scene can change branches without another placement and still publ
   for(const raw of [reduced,source]){
     const target=await input(raw);
     store.request(target,{});
-    await turn();await turn();await turn();
+    await until(()=>store.snapshot()?.input===target);
     assert.equal(jobs.length,1);
     assert.equal(store.snapshot().input,target);
     assert.equal(store.snapshot().geometry.layout.nodePositions,layout.nodePositions);
@@ -205,7 +211,7 @@ test('a fixed scene can change branches without another placement and still publ
 
 test('changed hub membership reflows its layer, automatic layout and caption refinement bypass the shortcut',async()=>{
   const {store,jobs}=harness();
-  store.request(await input(),{});await turn();await turn();
+  store.request(await input(),{});await until(()=>jobs.length>0);
   const a=structuredClone(jobs[0].task),b=structuredClone(a);
   const previous=await api.solveAuthoredLayout(a);
   const revise=()=>api.reviseFixedPlacement(a,b,previous,384);
@@ -237,9 +243,9 @@ test('the exact workspace consumes its staged frame once, before another React c
   const reader=api.createProjectWorkspaceReader({immutableViews:true});
   const {workspace,snapshot}=await reader.open({projectId:source.id,workspace:source,revision:0});
   const first={workspace,scope:'here',data:api.readPanelData(workspace.editor),restoring:false,usePreviewOrder:false};
-  store.request(first,{});await turn();await turn();
+  store.request(first,{});await until(()=>jobs.length>0);
   jobs[0].resolve(await api.solveAuthoredLayout(jobs[0].task));
-  await turn();await turn();
+  await until(()=>store.snapshot());
   const initial=store.snapshot();
   const changed=structuredClone(source);
   changed.records[2].fields.name='恢复后的名称';
@@ -276,4 +282,17 @@ test('the exact workspace consumes its staged frame once, before another React c
   assert.notEqual(read().frame,ready.frame);
   store.reset();
   assert.equal(read(),undefined);
+});
+
+test('a scheduled projection consumes the captured graph even if the calling panel changes',async()=>{
+  const {data,workspace}=await input();
+  const task={view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation};
+  const expected=api.planAuthoredSpatial(task);
+  assert.equal(expected.status,'authored');
+  const project=api.captureSpatialPlan(task);
+  task.snapshot.records.clear();
+  task.snapshot.relations.clear();
+  const actual=project();
+  assert.deepEqual(actual.base,expected.base);
+  assert.deepEqual(actual.registry,expected.registry);
 });

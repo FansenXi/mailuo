@@ -1,7 +1,7 @@
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
 import {usesLabelRefinement} from '../../../packages/spatial-engine/src/authored-layout-refinement.js';
 import {prepareAuthoredStyles} from '../../../packages/presentation-engine/src/index.js';
-import {captureSpatialGraph,planAuthoredSpatial,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
+import {captureSpatialGraph,captureSpatialPlan,resolveAuthoredLayoutLabels,type AuthoredLayoutPlan,type LayoutLabel,type LayoutLabels} from '../../../packages/spatial-engine/src/index.js';
 import {bindAuthoredLayout,type LayoutIdentity} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay} from '../../../packages/view-engine/src/index.js';
 import {sameOrderedJson} from '../../../packages/workspace-commands/src/value-equality.js';
@@ -100,17 +100,24 @@ function geometryPlan(previous:CanvasPlan,workspace:Workspace,measure:Measure,id
 
 /** The one previous plan belongs to a committed render of this canvas.
  * Reuse is limited to checked revisions with matching dependencies. */
-export function planCanvas(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan,identify?:LayoutIdentity):CanvasPlan|undefined{
-  if(workspace.editor!==data.editor)return;
+export function planCanvas(...input:Parameters<typeof captureCanvasPlan>):CanvasPlan|undefined{
+  return captureCanvasPlan(...input)();
+}
+
+export function captureCanvasPlan(scope:string,workspace:Workspace,data:EditorPanelData,measure:Measure,previous?:CanvasPlan,identify?:LayoutIdentity):()=>CanvasPlan|undefined{
+  if(workspace.editor!==data.editor)return ()=>undefined;
   const reusable=previous?.scope===scope&&isPublishedGraph(previous.data.editor)&&isPublishedGraph(workspace.editor);
   if(reusable){
     const refreshed=previous.data===data?geometryPlan(previous,workspace,measure,identify):
       contentPlan(previous,workspace,data,measure,identify);
-    if(refreshed)return refreshed;
+    if(refreshed)return ()=>refreshed;
   }
   let labels:LayoutLabels|undefined,referenceLabels:LayoutLabels|undefined;
-  const plan=planAuthoredSpatial({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
+  const project=captureSpatialPlan({view:workspace.view,snapshot:data.snapshot,schema:data.definitions,presentation:workspace.presentation,
     labelsForPlacementOnly:true,measureLabels:raw=>{referenceLabels=raw;return labels=measureReference(raw,measure);}},identify,reusable?previous.plan:undefined);
-  if(plan.status==='authored'&&labels&&referenceLabels)
-    return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
+  return ()=>{
+    const plan=project();
+    if(plan.status==='authored'&&labels&&referenceLabels)
+      return {scope,data,plan:{...plan,registry:{...plan.registry,referenceLabels}},labels};
+  };
 }

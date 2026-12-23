@@ -618,8 +618,12 @@ function createFrozenReadPass(){
  * and research documents are always private to each projection. */
 export function createFrozenWorkspaceProjectionReaderV3({immutableViews=false}={}){
   const read=createFrozenReadPass();
-  return async (value:unknown)=>{
+  return async (value:unknown,beforeCopy?:()=>Promise<void>|undefined)=>{
     const {graph,resources}=await read(value,true);
+    // The validation pass has installed its proof. Only private, immutable
+    // rows survive this boundary. Never hand the callback a validation map.
+    const pause=beforeCopy?.();
+    if(pause)await pause;
     const {schema,snapshot,views,validatedContexts,validatedContextVersions}=graph;
     const raw=value as PortablePackV3;
     return {id:raw.id,views:immutableViews?views:structuredClone(views),schema:schema.toJSON(),
