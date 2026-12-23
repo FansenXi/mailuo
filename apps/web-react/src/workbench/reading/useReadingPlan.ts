@@ -3,7 +3,7 @@ import {readExchange} from '../../workspace';
 import {temporaryLayerIds} from '../../AuthoringLayerListState';
 import {planEditDisplayFocus} from '../../edit-display-focus';
 import {authoredReadingRoutes} from '../../../../../packages/view-engine/src/index.js';
-import {planPreviewReading, readingContextOf} from '../../preview-reading';
+import {displayFromRenderId, planPreviewReading, readingContextOf} from '../../preview-reading';
 import {withReadingTrail} from '../../preview-trail';
 import {visitAt} from '../../visit-stack';
 import type {ReadingContext} from '../../spatial/contracts';
@@ -48,10 +48,11 @@ export function useReadingPlan({
   const versionedDepth = readExchange(ws?.exchangeState)?.formatVersion === '0.5.3';
   const canvasReveal = reveal?.layerId ?? revealedRouteLayer ?? (layerWorkspaceMode === 'edit' ? revealedEditingLayer : undefined);
   const readingSelectedDisplay = useMemo(
-    () =>
-      authoredConfig && selectedNodeRenderId && ws
-        ? authoredConfig.nodeDisplays.find((node) => JSON.stringify(['node-display', ws.view.id, node.id]) === selectedNodeRenderId)
-        : undefined,
+    () => {
+      if (!authoredConfig || !selectedNodeRenderId || !ws) return;
+      const displayId = displayFromRenderId(ws.view.id, selectedNodeRenderId);
+      return displayId === undefined ? undefined : authoredConfig.nodeDisplays.find(node => node.id === displayId);
+    },
     [authoredConfig, selectedNodeRenderId, ws],
   );
   // Track the last single, concrete topic. Closing a panel, clearing the

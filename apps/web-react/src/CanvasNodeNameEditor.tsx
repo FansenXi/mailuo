@@ -59,7 +59,7 @@ export function CanvasNodeNameEditor({anchor,onCommit,onCancel,onCommitted,pendi
   const inFlight=useRef(false),completed=useRef(false),composing=useRef(false);
   useEffect(()=>{if(error&&!busy)inputRef.current?.focus();},[error,busy]);
   useEffect(()=>{if(!pendingOutcome&&!confirmed&&uncertain){setError('');setUncertain(false);}},[pendingOutcome,confirmed,uncertain]);
-  async function submit(event:FormEvent<HTMLFormElement>){
+  async function submit(event:FormEvent<HTMLFormElement>|KeyboardEvent<HTMLFormElement>){
     event.preventDefault();event.stopPropagation();
     if(composing.current||inFlight.current||completed.current||pendingOutcome||confirmed)return;
     inFlight.current=true;setBusy(true);setError('');
@@ -80,7 +80,13 @@ export function CanvasNodeNameEditor({anchor,onCommit,onCancel,onCommitted,pendi
     if(event.key==='Escape'){
       event.preventDefault();event.stopPropagation();
       if(!inFlight.current&&!completed.current&&!pendingOutcome){if(inputKey)inputChannel?.delete(inputKey);inputChannel?.close(inputGroup);onCancel();}
-    }else if(event.key==='Enter')event.stopPropagation();
+    }else if(event.key==='Enter'){
+      // The text field owns Enter. A native implicit submit first dispatches
+      // another click with its own focus/layout work. Button activation and
+      // assistive form submission still use the form's native submit event.
+      if(event.target===inputRef.current)void submit(event);
+      else event.stopPropagation();
+    }
   }
   if(hidden)return null;
   return <form ref={formRef} className="canvas-node-name-editor" aria-label="新建节点" aria-busy={busy}

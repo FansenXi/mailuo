@@ -53,7 +53,7 @@ export function createCompare({
       separated = (
         readRecordSeparation(
           (readExchange(current.exchangeState) as Record<string, unknown> | undefined)?.mailuoRecordSeparation,
-          new Set(graph.records.keys()),
+          graph.records,
         ) ?? []
       ).some((pair) => pair.includes(items[0]!.recordId) && pair.includes(items[1]!.recordId));
     } catch {

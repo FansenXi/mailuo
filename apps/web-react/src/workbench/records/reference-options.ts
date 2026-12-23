@@ -32,7 +32,7 @@ export function referenceIndex(project:Workspace|null|undefined,data?:EditorPane
       return {id:source.id,label:referenceText(source.title)||'未命名来源',
         context:[referenceText(source.date),referenceText(locator,96)].filter(Boolean).join(' · ')};
     }));
-  const reusable=prior&&change&&!change.schema&&change.layers.kind==='unchanged'&&
+  const reusable=prior&&change?.preservesTypes&&change.layers.kind==='unchanged'&&
     (change.nodes.kind==='unchanged'||change.nodes.kind==='append')&&change.records.kind!=='structural'&&
     sameOrderedJson(prior.project?.presentation,project?.presentation);
   if(reusable&&change.records.kind==='unchanged'&&change.nodes.kind==='unchanged')

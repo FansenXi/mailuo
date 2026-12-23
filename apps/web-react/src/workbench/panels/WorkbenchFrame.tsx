@@ -47,7 +47,15 @@ export function WorkbenchFrame({
           if (pendingSearchEnter && event.target instanceof Element && !event.target.closest('.floating-search'))
             setPendingSearchEnter(undefined);
           if (event.target instanceof HTMLCanvasElement && event.target.closest('.spatial-canvas-host')) {
-            event.target.tabIndex = 0;
+            // Blank placement hands focus straight to the naming field.
+            // Focusing the WebGL canvas first forces two synchronous
+            // workbench layouts and can blur the previous editor twice.
+            if (event.button === 0 && !event.shiftKey && event.target.closest('[data-creating-node]') &&
+                !event.target.closest('[data-create-target]')) {
+              event.preventDefault();
+              return;
+            }
+            if (event.target.tabIndex !== 0) event.target.tabIndex = 0;
             event.target.focus({preventScroll: true});
           }
         }}

@@ -5,7 +5,7 @@ const id=(v:unknown):v is string=>typeof v==='string'&&!!v.trim();
 const only=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).every(k=>keys.includes(k));
 
 /** Validate the entire known extension before any pair can be changed or removed. */
-export function readRecordSeparation(value:unknown,recordIds:ReadonlySet<string>):string[][]|undefined{
+export function readRecordSeparation(value:unknown,recordIds:Pick<ReadonlySet<string>,'has'>):string[][]|undefined{
   if(value===undefined)return undefined;
   if(!object(value)||!only(value,['format','version','pairs'])||value.format!=='mailuo-record-separation'||value.version!==1||!Array.isArray(value.pairs)||
     value.pairs.some((p:unknown)=>!Array.isArray(p)||p.length!==2||!p.every(id)||p[0]>=p[1]||!p.every(x=>recordIds.has(x)))||

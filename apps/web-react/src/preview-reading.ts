@@ -41,6 +41,15 @@ export function nodeDisplayRenderId(viewId:string,displayId:string):string{
   return JSON.stringify(['node-display',viewId,displayId]);
 }
 
+/** Decode once per selection. Reject a foreign view or a noncanonical key. */
+export function displayFromRenderId(viewId:string,renderId:string){
+  try{
+    const tuple:unknown=JSON.parse(renderId);
+    const id=Array.isArray(tuple)?tuple[2]:undefined;
+    if(typeof id==='string'&&nodeDisplayRenderId(viewId,id)===renderId)return id;
+  }catch{/* A foreign renderer may use an opaque key. */}
+}
+
 export function relationDisplayRenderId(viewId:string,displayId:string):string{
   return JSON.stringify(['relation-display',viewId,displayId]);
 }

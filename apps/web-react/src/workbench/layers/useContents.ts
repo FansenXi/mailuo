@@ -74,18 +74,18 @@ export function useContents({
       separated =
         readRecordSeparation(
           (readExchange(ws.exchangeState) as Record<string, unknown> | undefined)?.mailuoRecordSeparation,
-          new Set(snapshot.records.keys()),
+          snapshot.records,
         ) ?? [];
     } catch {
       return [];
     }
-    return authoredConfig.nodeDisplays.filter((node) => {
-      if (node.layerId !== current.layerId || node.entityId === current.entityId) return false;
+    return (layerGroups.get(current.layerId)?.nodes ?? []).filter((node) => {
+      if (node.entityId === current.entityId) return false;
       if (separated.some((pair) => pair.includes(current.entityId) && pair.includes(node.entityId))) return false;
       const other = getName(snapshot.records.get(node.entityId), ws.presentation);
       return similarRecordNames(name, other);
     });
-  }, [ws, snapshot, authoredConfig, canvasSelection]);
+  }, [ws, snapshot, authoredConfig, canvasSelection, layerGroups]);
   const similarGroups = useMemo(() => {
     const groups = new Map<string, typeof similarDisplays>();
     for (const node of similarDisplays) {

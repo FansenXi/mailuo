@@ -105,6 +105,7 @@ export function parseSpatialConfig(view:ViewDefinition):SpatialConfig {
 
 /** Cross-tier relations are the only automatic anchor evidence; explicit view config overrides them. */
 export function deriveAnchorsFromRelations(records:ReadonlyMap<ID,RecordEntity>,relations:readonly RelationEntity[],tiers:SemanticTiers):CrossScaleAnchor[] {
+  if(!tiers.overviewTiers.length||!tiers.detailTiers.length)return [];
   const macro=new Set(tiers.overviewTiers),detail=new Set(tiers.detailTiers);
   const tierOf=(id:ID)=>records.get(id)?.fields[tiers.granularityField];
   const anchors:CrossScaleAnchor[]=[];

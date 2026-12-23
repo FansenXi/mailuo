@@ -193,6 +193,10 @@ try{
   info.positions=positions;
   assert.equal(saved.records[Math.floor(+v/2)].fields.name,text);
   assert.deepEqual(saved.relations,workspace.relations);
+  const original=workspace.views[0].authoredDisplay;
+  assert.deepEqual(saved.views[0].authoredDisplay.nodeDisplays.slice(0,original.nodeDisplays.length),original.nodeDisplays);
+  assert.deepEqual(saved.views[0].authoredDisplay.relationDisplays,original.relationDisplays);
+  info.preservedDisplays=original.nodeDisplays.length;
   assert.equal(new Set(writes.map(x=>x.requestId)).size,writes.length);
   assert.deepEqual(writes.map(x=>x.revision),writes.map((_,i)=>i));
   assert.deepEqual(errors,[]);

@@ -54,7 +54,7 @@ function Excerpt({as:Tag,value,label,lines,fitLines=lines,open,onExpand,describe
         ?Number.parseFloat(getComputedStyle(node.firstElementChild).lineHeight)*fitLines:node.clientHeight;
       setOverflow(node.scrollHeight>height+1);
     };
-    check();
+    // The initial observation includes the settled line height and width.
     const observer=new ResizeObserver(check);
     observer.observe(node);
     return ()=>observer.disconnect();

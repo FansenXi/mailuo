@@ -21,6 +21,7 @@ export interface AuthoredReadingRoute {
  */
 export function authoredReadingRoutes(input:CrossLayerRelationQuery):AuthoredReadingRoute[]{
   const {config,nodeDisplayId}=input;
+  if(!config.transitions?.length)return [];
   const source=config.nodeDisplays.find(node=>node.id===nodeDisplayId);
   if(!source||!input.graph.records.has(source.entityId))return [];
   const nodes=new Map(config.nodeDisplays.map(node=>[node.id,node]));
