@@ -1,7 +1,7 @@
 import {finish,type Work} from '../../../../../packages/core-model/src/work-steps.js';
 import type {Workspace} from '../../workspace.js';
 import {readExchange,verifiedExchange} from '../../workspace-exchange.js';
-import {createPanelReader,indexLayerDisplays} from '../../editor-panel-data.js';
+import {type DisplayIndex,createPanelReader,indexLayerDisplays} from '../../editor-panel-data.js';
 import {prepareReferences,type referenceIndex} from '../records/reference-options.js';
 import {recordAppearancesSteps,type recordAppearances} from '../../edit-display-focus.js';
 import {hasFrozenJsonProof} from '../../../../../packages/core-model/src/json-data.js';
@@ -27,10 +27,9 @@ function* directory(ws:Workspace|null,prior?:Directory):Work<Directory>{
   const old=prior?.authoredConfig;
   const shared=old&&authoredConfig&&old.layers===authoredConfig.layers&&
     old.nodeDisplays===authoredConfig.nodeDisplays&&old.relationDisplays===authoredConfig.relationDisplays;
-  const {layerGroups,nodeById}=shared?prior!:yield* indexLayerDisplays(authoredConfig);
-  return {authoredView,authoredConfig,layerGroups,nodeById};
+  const {layerGroups,nodeById,children,hasCollapsed}=shared?prior!:yield* indexLayerDisplays(authoredConfig);
+  return {authoredView,authoredConfig,layerGroups,nodeById,children,hasCollapsed};
 }
-type DisplayIndex=ReturnType<typeof indexLayerDisplays> extends Work<infer Rows>?Rows:never;
 type Directory=DisplayIndex&{
   authoredView:ReturnType<typeof inspect>|undefined;
   authoredConfig:ReturnType<typeof readAuthoredDisplay>;

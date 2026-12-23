@@ -16,7 +16,7 @@ type Inputs =
   {views: Views; readingPlan: ReadingPlan; history: History; tools: Tools};
 
 export function useAuthoredScene({
-  catalog: {panelData, snapshot, sceneStore},
+  catalog: {panelData, snapshot, sceneStore, directory: {hasCollapsed}},
   selection: {canvasSelection, selected, selectedNodeRenderId},
   session: {ws, revision, projectReadOnly, workspaceCacheKey, projectSessionId},
   layers: {layerWorkspaceMode},
@@ -30,11 +30,11 @@ export function useAuthoredScene({
   const canvasSchema = panelData?.definitions;
   // Search and reading navigation can reveal a folded path without editing the view.
   const revealedTopics = useMemo(() => {
-    if (!authoredConfig?.nodeDisplays.some((n) => n.mailuoCollapsed)) return;
+    if (!hasCollapsed) return;
     const ids = new Set(canvasSelection.flatMap((item) => (item.nodeDisplayId ? [item.nodeDisplayId] : [])));
     if (pendingReadingFocus?.nodeDisplayId) ids.add(pendingReadingFocus.nodeDisplayId);
     return ids;
-  }, [authoredConfig, canvasSelection, pendingReadingFocus?.nodeDisplayId]);
+  }, [hasCollapsed, canvasSelection, pendingReadingFocus?.nodeDisplayId]);
   const legacyCanvas = useAuthoredCanvas(
     authoredConfig && !versionedDepth ? viewScopeId : undefined,
     ws?.view,

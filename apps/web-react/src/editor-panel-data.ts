@@ -1,3 +1,4 @@
+import {indexTopicChild} from '../../../packages/view-engine/src/topic-hierarchy.ts';
 import {finish} from '../../../packages/core-model/src/work-steps.ts';
 import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {Workspace} from './workspace';
@@ -62,25 +63,31 @@ export function groupLayerDisplays(config:AuthoredDisplayConfig|undefined){
   return finish(indexLayerDisplays(config)).layerGroups;
 }
 
+export type DisplayIndex=ReturnType<typeof indexLayerDisplays> extends Generator<unknown,infer Rows>?Rows:never;
+
 export function* indexLayerDisplays(config:AuthoredDisplayConfig|undefined){
   const nodeById=new Map<string,AuthoredViewNodeDisplay>();
+  const children=new Map<string,string[]>();
+  let hasCollapsed=false;
   let scanned=0;
   const groups=new Map<string,{
     nodes:AuthoredViewNodeDisplay[];
     relations:AuthoredDisplayConfig['relationDisplays'][number][];
   }>();
-  if(!config)return {layerGroups:groups,nodeById};
+  if(!config)return {layerGroups:groups,nodeById,children,hasCollapsed};
   for(const layer of config.layers)groups.set(layer.id,{nodes:[],relations:[]});
   for(const node of config.nodeDisplays){
     if((++scanned&1023)===0)yield;
     nodeById.set(node.id,node);
+    indexTopicChild(children,node);
+    if(node.mailuoCollapsed)hasCollapsed=true;
     groups.get(node.layerId)?.nodes.push(node);
   }
   for(const line of config.relationDisplays){
     if((++scanned&1023)===0)yield;
     groups.get(line.layerId)?.relations.push(line);
   }
-  return {layerGroups:groups,nodeById};
+  return {layerGroups:groups,nodeById,children,hasCollapsed};
 }
 
 type LayerRows={id:string;label:string}[];

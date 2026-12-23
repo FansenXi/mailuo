@@ -22,7 +22,7 @@ export function useReadingPlan({
   selection: {canvasSelectionScope, canvasSelection, selectedNodeRenderId, selected},
   session: {ws},
   searchForm: {reveal},
-  catalog: {snapshot, panelData},
+  catalog: {snapshot, panelData, directory},
   reader: {previewReading, pick},
   lineSelection: {selectedRelationId},
   views: {viewScopeId, authoredConfig, nodeById, authoringLayer},
@@ -72,8 +72,8 @@ export function useReadingPlan({
       graph: snapshot,
       schema: panelData!.schema,
       allowIncompleteRelations: true,
-    });
-  }, [authoredConfig, ws, snapshot, readingSelectedDisplay?.id, pendingReadingFocus?.nodeDisplayId]);
+    }, nodeById);
+  }, [authoredConfig, nodeById, ws, snapshot, readingSelectedDisplay?.id, pendingReadingFocus?.nodeDisplayId]);
   const previousLayerVisit = visitAt(layerVisits, layerVisits.length - 1);
   // The label can name a visit in another view. Only a marker from this
   // view is eligible to steer this canvas during an outward wheel gesture.
@@ -82,6 +82,7 @@ export function useReadingPlan({
     () =>
       authoredConfig && layerWorkspaceMode === 'preview'
         ? planPreviewReading({
+            directory,
             config: authoredConfig,
             viewId: ws?.view.id ?? '',
             routes: readingRoutes,
@@ -99,6 +100,7 @@ export function useReadingPlan({
         : undefined,
     [
       authoredConfig,
+      directory,
       ws?.view.id,
       previewReading,
       layerWorkspaceMode,
@@ -125,6 +127,7 @@ export function useReadingPlan({
       return;
     const context = readingContextOf(
       planPreviewReading({
+        directory,
         config: authoredConfig,
         viewId: ws.view.id,
         scope: 'all',
@@ -139,6 +142,7 @@ export function useReadingPlan({
   }, [
     layerWorkspaceMode,
     authoredConfig,
+    directory,
     ws,
     readingSelectedDisplay,
     selectedRelationId,

@@ -4,14 +4,16 @@ import type {AuthoredViewNodeDisplay} from '../../core-model/src/index.js';
  * defines sibling order. Relation endpoints and transition routes are unrelated. */
 export function topicChildren(nodes:readonly AuthoredViewNodeDisplay[]){
   const children=new Map<string,string[]>();
-  for(const node of nodes){
-    const parent=node.mailuoParentDisplayId;
-    if(!parent)continue;
-    const group=children.get(parent);
-    if(group)group.push(node.id);
-    else children.set(parent,[node.id]);
-  }
+  for(const node of nodes)indexTopicChild(children,node);
   return children;
+}
+
+export function indexTopicChild(children:Map<string,string[]>,node:AuthoredViewNodeDisplay){
+  const parent=node.mailuoParentDisplayId;
+  if(!parent)return;
+  const group=children.get(parent);
+  if(group)group.push(node.id);
+  else children.set(parent,[node.id]);
 }
 
 /** A search hit temporarily opens its ancestor path. It does not open a folded

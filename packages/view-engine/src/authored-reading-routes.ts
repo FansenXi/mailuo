@@ -19,12 +19,13 @@ export interface AuthoredReadingRoute {
  * ordinary relation display is in-layer history and never supplies a route, so a missing relation
  * cannot cancel a valid navigation mapping and a present relation cannot invent one.
  */
-export function authoredReadingRoutes(input:CrossLayerRelationQuery):AuthoredReadingRoute[]{
+export function authoredReadingRoutes(input:CrossLayerRelationQuery,
+  nodeById?:ReadonlyMap<string,AuthoredViewNodeDisplay>):AuthoredReadingRoute[]{
   const {config,nodeDisplayId}=input;
   if(!config.transitions?.length)return [];
-  const source=config.nodeDisplays.find(node=>node.id===nodeDisplayId);
+  const source=nodeById?nodeById.get(nodeDisplayId):config.nodeDisplays.find(node=>node.id===nodeDisplayId);
   if(!source||!input.graph.records.has(source.entityId))return [];
-  const nodes=new Map(config.nodeDisplays.map(node=>[node.id,node]));
+  const nodes=nodeById??new Map(config.nodeDisplays.map(node=>[node.id,node]));
   const layers=new Map(config.layers.map(layer=>[layer.id,layer]));
   const routes=new Map<string,AuthoredReadingRoute>();
   const group=(node:AuthoredViewNodeDisplay,direction:'enter'|'exit')=>{

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {indexLayerDisplays} from '../../apps/web-react/src/editor-panel-data.ts';
+import {finish} from '../../packages/core-model/src/work-steps.ts';
 import {authoredLayerDestinations} from '../../dist/view-engine/src/index.js';
 const bundle=await build({entryPoints:[new URL('../../apps/web-react/src/preview-reading.ts',import.meta.url).pathname.replace(/^\/(\w:)/,'$1')],
   bundle:true,platform:'node',format:'esm',write:false,logLevel:'silent'});
@@ -188,4 +190,28 @@ test('a named location shows its complete layer without promoting neighbours to 
   assert.deepEqual(focused.targetDisplayIds,['node:letters']);
   assert.deepEqual([...focused.relationDisplayIds],[]);
   assert.deepEqual(graph,source);
+});
+
+
+test('catalog reading preserves focus, order and folded families without touching off-layer rows',()=>{
+  const doc=structuredClone(config);
+  const parent=doc.nodeDisplays.find(n=>n.id==='node:start');
+  parent.mailuoCollapsed=true;
+  doc.nodeDisplays.push({...display('extra','layer:open','record:newton'),mailuoParentDisplayId:parent.id});
+  const directory=finish(indexLayerDisplays(doc));
+  assert.equal(directory.hasCollapsed,true);
+  assert.deepEqual(directory.children.get(parent.id),['extra']);
+  for(const scope of ['focus','layer','space','pyramid','overhead','all']){
+    for(const selectedDisplayId of [parent.id,'extra',undefined]){
+      const input={viewId,config:doc,scope,selectedDisplayId,enteredLayerId:'layer:open'};
+      const expected=planPreviewReading(input);
+      assert.deepEqual(planPreviewReading({...input,directory}),expected);
+    }
+  }
+  const input={viewId,config:doc,scope:'all',selectedDisplayId:parent.id};
+  const expected=planPreviewReading(input);
+  for(const k of ['nodeDisplays','relationDisplays']){
+    Object.defineProperty(doc,k,{get(){throw Error('a pick must not rescan '+k);}});
+  }
+  assert.deepEqual(planPreviewReading({...input,directory}),expected);
 });

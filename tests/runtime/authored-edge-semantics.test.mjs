@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {prepareAuthoredSpatial,composePreparedAuthoredSpatial} from '../../dist/spatial-engine/src/index.js';
 import {prepareAuthoredStyles} from '../../dist/presentation-engine/src/index.js';
-import {semanticCaption,semanticGeometry,semanticHits} from '../../apps/web-react/src/authored-edge-semantics.ts';
+import {paintedRelations,semanticCaption,semanticGeometry,semanticHits} from '../../apps/web-react/src/authored-edge-semantics.ts';
 
 const base=JSON.parse(await readFile(new URL('../fixtures/authored-view-two-layers.json',import.meta.url),'utf8'));
 const view=base.views[0],relation=base.relations[0];
@@ -68,6 +68,8 @@ test('combine at each displayed endpoint, keeping separate layers and lossless, 
   const styles=new Map(projection.edges.map(edge=>[edge.renderId,{widthPx:2,color:'#cccccc',opacity:.8,
     roleLabel:edge.role,pattern:'solid',arrow:edge.semanticId==='school'?'to-target':'none'}]));
   const geometry=semanticGeometry(projection.edges,styles,[relation],type=>type==='teaching'?'师生':'通信');
+  const visible=paintedRelations(projection.edges,new Map([[relation.id,relation],['hidden',{...relation,id:'hidden'}]]));
+  assert.deepEqual(semanticGeometry(projection.edges,styles,visible,type=>type==='teaching'?'师生':'通信'),geometry);
   assert.equal(geometry.edges.length,4);
   assert.equal(geometry.displays.size,2);
   const hits=[];
@@ -158,4 +160,14 @@ test('a chapter selection masks hidden branches, label text and hits without cha
     }
   }
   assert.deepEqual(local,before);
+});
+
+
+test('painted relation lookup visits only distinct edge owners, preserving hidden and repeated displays',()=>{
+  const edges=[{relationId:relation.id},{relationId:'gone'},{relationId:relation.id}];
+  const lookups=[];
+  const rows=paintedRelations(edges,{get(id){lookups.push(id);if(id===relation.id)return relation;}});
+  assert.deepEqual(rows,[relation]);
+  assert.deepEqual(lookups,[relation.id,'gone']);
+  assert.deepEqual(paintedRelations([],new Map([[relation.id,relation]])),[]);
 });

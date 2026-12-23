@@ -17,7 +17,11 @@ function sample(){
   return {workspace,view,config,graph:editor.snapshot,schema:editor.schema};
 }
 function routes(s,nodeDisplayId='node:a:letters'){
-  return authoredReadingRoutes({viewId:s.view.id,config:s.config,graph:s.graph,schema:s.schema,nodeDisplayId});
+  const input={viewId:s.view.id,config:s.config,graph:s.graph,schema:s.schema,nodeDisplayId};
+  const direct=authoredReadingRoutes(input);
+  const index=new Map(s.config.nodeDisplays.map(node=>[node.id,node]));
+  assert.deepEqual(authoredReadingRoutes(input,index),direct);
+  return direct;
 }
 
 test('ordinary relations never supply a reading route on their own',()=>{

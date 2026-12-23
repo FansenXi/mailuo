@@ -1,3 +1,4 @@
+import type {DisplayIndex} from './editor-panel-data';
 import type {AuthoredDisplayConfig} from '../../../packages/core-model/src/index.js';
 import type {AuthoredReadingRoute} from '../../../packages/view-engine/src/authored-reading-routes.js';
 import type {ReadingContext} from './spatial/contracts';
@@ -80,6 +81,8 @@ export interface PreviewReadingPlan {
  * Only the canvas adapter decides whether to expand the reading planes.
  */
 export function planPreviewReading(input:{
+  /** Supplied only by the catalog owning this exact configuration. */
+  readonly directory?:DisplayIndex;
   readonly config:AuthoredDisplayConfig;
   readonly viewId:string;
   readonly selectedDisplayId?:string|undefined;
@@ -90,7 +93,7 @@ export function planPreviewReading(input:{
   readonly scope?:ReadingScope;
 }):PreviewReadingPlan{
   const {config,viewId,scope='focus'}=input;
-  const byId=new Map(config.nodeDisplays.map(node=>[node.id,node]));
+  const byId=input.directory?.nodeById??new Map(config.nodeDisplays.map(node=>[node.id,node]));
   const selected=input.selectedDisplayId?byId.get(input.selectedDisplayId):undefined;
   const layerId=selected?.layerId??input.enteredLayerId??(config.layers.find(layer=>layer.visible)??config.layers[0])?.id;
   const layers=new Map(config.layers.map(layer=>[layer.id,new Set<string>()]));
@@ -112,13 +115,16 @@ export function planPreviewReading(input:{
   const relationDisplayIds=new Set<string>();
   const local=layerId?layers.get(layerId):undefined;
   if(local){
+    const members=input.directory?.layerGroups.get(layerId!);
     const neighbourhood=selected&&scope!=='layer';
     if(neighbourhood){
       local.add(selected.id);
       if(selected.mailuoParentDisplayId)local.add(selected.mailuoParentDisplayId);
-      for(const node of config.nodeDisplays)if(node.mailuoParentDisplayId===selected.id)local.add(node.id);
-    }else for(const node of config.nodeDisplays)if(node.layerId===layerId)local.add(node.id);
-    for(const relation of config.relationDisplays){
+      if(input.directory){
+        for(const id of input.directory.children.get(selected.id)??[])local.add(id);
+      }else for(const node of config.nodeDisplays)if(node.mailuoParentDisplayId===selected.id)local.add(node.id);
+    }else for(const node of members?.nodes??config.nodeDisplays)if(node.layerId===layerId)local.add(node.id);
+    for(const relation of members?.relations??config.relationDisplays){
       if(relation.layerId!==layerId||!relation.branches.length||
         neighbourhood&&!relation.branches.some(branch=>branch.nodeDisplayId===selected.id))continue;
       if(!relation.branches.every(branch=>byId.get(branch.nodeDisplayId)?.layerId===layerId))continue;

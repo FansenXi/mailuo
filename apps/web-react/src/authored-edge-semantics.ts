@@ -80,6 +80,20 @@ function semanticDirectionHint(display:SemanticDisplay,items:NonNullable<Relatio
   return rows.join('\n');
 }
 
+/** A relation may contribute many segments, hubs and repeated displays.
+ * Title and judgment lookup only needs each painted relation once. */
+export function paintedRelations(edges:readonly SpatialEdge[],index:ReadonlyMap<string,RelationEntity>){
+  const seen=new Set<string>(),rows:RelationEntity[]=[];
+  for(const edge of edges){
+    const id=edge.relationId;
+    if(seen.has(id))continue;
+    seen.add(id);
+    const row=index.get(id);
+    if(row)rows.push(row);
+  }
+  return rows;
+}
+
 export interface SemanticGeometry {
   edges:SpatialEdge[];
   displays:Map<string,SemanticDisplay>;

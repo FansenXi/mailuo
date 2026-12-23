@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent,ReactNode} from 'react';
 import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {CanvasSelectionItem} from '../../../packages/view-engine/src/index.js';
-import {topicChildren} from '../../../packages/view-engine/src/topic-hierarchy.js';
+import type {DisplayIndex} from './editor-panel-data';
 import type {TopicEdit} from '../../../packages/workspace-commands/src/topic-edit.js';
 import type {TopicOutline} from '../../../packages/workspace-commands/src/topic-outline.js';
 import {analyzeBranchCopy,copiedDisplayId,type BranchCopy} from '../../../packages/workspace-commands/src/branch-copy.js';
@@ -32,6 +32,7 @@ export type TopicCommand=TopicEdit|TopicOutline|BranchCopy|BranchTransfer;
 interface Props {
   activity:EditActivity;
   config?:AuthoredDisplayConfig;
+  directory:DisplayIndex;
   workspace?:Record<string,unknown>;
   scope?:string;
   session?:string;
@@ -64,8 +65,7 @@ interface Props {
 
 // Descendants belong to concrete occurrences. A second occurrence of the same
 // record, or a neighbour linked by an ordinary relation, stays outside the set.
-function topicSelection(config:AuthoredDisplayConfig,selection:readonly Pick<CanvasSelectionItem,'recordId'|'nodeDisplayId'>[]){
-  const nodes=new Map(config.nodeDisplays.map(n=>[n.id,n])),children=topicChildren(config.nodeDisplays);
+function topicSelection({nodeById:nodes,children}:DisplayIndex,selection:readonly Pick<CanvasSelectionItem,'recordId'|'nodeDisplayId'>[]){
   const ids=new Set<string>();
   for(const item of selection){
     const node=item.nodeDisplayId?nodes.get(item.nodeDisplayId):undefined;
@@ -222,7 +222,7 @@ export function useTopicTools(props:Props){
   const [error,setError]=useState('');
   const returnFocus=useRef(false);
   const interrupted=useRef<{dialog:Dialog;op:TopicCommand;selectId:string;queue?:TopicDraftQueue}|undefined>(undefined);
-  const group=useMemo(()=>config&&selection.length?topicSelection(config,selection):undefined,[config,selection]);
+  const group=useMemo(()=>config&&selection.length?topicSelection(props.directory,selection):undefined,[config,props.directory,selection]);
   const target=group?.target;
   // Follow occurrences in this view, never shared record IDs. Keep the
   // root and immediate parent accessible without fitting the whole graph.
@@ -546,8 +546,8 @@ export function useTopicTools(props:Props){
   // With a cut the selection is the proposed destination. The branch that
   // must be excluded from the parent list is still the original occurrence.
   const source=props.cutSourceId&&group?.nodes.get(props.cutSourceId);
-  const branch=useMemo(()=>source&&config?topicSelection(config,[{recordId:source.entityId,
-    nodeDisplayId:source.id}]):undefined,[source,config]);
+  const branch=useMemo(()=>source&&config?topicSelection(props.directory,[{recordId:source.entityId,
+    nodeDisplayId:source.id}]):undefined,[source,config,props.directory]);
   const moveUnder=source&&branch&&scope&&target&&source.layerId===target.layerId&&
     !branch.ids.has(target.id)&&source.mailuoParentDisplayId!==target.id?{
       name:props.recordName(target.entityId),
