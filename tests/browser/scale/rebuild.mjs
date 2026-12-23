@@ -21,7 +21,7 @@ async function verify(){
   const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
     export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
     export {compactTask,taskChanges,applyTaskChanges,layoutChanges,applyLayoutChanges} from './apps/web-react/src/canvas-layout-transfer.ts';
-    export {solveAuthoredLayout} from './packages/spatial-engine/src/authored-layout-task.ts';
+    export {solveAuthoredLayout,reviseFixedPlacement} from './packages/spatial-engine/src/authored-layout-task.ts';
     export {canvasIdentity,layoutSource} from './apps/web-react/src/canvas-layout-channel.ts';
     export {planAuthoredSpatial,composeAuthoredCanvasFrame,composePublishedCanvas} from './packages/spatial-engine/src/authored-spatial.ts';
     export {readPanelData} from './apps/web-react/src/editor-panel-data.ts';
@@ -71,6 +71,14 @@ async function verify(){
           w.records.push({...w.records[0],id:'r-new',fields:{name:'新记录😀'}});
           w.views[0].authoredDisplay.nodeDisplays.push({...node,entityId:'r-new',id:'n-new',position:{x:0,y:0}});
         }],
+        ['link',w=>{
+          const {relationDisplays}=w.views[0].authoredDisplay;
+          w.relations.push({...w.relations[0],id:'route-new',roles:{source:['observation-0'],target:['r-new']}});
+          const [source,target]=relationDisplays[0].branches;
+          relationDisplays.push({...relationDisplays[0],id:'line-new',relationId:'route-new',
+            branches:[source,{...target,nodeDisplayId:'n-new',participantId:'r-new'}]});
+        }],
+        ['unlink',w=>{w.views[0].authoredDisplay.relationDisplays.pop();w.relations.pop();}],
         ['reorder',w=>w.views[0].authoredDisplay.nodeDisplays.reverse()],
         ['repeat display',w=>{const d=w.views[0].authoredDisplay.nodeDisplays;d.splice(1,0,{...d[0],id:'n-extra',position:{x:8,y:-1}});}],
         ['remove display',w=>w.views[0].authoredDisplay.nodeDisplays.splice(1,1)],
@@ -102,6 +110,14 @@ async function verify(){
         // Keep separate copies on both sides of the worker boundary. An
         // independent full build must agree with the delivered, ordered maps.
         const nextSource=api.layoutSource(live);
+        const revised=api.reviseFixedPlacement(source,nextSource,published,384);
+        if(visible<3000&&['move','new node','link','unlink'].includes(action))assert.ok(revised,action);
+        if(action==='link'||action==='unlink'){
+          const old=previous.plan.registry.projection;
+          assert.equal(live.plan.registry.projection.edges[0],old.edges[0],action);
+        }
+        if(revised)for(const key of ['nodePositions','positionsByRenderId','hubMembers'])
+          assert.deepEqual([...revised[key]],[...fullLayout[key]],action+' '+key);
         received=api.applyTaskChanges(received,structuredClone(api.taskChanges(source,nextSource)));
         assert.deepEqual(received,api.compactTask(nextSource));
         const result=await api.solveAuthoredLayout(received,solved);
@@ -115,6 +131,7 @@ async function verify(){
           const frame=api.composeAuthoredCanvasFrame({...live.plan.base,layout},options,live.plan.registry.projection);
           const full=api.composeAuthoredCanvasFrame({...fresh.base,layout:fullLayout},options);
           assert.deepEqual(frame,full);
+          if(revised)assert.deepEqual(api.composePublishedCanvas(live.plan,revised,options),full);
           assert.deepEqual(api.composePublishedCanvas(live.plan,published,options),full);
         }
         const hit=live.plan.registry.projection===previous.plan.registry.projection;

@@ -52,13 +52,16 @@ function sameMetrics(a:LayoutMetrics['edges'],b:LayoutMetrics['edges']){
   return true;
 }
 
-function sameDisplayInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
+function samePlanes(a:AuthoredLayoutTask,b:AuthoredLayoutTask):boolean{
   if(a.viewId!==b.viewId||a.unitScale!==b.unitScale)return false;
   const depth=(layer:LayoutSettings['layers'][number])=>'mailuoLayerDepth' in layer?layer.mailuoLayerDepth:undefined;
   return equalRows(a.config.layers,b.config.layers,(x,y)=>x.id===y.id&&x.mailuoLayoutMode===y.mailuoLayoutMode&&
-      JSON.stringify(depth(x))===JSON.stringify(depth(y)))&&
-    equalRows(a.config.nodeDisplays,b.config.nodeDisplays,(x,y)=>x.id===y.id&&x.layerId===y.layerId&&
-      x.position?.x===y.position?.x&&x.position?.y===y.position?.y&&
+      JSON.stringify(depth(x))===JSON.stringify(depth(y)));
+}
+
+function sameDisplayInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask){
+  return samePlanes(a,b)&&equalRows(a.config.nodeDisplays,b.config.nodeDisplays,(x,y)=>x.id===y.id&&x.layerId===y.layerId&&
+      Object.is(x.position?.x,y.position?.x)&&Object.is(x.position?.y,y.position?.y)&&
       x.mailuoParentDisplayId===y.mailuoParentDisplayId&&x.mailuoTopicSide===y.mailuoTopicSide);
 }
 
@@ -80,9 +83,11 @@ export function sameLayoutInputs(a:AuthoredLayoutTask,b:AuthoredLayoutTask):bool
 export function reviseFixedPlacement(a:AuthoredLayoutTask,b:AuthoredLayoutTask,
   layout:AuthoredDisplayLayout,budget:number){
   if(usesLabelRefinement(a.config,a.graph)||usesLabelRefinement(b.config,b.graph)||
-    !sameDisplayInputs(a,b)||!allDisplaysPositioned(a.config)||!allDisplaysPositioned(b.config))return;
-  if(sameProjectedNodes(a,b))return layout;
-  return reviseAuthoredHubs(a.graph,b.graph,layout,budget);
+    !allDisplaysPositioned(a.config)||!allDisplaysPositioned(b.config))return;
+  const stable=sameDisplayInputs(a,b);
+  if(!stable&&!samePlanes(a,b))return;
+  if(stable&&sameProjectedNodes(a,b))return layout;
+  return reviseAuthoredHubs(a.graph,b.graph,layout,budget,stable?undefined:b.config.nodeDisplays);
 }
 
 export function solveAuthoredLayout({viewId,config,graph,unitScale,labels}:AuthoredLayoutTask,previous?:AuthoredDisplayLayout){

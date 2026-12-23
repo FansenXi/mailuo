@@ -1,7 +1,6 @@
-import type {LayoutProjection} from './authored-layout.js';
+import type {LayoutProjection,LayoutSettings,AuthoredDisplayLayout} from './authored-layout.js';
 import type {Position} from './index.js';
 import {createAuthoredHubSequence} from '../../view-engine/src/authored-hub-position.js';
-import type {AuthoredDisplayLayout} from './authored-layout.js';
 
 type Hub={id:string;members:string[]};
 type Plane={records:Map<string,Position>;hubs:Hub[]};
@@ -71,7 +70,15 @@ export function placeAuthoredHubs(graph:Pick<LayoutProjection,'nodes'>,positions
  * separately, as a filter can change them without moving any display.
  * A hub can displace later hubs, so always solve its entire layer. */
 export function reviseAuthoredHubs(before:LayoutProjection,after:LayoutProjection,
-  layout:AuthoredDisplayLayout,budget:number):AuthoredDisplayLayout|undefined{
+  layout:AuthoredDisplayLayout,budget:number,displays?:LayoutSettings['nodeDisplays']):AuthoredDisplayLayout|undefined{
+  // Include unresolved displays too, in authored order. Only projected
+  // records occupy space when placing hubs on their layer.
+  const next=new Map<string,Position>();
+  if(displays)for(const {id,position} of displays){
+    if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.y))return;
+    next.set(id,{x:position.x,y:position.y});
+  }
+  const nodePositions=displays?next:layout.nodePositions;
   const old=new Map(before.nodes.map(n=>[n.renderId,n]));
   const changed=new Set<string>();
   const positions=new Map<string,Position>(),members=new Map<string,readonly string[]>();
@@ -79,8 +86,14 @@ export function reviseAuthoredHubs(before:LayoutProjection,after:LayoutProjectio
     const id=node.renderId,prior=old.get(id);
     old.delete(id);
     if(node.kind==='record'){
-      if(prior?.kind!=='record'||prior.layerId!==node.layerId||prior.nodeDisplayId!==node.nodeDisplayId)return;
-      positions.set(id,layout.positionsByRenderId.get(id)!);
+      const point=nodePositions.get(node.nodeDisplayId),oldPoint=layout.positionsByRenderId.get(id);
+      if(!point||prior?.kind==='aggregate'||(!displays&&prior&&prior.layerId!==node.layerId))return;
+      if(!prior||prior.layerId!==node.layerId||prior.nodeDisplayId!==node.nodeDisplayId||
+        !Object.is(point.x,oldPoint?.x)||!Object.is(point.y,oldPoint?.y)){
+        changed.add(node.layerId);
+        if(prior)changed.add(prior.layerId);
+        positions.set(id,{...point});
+      }else positions.set(id,oldPoint!);
       continue;
     }
     if(prior?.kind==='record')return;
@@ -91,10 +104,10 @@ export function reviseAuthoredHubs(before:LayoutProjection,after:LayoutProjectio
       members.set(id,[...node.memberRenderIds].sort());
     }else members.set(id,layout.hubMembers.get(id)!);
   }
-  for(const removed of old.values()){
-    if(removed.kind==='record')return;
-    changed.add(removed.layerId);
-  }
+  for(const removed of old.values())changed.add(removed.layerId);
+  // A changed binding may have removed a member. Never borrow a hub
+  // coordinate from a graph that the full solver would reject.
+  for(const ids of members.values())if(!ids?.length||ids.some(id=>!positions.has(id)))return;
   const nodes:LayoutProjection['nodes']=[];
   for(const node of after.nodes)if(changed.has(node.layerId)){
     budget-=node.kind==='record'?1:1+node.memberRenderIds.length;
@@ -111,5 +124,5 @@ export function reviseAuthoredHubs(before:LayoutProjection,after:LayoutProjectio
     if(!point)return;
     positions.set(id,point);
   }
-  return {nodePositions:layout.nodePositions,positionsByRenderId:positions,hubMembers:members};
+  return {nodePositions,positionsByRenderId:positions,hubMembers:members};
 }

@@ -2,7 +2,7 @@ import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import type {AuthoredDisplayConfig,AuthoredGraphProjection,DomainSchema,GraphSnapshot,ID,ViewDefinition} from '../../core-model/src/index.js';
 import {layoutWithoutSolver,type AuthoredDisplayLayout,type Position} from '../../layout-engine/src/index.js';
 import {isDashedRelationStatus,prepareAuthoredStyles,resolvePresentation,resolveReviewWeight,type PreparedAuthoredStyles,type PresentationConfig} from '../../presentation-engine/src/index.js';
-import {projectAuthoredView,projectCheckedDisplays,refreshRegistryNodes,type AuthoredViewProjectionOptions} from '../../projection-engine/src/authored-view.js';
+import {projectAuthoredView,projectCheckedDisplays,refreshRegistry,type AuthoredViewProjectionOptions} from '../../projection-engine/src/authored-view.js';
 import {AUTHORED_DISPLAY_KEY,AUTHORED_STYLES_KEY,topicChildren,
   checkAuthoredDisplay,checkAuthoredStyles,inspectAuthoredLayerDepths,inspectAuthoredLayerSpaces,type AuthoredDisplayGraph,type AuthoredDisplayIssue} from '../../view-engine/src/index.js';
 import {deriveAuthoredLayerPlan,type AuthoredLayerSpace} from './authored-scale.js';
@@ -124,7 +124,7 @@ export function planAuthoredSpatial(input:PrepareAuthoredSpatialInput,identify?:
   const options={includeHiddenLayers:true,includeCollapsedTopics:true};
   const config=view[AUTHORED_DISPLAY_KEY];
   const full=Object.hasOwn(view,AUTHORED_DISPLAY_KEY)&&checkAuthoredDisplay(config)
-    ?(previous&&refreshRegistryNodes(view.id,config,snapshot,previous.base,previous.registry.projection,previous.registry.checkedIssues?.length===0))
+    ?(previous&&refreshRegistry(view.id,config,snapshot,previous.base,previous.registry.projection,previous.registry.checkedIssues?.length===0))
       ??projectCheckedDisplays(view.id,config,snapshot,options)
     :projectAuthoredView(view,snapshot,options);
   if(full.status!=='authored')return full;

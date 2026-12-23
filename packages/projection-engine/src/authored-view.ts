@@ -30,43 +30,56 @@ export function projectAuthoredView(view:ViewDefinition,graph:AuthoredDisplayGra
   return projectCheckedDisplays(view.id,inspected.config,graph,options);
 }
 
-// The caller supplies the last complete, unmasked registry, never a frame.
-// A record may be added, removed or reordered without changing any relation.
-// Reuse branches only when their immutable definitions and their semantic
-// rows are identical, and every endpoint still resolves in the new view.
-export function refreshRegistryNodes(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
+// Reuse only a proven prefix of the complete, unmasked registry. A branch
+// depends on its display, its relation and its node bindings. Rebuild the
+// changed tail through the same validator and projector as a fresh view.
+export function refreshRegistry(viewId:string,config:AuthoredDisplayConfig,graph:AuthoredDisplayGraph,
   prior:{view:ViewDefinition;config:AuthoredDisplayConfig;snapshot:AuthoredDisplayGraph},
   full:AuthoredGraphProjection,cleanBase=false):Extract<AuthoredViewProjectionResult,{status:'authored'}>|undefined{
-  const displays=config.relationDisplays;
-  if(prior.view.id!==viewId||displays!==prior.config.relationDisplays||!hasFrozenJsonProof(displays)||
+  const before=prior.config,displays=config.relationDisplays;
+  if(prior.view.id!==viewId||!cleanBase||!hasFrozenJsonProof(config)||!hasFrozenJsonProof(before)||
       full.issues.length||full.invalidatedTargets.length||full.orphanedOverrides.length)return;
-  for(const {relationId} of displays){
-    const row=graph.relations.get(relationId);
-    if(!row||row!==prior.snapshot.relations.get(relationId)||!hasFrozenJsonProof(row))return;
+
+  let shared=0;
+  for(const display of displays){
+    if(display!==before.relationDisplays[shared])break;
+    const row=graph.relations.get(display.relationId);
+    if(!row||row!==prior.snapshot.relations.get(display.relationId)||!hasFrozenJsonProof(row))break;
+    shared++;
   }
-  // With identical layers, routes, endpoint rows and every original
-  // node, a verified clean binding cannot break when a new pin appears.
-  const append=cleanBase&&hasFrozenJsonProof(config)&&hasFrozenJsonProof(prior.config)&&
-    config.layers===prior.config.layers&&config.transitions===prior.config.transitions&&
-    config.nodeDisplays.length>=prior.config.nodeDisplays.length&&
-    prior.config.nodeDisplays.every((n,i)=>n===config.nodeDisplays[i]&&graph.records.has(n.entityId));
-  if(append){
-    const layers=new Set(config.layers.map(l=>l.id));
-    for(let i=prior.config.nodeDisplays.length;i<config.nodeDisplays.length;i++){
-      const node=config.nodeDisplays[i]!;
-      if(!layers.has(node.layerId)||!graph.records.has(node.entityId))return;
-    }
-  }else if(diagnoseAuthoredDisplay(config,graph).length)return;
-  const issues:AuthoredDisplayIssue[]=[];
-  const nodes:AuthoredGraphProjection['nodes']=[];
+  if(!shared&&displays.length)return;
+  const tail=displays.slice(shared);
+  const targets=new Set<string>();
+  for(const display of tail)for(const branch of display.branches)targets.add(branch.nodeDisplayId);
+
+  // A checked view already guarantees unique IDs. Identical old nodes,
+  // layers and routes cannot acquire a binding issue when appending pins.
+  const append=config.layers===before.layers&&config.transitions===before.transitions&&
+    config.nodeDisplays.length>=before.nodeDisplays.length&&
+    before.nodeDisplays.every((node,i)=>node===config.nodeDisplays[i]);
+  if(!append&&diagnoseAuthoredDisplay(config,graph).length)return;
+  const layers=new Set(config.layers.map(l=>l.id));
+  const nodes:AuthoredGraphProjection['nodes']=[],endpoints:AuthoredDisplayConfig['nodeDisplays'][number][]=[];
   for(const display of config.nodeDisplays){
+    if(!graph.records.has(display.entityId)||!layers.has(display.layerId))return;
+    if(targets.has(display.id))endpoints.push(display);
     const same=full.nodes[nodes.length];
     nodes.push(same?.kind==='record'&&same.nodeDisplayId===display.id&&same.entityId===display.entityId&&same.layerId===display.layerId
       ?same:projectedRecord(viewId,display));
   }
-  // Full projection always places record rows before relation hubs.
-  for(const hub of full.nodes)if(hub.kind==='aggregate')nodes.push(hub);
-  return {status:'authored',config,projection:{...full,nodes},issues};
+  const removed=shared<before.relationDisplays.length?
+    new Set(before.relationDisplays.slice(shared).map(display=>display.id)):undefined;
+  for(const hub of full.nodes)if(hub.kind==='aggregate'&&!removed?.has(hub.displayId))nodes.push(hub);
+  let edges=removed?full.edges.filter(edge=>!removed.has(edge.displayId)):full.edges;
+  if(tail.length){
+    // Transitions were proved above. They are unrelated to this subset.
+    const added=projectCheckedDisplays(viewId,{...config,nodeDisplays:endpoints,relationDisplays:tail,transitions:[]},
+      graph,{includeHiddenLayers:true,includeCollapsedTopics:true});
+    if(added.issues.length||added.projection.issues.length||added.projection.invalidatedTargets.length)return;
+    for(const node of added.projection.nodes)if(node.kind==='aggregate')nodes.push(node);
+    edges=edges.concat(added.projection.edges);
+  }
+  return {status:'authored',config,projection:{...full,nodes,edges},issues:[]};
 }
 
 // A complete registry already resolved roles, semantic filters and branch
