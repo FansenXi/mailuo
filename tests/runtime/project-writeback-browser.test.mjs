@@ -27,7 +27,11 @@ const actual=await realpath(profile);assert.equal(dirname(actual),tempBase);asse
 const site=join(actual,'site'),module='/opfs-test.js';
 let server,origin,context;
 async function start(){
-  context=await chromium.launchPersistentContext(join(actual,'chromium'),{headless:true,...(process.env.MAILUO_EDGE?{executablePath:process.env.MAILUO_EDGE}:{channel:'msedge'})});
+  context=await chromium.launchPersistentContext(join(actual,'chromium'),{headless:true,
+    // Use the same headless renderer and native file input as editor journeys.
+    // The origin-private file system remains real across browser restarts.
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=FileSystemAccessLocal'],
+    ...(process.env.MAILUO_EDGE?{executablePath:process.env.MAILUO_EDGE}:{channel:'msedge'})});
   const page=context.pages()[0]??await context.newPage();
   await page.route('**/__project-writeback__',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html>'}));
   await page.goto(origin+'/__project-writeback__');return page;
@@ -107,10 +111,17 @@ try{
 async function verifyNamedSnapshot(page,sourceFile){
   const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
   await page.goto(origin);
-  await page.locator('input[type=file][accept=".mlproj"]').setInputFiles({name:'已保存.mlproj',mimeType:'application/zip',buffer:sourceFile});
-  await page.waitForURL(/project-session=/);
+  try{
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),
+      page.getByRole('button',{name:'打开项目',exact:true}).click()]);
+    await chooser.setFiles({name:'已保存.mlproj',mimeType:'application/zip',buffer:sourceFile});
+    await page.waitForURL(/project-session=/);
+    await page.getByRole('button',{name:'项目文件',exact:true}).click();
+  }catch(error){
+    console.error(JSON.stringify({pageErrors,screen:(await page.locator('body').innerText()).slice(0,600)}));
+    throw error;
+  }
   const sourceUrl=page.url(),name='写回后的研究副本';
-  await page.getByRole('button',{name:'项目文件',exact:true}).click();
   await page.getByRole('button',{name:'版本快照',exact:true}).click();
   const menu=page.getByRole('region',{name:'版本快照'});
   await menu.getByLabel('快照名称').fill(name);
