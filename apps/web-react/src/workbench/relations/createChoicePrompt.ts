@@ -7,7 +7,7 @@ import {referenceBindingsFor} from '../../relation-form-bindings';
 import {relationDisplayBindings} from '../../../../../packages/view-engine/src/relation-display-bindings.js';
 import {directPair, samePair} from '../../relation-semantic-form';
 import type {SemanticLocation} from '../../semantic-visibility';
-import {inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
+import {readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 
@@ -85,9 +85,9 @@ export function createChoicePrompt({
   const referenceUnready = referenceBindings.filter((binding) => !binding.nodeDisplayId);
   function relationLocations(relationId: string): SemanticLocation[] {
     const rows = (ws?.viewEditors ?? []).flatMap((editor) => {
-      const inspected = inspectAuthoredDisplay(editor.view);
-      if (inspected.status !== 'authored') return [];
-      const {layers, relationDisplays} = inspected.config;
+      const config = readAuthoredDisplay(editor.view);
+      if (!config) return [];
+      const {layers, relationDisplays} = config;
       return relationDisplays
         .filter((item) => item.relationId === relationId)
         .map((display) => {
@@ -95,7 +95,8 @@ export function createChoicePrompt({
           return {
             id: JSON.stringify([editor.view.id, display.id]),
             viewId: editor.view.id,
-            display,
+            // The dialog outlives this read. Own only the matching appearance.
+            display: structuredClone(display),
             label: `${editor.view.label || '未命名视图'} / ${layer?.name ?? '未命名图层'}`,
           };
         });

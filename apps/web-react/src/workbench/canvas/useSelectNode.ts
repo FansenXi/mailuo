@@ -1,5 +1,5 @@
 import {useRef, useEffect} from 'react';
-import {inspectAuthoredDisplay, updateCanvasSelection} from '../../../../../packages/view-engine/src/index.js';
+import {readAuthoredDisplay, updateCanvasSelection} from '../../../../../packages/view-engine/src/index.js';
 import {nodeDisplayRenderId, readingContextOf} from '../../preview-reading';
 import type {SelectOptions} from '../navigation/selection-types';
 import type {WorkbenchState} from '../useWorkbenchState';
@@ -84,15 +84,15 @@ export function useSelectNode({
     if (canvasLinkMode) {
       if (!id || !renderId || !ws || writingWorkspace.current || targetActivity.pending() || canvasTypeLocked) return;
       const current = latestWorkspace.current,
-        inspected = current && inspectAuthoredDisplay(current.view);
+        config = current && readAuthoredDisplay(current.view);
       const node =
-        inspected?.status === 'authored' && current?.view.id === ws.view.id
-          ? inspected.config.nodeDisplays.find(
+        config && current?.view.id === ws.view.id
+          ? config.nodeDisplays.find(
               (candidate) =>
                 candidate.entityId === id && JSON.stringify(['node-display', current.view.id, candidate.id]) === renderId,
             )
           : undefined;
-      if (!node || !current) {
+      if (!config || !node || !current) {
         setNotice('请点选当前视图中的具体节点显示。');
         return;
       }
@@ -100,8 +100,7 @@ export function useSelectNode({
         canvasLinkStart &&
         (canvasLinkStart.session !== draftSession ||
           canvasLinkStart.viewId !== current.view.id ||
-          inspected?.status !== 'authored' ||
-          !inspected.config.nodeDisplays.some(
+          !config.nodeDisplays.some(
             (candidate) => candidate.id === canvasLinkStart.nodeDisplayId && candidate.entityId === canvasLinkStart.recordId,
           ))
       ) {
@@ -134,8 +133,7 @@ export function useSelectNode({
         if (
           viewScopeId &&
           fromSearch &&
-          inspected?.status === 'authored' &&
-          inspected.config.layers.some((layer) => layer.id === node.layerId && !layer.visible)
+          config.layers.some((layer) => layer.id === node.layerId && !layer.visible)
         )
           setCanvasLinkReveal({viewScope: viewScopeId, layerId: node.layerId, nodeDisplayId: node.id});
         void finishCanvasLink(current, canvasLinkStart.nodeDisplayId, node.id);

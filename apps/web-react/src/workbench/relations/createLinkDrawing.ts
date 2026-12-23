@@ -5,7 +5,7 @@ import {addedWorkspaceRelation, readExchange, type Workspace} from '../../worksp
 import type {CanvasLinkPending} from '../../useCanvasTools';
 import {isBlankCanvasLink} from '../../relation-semantic-form';
 import {ProjectEditOutcomeError} from '../../project-service';
-import {readAuthoredDisplay, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
+import {readAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {WorkspaceModel} from '../useWorkspaceModel';
 import type {EditOperations} from '../useEditOperations';
@@ -81,11 +81,11 @@ export function createLinkDrawing({
     reference: boolean,
     naming = false,
   ) {
-    const inspection = inspectAuthoredDisplay(current.view);
-    if (inspection.status === 'authored') {
+    const config = readAuthoredDisplay(current.view);
+    if (config) {
       const hidden = [sourceDisplayId, targetDisplayId].some((id) => {
-        const node = inspection.config.nodeDisplays.find((item) => item.id === id);
-        return node && inspection.config.layers.some((layer) => layer.id === node.layerId && !layer.visible);
+        const node = config.nodeDisplays.find((item) => item.id === id);
+        return node && config.layers.some((layer) => layer.id === node.layerId && !layer.visible);
       });
       if (hidden) return `${reference ? '已引用已有关系' : '已建立关系'}；端点所在图层已隐藏，显示该图层后可查看完整连线。`;
     }
@@ -101,13 +101,13 @@ export function createLinkDrawing({
       projectReadOnly
     )
       throw Error('项目或视图已变化，请重新选择两端。');
-    const inspected = inspectAuthoredDisplay(current.view);
+    const config = readAuthoredDisplay(current.view);
     if (
-      inspected.status !== 'authored' ||
-      !inspected.config.nodeDisplays.some(
+      !config ||
+      !config.nodeDisplays.some(
         (node) => node.id === pending.sourceDisplayId && node.entityId === pending.sourceRecordId && node.layerId === pending.layerId,
       ) ||
-      !inspected.config.nodeDisplays.some((node) => node.id === pending.targetDisplayId && node.entityId === pending.targetRecordId)
+      !config.nodeDisplays.some((node) => node.id === pending.targetDisplayId && node.entityId === pending.targetRecordId)
     )
       throw Error('选中的节点显示已变化，请重新选择两端。');
     // Only the uninterrupted default selection can use the verified target
@@ -309,7 +309,7 @@ export function createLinkDrawing({
   function retryCanvasLink() {
     const pending = canvasLinkRetry,
       current = latestWorkspace.current,
-      inspection = current && inspectAuthoredDisplay(current.view);
+      config = current && readAuthoredDisplay(current.view);
     if (
       !pending ||
       !current ||
@@ -317,9 +317,9 @@ export function createLinkDrawing({
       pending.viewId !== current.view.id ||
       canvasLinkStart?.nodeDisplayId !== pending.sourceDisplayId ||
       canvasLinkStart.recordId !== pending.sourceRecordId ||
-      inspection?.status !== 'authored' ||
-      !inspection.config.nodeDisplays.some((node) => node.id === pending.sourceDisplayId && node.entityId === pending.sourceRecordId) ||
-      !inspection.config.nodeDisplays.some((node) => node.id === pending.targetDisplayId && node.entityId === pending.targetRecordId)
+      !config ||
+      !config.nodeDisplays.some((node) => node.id === pending.sourceDisplayId && node.entityId === pending.sourceRecordId) ||
+      !config.nodeDisplays.some((node) => node.id === pending.targetDisplayId && node.entityId === pending.targetRecordId)
     ) {
       setNotice('原来的节点显示已变化，请重新选择两端。');
       return;
