@@ -1,4 +1,4 @@
-import type {AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
+import type {AuthoredDisplayConfig,AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {Workspace} from './workspace';
 
 // Detach one set of maps per editor for the read-only panel tree. A sealed
@@ -53,4 +53,18 @@ export function displayLabels(displays:readonly AuthoredViewNodeDisplay[],record
     ids.forEach((id,index)=>result.set(id,ids.length===1?label:`${label} · 同名第 ${index+1} 个`));
   }
   return result;
+}
+
+// The layer directory follows display ownership, not record identity. Preserve
+// author order within each layer and leave orphan diagnostics to the view.
+export function groupLayerDisplays(config:AuthoredDisplayConfig|undefined){
+  const groups=new Map<string,{
+    nodes:AuthoredViewNodeDisplay[];
+    relations:AuthoredDisplayConfig['relationDisplays'][number][];
+  }>();
+  if(!config)return groups;
+  for(const layer of config.layers)groups.set(layer.id,{nodes:[],relations:[]});
+  for(const node of config.nodeDisplays)groups.get(node.layerId)?.nodes.push(node);
+  for(const line of config.relationDisplays)groups.get(line.layerId)?.relations.push(line);
+  return groups;
 }

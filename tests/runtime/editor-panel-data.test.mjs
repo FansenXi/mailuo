@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPanelReader,readPanelData,displayLabels} from '../../apps/web-react/src/editor-panel-data.ts';
+import {createPanelReader,readPanelData,displayLabels,groupLayerDisplays} from '../../apps/web-react/src/editor-panel-data.ts';
 import {LiveInputCoordinator} from '../../apps/web-react/src/live-input-coordinator.ts';
 
 test('panel lookups detach once per published editor and read the new one when an earlier queued field runs',()=>{
@@ -115,4 +115,30 @@ test('active composition keeps a stable panel, interrupted composition can be re
   inputs.close('focus');
   assert.equal(inputs.advancing(next,true),false);
   assert.deepEqual(inputs.pending('s'),[next]);
+});
+
+test('layer directory groups displays in authored order without rescanning other layers',()=>{
+  const layers=['hidden','current','empty',...Array.from({length:100},(_,i)=>'other'+i)].map(id=>({id,visible:id==='current'}));
+  let reads=0;
+  const entry=(id,owner,fields)=>Object.freeze({id,get layerId(){reads++;return owner;},...fields});
+  const nodeDisplays=['current','hidden','current','missing'].map((owner,i)=>entry('d'+i,owner,{entityId:'shared'}));
+  const relationDisplays=['hidden','missing','current','hidden'].map((owner,i)=>entry('r'+i,owner,{relationId:'line'}));
+  const config={layers,nodeDisplays,relationDisplays};
+  const groups=groupLayerDisplays(config);
+  assert.equal(reads,nodeDisplays.length+relationDisplays.length);
+  assert.deepEqual([...groups.keys()],layers.map(l=>l.id));
+  assert.deepEqual(groups.get('current').nodes.map(n=>n.id),['d0','d2']);
+  assert.deepEqual(groups.get('hidden').relations.map(n=>n.id),['r0','r3']);
+  assert.deepEqual(groups.get('empty'),{nodes:[],relations:[]});
+  assert.equal(groupLayerDisplays(undefined).size,0);
+  const next={...config,layers:[...layers].reverse(),nodeDisplays:[...nodeDisplays].reverse().slice(1),
+    relationDisplays:[{...relationDisplays[0],layerId:'current'},...relationDisplays.slice(2)]};
+  for(const view of [config,next]){
+    const expected=new Map(view.layers.map(({id})=>[id,{
+      nodes:view.nodeDisplays.filter(n=>n.layerId===id),
+      relations:view.relationDisplays.filter(r=>r.layerId===id),
+    }]));
+    assert.deepEqual(groupLayerDisplays(view),expected);
+  }
+  assert.deepEqual(groups.get('hidden').relations.map(n=>n.id),['r0','r3']);
 });

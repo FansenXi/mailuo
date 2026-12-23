@@ -1,4 +1,4 @@
-import {displayLabels} from '../../editor-panel-data';
+import {displayLabels, groupLayerDisplays} from '../../editor-panel-data';
 import {useMemo} from 'react';
 import type {AuthoredViewNodeDisplay} from '../../../../../packages/core-model/src/index.js';
 import {sameValue} from '../../../../../packages/workspace-commands/src/value-equality.js';
@@ -40,39 +40,24 @@ export function useContents({
     () => displayLabels(authoredConfig?.nodeDisplays ?? [], (id) => referenceRecordNames.get(id) ?? '未命名节点'),
     [authoredConfig, referenceRecordNames],
   );
-  const layerContents = useMemo(
-    () =>
-      new Map<string, AuthoringLayerContent>(
-        (authoredConfig?.layers ?? []).map((layer) => [
-          layer.id,
-          {
-            nodes: (authoredConfig?.nodeDisplays ?? [])
-              .filter((item) => item.layerId === layer.id)
-              .map((item) => ({
-                id: item.id,
-                label: nodeLabels.get(item.id)!,
-              })),
-            relations: disambiguateOptions(
-              (authoredConfig?.relationDisplays ?? [])
-                .filter((item) => item.layerId === layer.id)
-                .map((item) => {
-                  const rel = snapshot?.relations.get(item.relationId);
-                  const name = rel && previewReading && referenceText(rel.fields[ws?.presentation.fieldRoles.label ?? 'name']);
-                  return {
-                    id: item.id,
-                    label: name || relationName(item.relationId),
-                    context: item.branches
-                      .map((b) => referenceRecordNames.get(b.participantId))
-                      .filter(Boolean)
-                      .join('、'),
-                  };
-                }),
-            ),
-          },
-        ]),
-      ),
-    [authoredConfig, nodeLabels, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames],
-  );
+  const groups = useMemo(() => groupLayerDisplays(authoredConfig), [authoredConfig]);
+  const layerContents = useMemo(() => {
+    const contents = new Map<string, AuthoringLayerContent>();
+    for (const [id, layer] of groups) {
+      const nodes = layer.nodes.map((item) => ({id: item.id, label: nodeLabels.get(item.id)!}));
+      const relations = layer.relations.map((item) => {
+        const rel = snapshot?.relations.get(item.relationId);
+        const name = rel && previewReading && referenceText(rel.fields[ws?.presentation.fieldRoles.label ?? 'name']);
+        return {
+          id: item.id,
+          label: name || relationName(item.relationId),
+          context: item.branches.map((b) => referenceRecordNames.get(b.participantId)).filter(Boolean).join('、'),
+        };
+      });
+      contents.set(id, {nodes, relations: disambiguateOptions(relations)});
+    }
+    return contents;
+  }, [groups, nodeLabels, snapshot, !!previewReading, ws?.presentation, relationTypes, referenceRecordNames]);
   const layerRelationSummary = useMemo(() => {
     if (!authoringLayer || !sceneGraph) return;
     // Branches of the same display (including multiple semantics) count together.
