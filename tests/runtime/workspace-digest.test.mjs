@@ -91,3 +91,17 @@ test('a bad receipt hash repairs by one authoritative read and never accepts the
   assert.deepEqual(reply.workspace,repair);
   assert.equal(body.consume(reply).text,JSON.stringify(repair));
 });
+
+test('worker bytes match a fresh serialization across chunk boundaries, splices and key order changes',async()=>{
+  const {createWorkspaceByteBlocks}=await import('../../apps/web-react/src/workspace-byte-blocks.ts');
+  const rows=Array.from({length:385},(_,id)=>({id,fields:{name:'𠮷🌊'+id,escaped:'\n"\\\ud800'},tags:[null,true,1e-9]}));
+  const encoder=createWorkspaceByteBlocks();
+  const raw={records:rows,views:[{config:{nested:rows.slice(0,256)}}],ext:JSON.parse('{"__proto__":"原值","2":12,"1":-0}')};
+  encoder.prime(raw);
+  for(const change of [
+    raw,{...raw,records:rows.slice(0,128)}, {...raw,records:rows.slice(0,127)},
+    {...raw,records:rows.toSpliced(128,1,{fields:rows[128].fields,id:128,tags:rows[128].tags})},
+    {...raw,records:rows.toSpliced(126,7)}, {...raw,records:rows.toReversed()},
+    {views:raw.views,records:rows,ext:raw.ext},raw,
+  ])assert.deepEqual(encoder.encode(change),new TextEncoder().encode(JSON.stringify(change)));
+});
