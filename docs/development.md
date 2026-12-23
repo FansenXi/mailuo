@@ -116,6 +116,8 @@ node --expose-gc tests/browser/scale/kernel.mjs . 3000 10 chain 0
 
 [连续输入](../tests/browser/scale/continuation.mjs)从首页打开项目，连续输入六个字，再依次点击三个落点、命名并按回车。每个事件都要等编辑控件可用，再记录浏览器处理下一项任务或真实输入的较早时间。最后一次计时完成后再请求截图，最终下载副本核对名称、位置和关系。该指标与画布完成更新、历史落盘分别统计。
 
+出现延迟峰值时，可用同一流程单独采样。将环境变量 `MAILUO_TRACE_CPU` 设为 `1`，输出的 CPU 采样与事件通过 `navigationStart` 对齐。采样时间以微秒计，除以 1,000 后减去 `navigationStart × 1,000`，即可与输入时间比较。`marks` 记录事件生成和分发时间，`frames` 记录长动画帧，`resources` 记录提交路径尾段、请求开始、响应开始和结束、字节数。可另设 `MAILUO_TRACE_SLOWDOWN=4` 观察较慢 CPU 上的调用链。采样和降速的结果不能混入常规性能对比。
+
 [图层目录验收](../tests/browser/scale/last-layer.mjs)从首页打开多层项目，用滚轮到达末层，核对菜单位置、Esc 关闭后的焦点、展开内容和滚回首层后的点击目标。
 
 [服务端矩阵](../tests/browser/scale/kernel.mjs)依次接收构建目录、总记录数、当前层节点数、连线形态和预写入的历史长度。每组独立启动进程。固定其余变量后，分别改变以下条件。

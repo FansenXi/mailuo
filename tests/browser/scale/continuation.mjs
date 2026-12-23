@@ -14,6 +14,21 @@ await mkdir(out,{recursive:true});
 const writes=[],errors=[];
 const info={size:+n,visible:+v,shape,writes,errors};
 let browser,page,server;
+// Only profile diagnostic runs. Retain timing and target classes, never text
+// or service tokens. The normal performance matrix keeps the same observer.
+function observeCosts(){
+  const marks=window.marks=[],frames=window.framesSeen=[];
+  for(const kind of ['pointerdown','pointerup','click','focusin','keydown','input']){
+    document.addEventListener(kind,event=>{
+      if(event.isTrusted)marks.push([kind,event.timeStamp,performance.now(),event.target.tagName,event.target.className?.toString().slice(0,45)]);
+    },true);
+  }
+  if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+    new PerformanceObserver(list=>{
+      for(const frame of list.getEntries())frames.push(frame.toJSON());
+    }).observe({type:'long-animation-frame'});
+  }
+}
 function observe(){
   const times=window.trace=[];
   const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
@@ -98,7 +113,20 @@ try{
   await field.click();await field.press('Control+a');
   await page.evaluate(observe);
   const profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
-  if(profiler){await profiler.send('Profiler.enable');await profiler.send('Profiler.start');}
+  if(profiler){
+    await page.evaluate(observeCosts);
+    await profiler.send('Performance.enable');
+    await profiler.send('Profiler.enable');
+    await profiler.send('Profiler.setSamplingInterval',{interval:1000});
+    const {metrics}=await profiler.send('Performance.getMetrics');
+    info.navigationStart=metrics.find(m=>m.name==='NavigationStart').value;
+    const rate=Number(process.env.MAILUO_TRACE_SLOWDOWN??1);
+    if(rate>1){
+      info.rate=rate;
+      await profiler.send('Emulation.setCPUThrottlingRate',{rate});
+    }
+    await profiler.send('Profiler.start');
+  }
   const text='记录不断更新';
   for(const ch of text)await page.keyboard.insertText(ch);
   assert.equal(await field.inputValue(),text);
@@ -143,6 +171,11 @@ try{
   if(profiler){
     const {profile}=await profiler.send('Profiler.stop');
     await writeFile(join(out,'browser.cpuprofile'),JSON.stringify(profile));
+    Object.assign(info,await page.evaluate(()=>({
+      marks:window.marks,frames:window.framesSeen,
+      resources:performance.getEntriesByType('resource').filter(e=>e.name.includes('/commit'))
+        .map(e=>[e.name.split('/').at(-1),e.startTime,e.responseStart,e.responseEnd,e.encodedBodySize]),
+    })));
   }
   const trace=await page.evaluate(()=>window.trace);
   for(const [key,count] of [['input',text.length],['place',names.length],['continue',names.length]]){
