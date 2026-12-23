@@ -39,7 +39,7 @@ const suites = new Map([
   ]],
   ['space', [
     'pyramidwheel', 'spacewheel', 'pyramidedit', 'opticalreading', 'sharedmarksmove',
-    'camerareturn', 'selectdrag', 'readfocusreturn', 'directselect', 'linkstability',
+    'camerareturn', 'selectdrag', 'readfocusreturn', 'directselect', 'linkstability', 'stablescene',
   ]],
 ]);
 const narrow = new Set(['outlinereuse', 'agentreview', 'readingexport']);
