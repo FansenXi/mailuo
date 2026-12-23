@@ -1,3 +1,4 @@
+import type {LayoutBuffer} from './canvas-layout-buffer.js';
 import type {AuthoredDisplayLayout,Position} from '../../../packages/layout-engine/src/index.js';
 import type {AuthoredLayoutTask} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {yieldCanvasTask} from './canvas-schedule.js';
@@ -77,7 +78,20 @@ export function applyTaskChanges(a:AuthoredLayoutTask,b:ReturnType<typeof taskCh
 // Reuse map entries by key, independently of their order. Inserting a
 // record before a large group of hubs must not resend the hubs.
 function mapChanges<T>(a:ReadonlyMap<string,T>,b:ReadonlyMap<string,T>,equal:(x:T,y:T)=>boolean){
-  const order=span([...a.keys()],[...b.keys()],(x,y)=>x===y);
+  if(a===b)return;
+  // Most rows share their key and ordinal. Allocate key arrays only for
+  // a mismatched tail (for example inserting a record before the hubs).
+  const left=a.keys(),right=b.keys();
+  let order:Span<string>|undefined;
+  for(let start=0;;start++){
+    const x=left.next(),y=right.next();
+    if(x.done&&y.done)break;
+    if(x.value===y.value)continue;
+    const before=x.done?[]:[x.value,...left],after=y.done?[]:[y.value,...right];
+    const tail=span(before,after,(u,v)=>u===v)!;
+    order={...tail,start};
+    break;
+  }
   const changed=new Map<string,T>();
   for(const [id,value] of b){
     const prior=a.get(id);
@@ -94,14 +108,26 @@ export function layoutChanges(a:AuthoredDisplayLayout,b:AuthoredDisplayLayout){
 async function updateMap<T>(a:ReadonlyMap<string,T>,delta:ReturnType<typeof mapChanges<T>>){
   if(!delta)return a;
   const {order,changed}=delta;
-  const keys=order?apply([...a.keys()],order):a.keys();
   const out=new Map<string,T>();
-  let started=performance.now();
-  for(const id of keys){
-    const value=changed.get(id)??a.get(id);
-    if(value===undefined)throw Error('排布坐标基线不匹配');
-    out.set(id,value);
-    if((out.size&2047)===0&&performance.now()-started>=5){
+  let started=performance.now(),index=0;
+  const rows=a.entries();
+  while(true){
+    if(order&&index===order.start){
+      for(const id of order.insert){
+        const value=changed.get(id)??a.get(id);
+        if(value===undefined)throw Error('排布坐标基线不匹配');
+        out.set(id,value);
+        if((out.size&2047)===0&&performance.now()-started>=5){
+          await yieldCanvasTask();
+          started=performance.now();
+        }
+      }
+    }
+    const entry=rows.next();
+    if(entry.done)break;
+    const [id,value]=entry.value;
+    if(!order||index<order.start||index>=order.start+order.remove)out.set(id,changed.get(id)??value);
+    if((++index&2047)===0&&performance.now()-started>=5){
       await yieldCanvasTask();
       started=performance.now();
     }
@@ -115,6 +141,6 @@ export async function applyLayoutChanges(base:AuthoredDisplayLayout,delta:Return
 }
 
 export type LayoutRequest={id:number;task:AuthoredLayoutTask}|{id:number;from:number;changes:ReturnType<typeof taskChanges>};
-export type LayoutResponse={id:number;layout:AuthoredDisplayLayout}|{id:number;error:string}|
+export type LayoutResponse={id:number;buffer:LayoutBuffer}|{id:number;layout:AuthoredDisplayLayout}|{id:number;error:string}|
   {id:number;from:number;changes:ReturnType<typeof layoutChanges>};
 export type LayoutBase={id:number;task:AuthoredLayoutTask;layout:AuthoredDisplayLayout};

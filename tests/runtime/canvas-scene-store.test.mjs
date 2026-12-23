@@ -321,3 +321,30 @@ test('a retired scene stops inside capture, the winning projection uses private 
   assert.deepEqual(step.value.plan.registry.projection,expected.registry.projection);
   assert.deepEqual(await step.value.plan.layout(),await expected.layout());
 });
+
+test('full worker transfers preserve the exact order, precision and independent solver baseline',async()=>{
+  const result=await build({entryPoints:['apps/web-react/src/canvas-layout-buffer.ts'],bundle:true,
+    platform:'node',format:'esm',write:false});
+  const {packLayout,unpackLayout}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
+  const {store,jobs}=harness();
+  store.request(await input(),{});await until(()=>jobs.length>0);
+  const task=wire.compactTask(jobs[0].task);
+  task.graph.nodes.reverse();
+  task.config.nodeDisplays[0].position={x:-0,y:1.23456789012345};
+  const solved=await api.solveAuthoredLayout(task);
+  const original=structuredClone(solved);
+  const buffer=packLayout(task,solved);
+  const incoming=structuredClone(buffer,{transfer:[buffer.points.buffer,buffer.renderOrder.buffer]});
+  assert.equal(buffer.points.byteLength,0);
+  assert.deepEqual(solved,original);
+  const delivered=await unpackLayout(task,incoming);
+  assert.deepEqual(delivered,original);
+  for(const field of ['nodePositions','positionsByRenderId','hubMembers'])
+    assert.deepEqual([...delivered[field]],[...original[field]]);
+  incoming.renderOrder[1]=incoming.renderOrder[0];
+  await assert.rejects(unpackLayout(task,incoming),/重复/);
+  await assert.rejects(unpackLayout(task,{...incoming,points:new Float64Array(2)}),/数量/);
+  solved.hubMembers.clear();
+  assert.equal(packLayout(task,solved),undefined);
+  store.reset();
+});

@@ -1,3 +1,4 @@
+import {unpackLayout} from './canvas-layout-buffer.js';
 import type {AuthoredDisplayLayout} from '../../../packages/layout-engine/src/authored-layout.js';
 import {authoredLayoutKey,sameLayoutInputs,type LayoutIdentity,type AuthoredLayoutTask} from '../../../packages/spatial-engine/src/authored-layout-task.js';
 import {planAuthoredLayerSettings} from '../../../packages/view-engine/src/authored-layer-layout.js';
@@ -112,7 +113,8 @@ export class CanvasLayoutChannel {
     if('error' in data)current.reject(new Error(data.error));
     else try{
       if('from' in data&&(!this.base||this.base.id!==data.from)){this.close();return;}
-      const layout='layout' in data?data.layout:await applyLayoutChanges(this.base!.layout,data.changes);
+      const layout='layout' in data?data.layout:'buffer' in data?await unpackLayout(current.input!,data.buffer):
+        await applyLayoutChanges(this.base!.layout,data.changes);
       if(this.active!==current)return;
       this.base=current.incremental?{id:data.id,task:current.input!,layout}:undefined;
       current.resolve(layout);
