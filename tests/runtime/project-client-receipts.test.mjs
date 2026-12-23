@@ -149,3 +149,20 @@ test('the exchange exposes a detached plan only after transport and only to the 
   assert.equal(submittedPlan(exchange,client,path,unknown),unknown);
   assert.equal(client.pending(),undefined);
 });
+
+test('departure retains the pending writer and cannot remove a newer client identity',t=>{
+  const {client,storage,key,sent,record}=fixture(t);
+  const identity='mailuo.service-client.v1:'+client.sessionId;
+  storage.set(identity,client.clientId);
+  const pending=JSON.stringify(record('commit'));
+  storage.set(key,pending);
+  client.disconnect();
+  assert.equal(sent.length,0);
+  assert.equal(storage.get(identity),client.clientId);
+  assert.equal(storage.get(key),pending);
+  storage.delete(key);
+  storage.set(identity,'newer-client');
+  client.disconnect();
+  assert.equal(sent.length,1);
+  assert.equal(storage.get(identity),'newer-client');
+});

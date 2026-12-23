@@ -285,6 +285,7 @@ export function useOpenProject({
         if (remoteId) {
           const {client, snapshot} = await ProjectClient.resume(remoteId);
           if (active) await adoptRemoteProject(client, snapshot, snapshot.name, 'resume');
+          else client.disconnect();
           return;
         }
         throw Error('项目会话不可用，请从首页打开项目文件或新建项目。');

@@ -205,7 +205,10 @@ export class ProjectService {
   }
   async bindRemote(client:ProjectClient,snapshot:RemoteProjectSnapshot,name:string,expected?:ProjectChoice):Promise<Workspace>{
     const reader=createProjectWorkspaceReader({immutableViews:true});
-    const {snapshot:captured,workspace:parsed}=await reader.open(snapshot);
+    const {snapshot:captured,workspace:parsed}=await reader.open(snapshot).catch(error=>{
+      if(this.#remote?.client!==client)client.disconnect?.();
+      throw error;
+    });
     const workspace=captured.defaultViewId?selectWorkspaceView(parsed,captured.defaultViewId):parsed;
     // Decoding can yield long enough for the user to enter more text. Do
     // the final check immediately before replacing this session's binding.

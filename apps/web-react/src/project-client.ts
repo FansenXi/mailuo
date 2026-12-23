@@ -163,7 +163,7 @@ export class ProjectClient {
       const client=new ProjectClient(token,sessionId,previous,true),response=await client.request('snapshot');
       if(response.ok){const snapshot=await this.value<RemoteProjectSnapshot>(response);return {client,snapshot:{...snapshot,sessionId,clientId:previous}};}
       const failure=await response.json();
-      if(response.status!==400||typeof failure?.error!=='string'||!failure.error.includes('项目客户端不存在'))throw Error(typeof failure?.error==='string'?failure.error:'无法连接项目会话');
+      if(response.status!==400||typeof failure?.error!=='string'||!/项目(客户端|会话)不存在/.test(failure.error))throw Error(typeof failure?.error==='string'?failure.error:'无法连接项目会话');
     }
     const response=await this.send(token,`/api/sessions/${encodeURIComponent(sessionId)}/clients`,{method:'POST'});
     const snapshot=await this.value<RemoteProjectConnection>(response);
