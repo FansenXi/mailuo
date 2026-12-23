@@ -32,7 +32,9 @@ function changes(before:PortablePackV3,after:PortablePackV3){
   const relations=rows(before.relations,after.relations);
   const sources=rows(before.sources,after.sources);
   const schema=before.schema!==after.schema;
-  return {records,relations,sources,schema,
+  const preservesTypes=!schema||[rows(before.schema.recordTypes,after.schema.recordTypes),
+    rows(before.schema.relationTypes,after.schema.relationTypes)].every(r=>r.kind==='append'||r.kind==='unchanged');
+  return {records,relations,sources,schema,preservesTypes,
     graphUnchanged:!schema&&records===unchanged&&relations===unchanged&&sources===unchanged};
 }
 type GraphChanges=ReturnType<typeof changes>;
@@ -56,7 +58,7 @@ export function publicationChanges(prior:Workspace,current:Workspace){
   // Only additive edits to an unchanged coordinate system can keep the
   // old pick surface interactive. A deleted/rebound display may never hit.
   const additive=(r:Rows)=>r.kind==='unchanged'||r.kind==='append';
-  const stableTargets=!graph.schema&&layers===unchanged&&[nodes,lines,graph.records,graph.relations,graph.sources].every(additive);
+  const stableTargets=graph.preservesTypes&&layers===unchanged&&[nodes,lines,graph.records,graph.relations,graph.sources].every(additive);
   return {...graph,nodes,lines,layers,stableTargets};
 }
 export type PublicationChanges=ReturnType<typeof publicationChanges>;

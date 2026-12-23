@@ -10,16 +10,6 @@ import {authoredLayerLayoutMode} from '../../../packages/view-engine/src/authore
 import type {AuthoredViewNodeDisplay} from '../../../packages/core-model/src/index.js';
 import type {ProjectPositionOffsetIntent} from './project-edit-contracts';
 
-// A changed collection needs a fresh graph. Structural sharing from a
-// verified delta is a cheap filter only, never the equality proof.
-export function graphCandidate(current: Workspace, base: RemoteProjectSnapshot, next: RemoteProjectSnapshot) {
-  const a = base.workspace,
-    b = next.workspace;
-  return a.records === b.records && a.relations === b.relations && a.sources === b.sources && a.schema === b.schema
-    ? current
-    : undefined;
-}
-
 // This preflight reads only the existing projection and selected nodes. The
 // authority repeats all planning and decides whether a direct edit is legal.
 export function matchesPositionSnapshot(workspace: Workspace, snapshot: RemoteProjectSnapshot): boolean {

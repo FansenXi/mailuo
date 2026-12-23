@@ -49,7 +49,7 @@ import {
   recoveryVerifier, verifyDirectLayerEdit, verifyDirectPositionOffset, verifyDirectSourceCreation,
   verifyDirectRecordCreation, verifyDirectCanvasNode, verifyDirectCanvasLink,
 } from './project-edit-verification';
-import {graphCandidate, matchesPositionSnapshot, directPositionTargets, matchesSnapshot} from './project-edit-baseline';
+import {matchesPositionSnapshot, directPositionTargets, matchesSnapshot} from './project-edit-baseline';
 import {DirectPlans, reviewedIntent} from './project-edit-plans';
 
 export type {
@@ -278,7 +278,7 @@ export class ProjectService {
       const frame=host.pendingInputFrame?.();
       if(frame)await frame;
       if(this.#remote!==remote)throw Error('项目会话已变化');
-      const projection=await remote.reader.consume(result,encoded,graphCandidate(current,snapshot,result));
+      const projection=await remote.reader.consume(result,encoded,current);
       const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');
       if(submission.kind==='plan')submission.verify?.(workspace);

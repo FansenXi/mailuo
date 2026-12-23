@@ -52,6 +52,9 @@ export function useScene({
   const projection = useMemo(() => {
     if (!snapshot) return null;
     if (authoredGraph) return authoredGraph;
+    // Preserve the mounted canvas during a geometry handoff. Building a
+    // full adjacency graph here would synchronously project hidden layers.
+    if (authoredConfig) return {nodes:[],edges:[],level:'overview',hiddenCount:snapshot.records.size};
     const options = {zoom, focusIds: [selected], expandedIds: new Set<string>(), viewport: {width: 1200, height: 750}, filters: {}};
     const activeProjector = reveal ? previewProjector : projector;
     let graph: GraphProjection;
@@ -100,7 +103,7 @@ export function useScene({
     scopedSection,
     activeContextView,
     ws?.view.semanticProjection,
-    authoredGraph,
+    authoredGraph, authoredConfig,
   ]);
   const needsInitialLayer = layerEditorOpen && authoredView?.status === 'absent' && !!projection;
   useEffect(() => {

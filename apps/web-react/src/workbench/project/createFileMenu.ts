@@ -18,11 +18,11 @@ export function createFileMenu({
   creation: {canvasCreateDraft},
   clipboard: {copyPanelOpen},
   catalogLabels: {empty},
-  authoredScene: {spatialProjectionPending},
+  authoredScene: {spatialProjectionPending,versionedCanvas},
   draftStatus: {historyDraftBlocked},
   history: {canPanelUndo, canPanelRedo, projectService},
 }: Inputs) {
-  const exportDisabled = !ws || empty || !spatialReady || spatialProjectionPending || projectPreparing;
+  const exportDisabled = !ws || empty || !spatialReady || spatialProjectionPending || versionedCanvas.refreshing || projectPreparing;
   function exportCanvas(framing: 'viewport' | 'content') {
     const canvas = spatialControls.current;
     if (!canvas) {

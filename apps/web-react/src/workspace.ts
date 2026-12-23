@@ -238,7 +238,7 @@ function publishProjectWorkspace(workspace:Workspace,prior?:Workspace):Workspace
     const change=first&&next&&trackPublication(prior!,first.document,workspace,next.document);
     if(change?.graphUnchanged)return {...workspace,editor:previous};
     const before=projectionData.get(previous),after=projectionData.get(workspace.editor)!;
-    if(before&&before.snapshot.revision===after.snapshot.revision&&sameOrderedJson(before.schema,after.schema)&&
+    if(!change&&before&&before.snapshot.revision===after.snapshot.revision&&sameOrderedJson(before.schema,after.schema)&&
       sameRows(before.snapshot.records,after.snapshot.records)&&sameRows(before.snapshot.relations,after.snapshot.relations)&&
       sameRows(before.snapshot.sources,after.snapshot.sources))return {...workspace,editor:previous};
   }
