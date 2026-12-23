@@ -66,6 +66,8 @@ export function mergeLiveInput(base:unknown,desired:unknown,current:unknown,equa
  * ProjectService remains responsible for request identity, receipts and writes.
  */
 export class LiveInputCoordinator {
+  readonly #beforeLatest?:()=>Promise<void>;
+  constructor(beforeLatest?:()=>Promise<void>){this.#beforeLatest=beforeLatest;}
   #sequence=0;
   #latest=new Map<string,Entry>();
   #earlier=new Map<number,Entry>();
@@ -96,7 +98,7 @@ export class LiveInputCoordinator {
       this.settle(previous.receipt,'applied');
       for(const waiter of previous.waiters.splice(0))waiter.resolve();
     }
-    const completion=this.schedule(receipt,execute,onError);
+    const completion=this.#schedule(receipt,execute,onError,replaceable);
     const job=this.#scheduled.get(receipt.sequence);
     if(replaceable&&job&&(job.state==='ready'||job.state==='running')){
       job.replaceable=true;job.follows=follows;
@@ -106,6 +108,9 @@ export class LiveInputCoordinator {
 
   /** Execute accepted, valid intents in sequence. An uncertain publication pauses its session. */
   schedule(receipt:LiveInputReceipt,execute:()=>Promise<void>,onError?:(error:unknown)=>void):Promise<void>{
+    return this.#schedule(receipt,execute,onError,false);
+  }
+  #schedule(receipt:LiveInputReceipt,execute:()=>Promise<void>,onError:((error:unknown)=>void)|undefined,coalesce:boolean){
     let job=this.#scheduled.get(receipt.sequence);
     if(!job){
       const key=LiveInputCoordinator.key(receipt.target);
@@ -124,7 +129,7 @@ export class LiveInputCoordinator {
     const blocker=this.#blockedBy(job);
     if(blocker)return Promise.reject(this.#earlierError(blocker));
     const result=new Promise<void>((resolve,reject)=>job.waiters.push({resolve,reject}));
-    this.#startPump();return result;
+    this.#startPump(coalesce);return result;
   }
   #blockedBy(job:ScheduledInput){
     for(const old of this.#scheduled.values()){
@@ -177,11 +182,15 @@ export class LiveInputCoordinator {
       }
     }
   }
-  #startPump():void{
+  #startPump(coalesce=false):void{
     if(this.#pumping)return;
     this.#pumping=true;
     this.#idle=(async()=>{
       try{
+        // Register immediately, but let adjacent absolute values in the
+        // same frame replace even the first unstarted write. Re-read the
+        // queue after yielding: a newer value or a recovery may own it now.
+        if(coalesce&&this.#beforeLatest)await this.#beforeLatest().catch(()=>{});
         for(let job=this.#nextReady();job;job=this.#nextReady()){
           job.state='running';
           try{

@@ -53,7 +53,7 @@ export function CanvasNodeNameEditor({anchor,onCommit,onCancel,onCommitted,pendi
     return ()=>observer.disconnect();
   },[anchor,hidden,active]);
   const inFlight=useRef(false),completed=useRef(false),composing=useRef(false);
-  useEffect(()=>{if(active)inputRef.current?.focus();},[active]);
+  useLayoutEffect(()=>{if(active)inputRef.current?.focus({preventScroll:true});},[active]);
   useEffect(()=>{if(error&&!busy)inputRef.current?.focus();},[error,busy]);
   useEffect(()=>{if(!pendingOutcome&&!confirmed&&uncertain){setError('');setUncertain(false);}},[pendingOutcome,confirmed,uncertain]);
   async function submit(event:FormEvent<HTMLFormElement>){

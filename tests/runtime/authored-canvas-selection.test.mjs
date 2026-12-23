@@ -16,7 +16,7 @@ const bundle=await build({bundle:true,platform:'browser',write:false,format:'iif
   });
   api.onLoad({filter:/spatial-engine[\\/]src[\\/]authored-layout-task\.ts$/},async({path})=>{
    const source=await readFile(path,'utf8');
-   const layout=/const layoutNow=\(\)=>\{/g;
+   const layout=/const layoutNow=\([^)]*\)=>\{/g;
    assert.equal(source.match(layout)?.length,1);
    return {loader:'ts',contents:source.replace(layout,'$&globalThis.placements++;')};
   });

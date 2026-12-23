@@ -233,3 +233,27 @@ test('a different focus stays blocked by a failed write and reports the original
   assert.equal(input.canRetryScheduled(first),true);
   assert.equal(input.canRetryScheduled(second),false);
 });
+
+test('the first queued field write coalesces within a frame and navigation waits for the final receipt',async()=>{
+  const frame=Promise.withResolvers(),inputs=new LiveInputCoordinator(()=>frame.promise);
+  const events=[],jobs=[],field=target('page','record','name');
+  for(const value of ['a','ab','abc']){
+    const receipt=inputs.accept(field,'typing',value);
+    jobs.push(inputs.scheduleLatest(receipt,async()=>{
+      events.push(value);
+      inputs.settle(receipt,'applied');
+    }));
+  }
+  inputs.close('typing');
+  const follow=inputs.accept(field,'next','second');
+  jobs.push(inputs.schedule(follow,async()=>{events.push('second');inputs.settle(follow,'applied');}));
+  const idle=inputs.idle().then(()=>events.push('idle'));
+  await Promise.resolve();
+  assert.deepEqual(events,[]);
+  assert.equal(inputs.hasUnprocessed('page'),true);
+  frame.resolve();
+  await Promise.all([...jobs,idle]);
+  assert.deepEqual(events,['abc','second','idle']);
+  assert.equal(inputs.hasUnprocessed('page'),false);
+  assert.deepEqual(inputs.pending('page'),[]);
+});

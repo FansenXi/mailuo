@@ -94,6 +94,9 @@ export function createNodeCreation({
     let renderId: string;
     const execute = async () => {
       if (!input) await prior;
+      // The queue already owns the receipt. A passive React effect may run
+      // inside Enter's event task, so release it before preparing geometry.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
       const current = latestWorkspace.current;
       if (
         !draft ||

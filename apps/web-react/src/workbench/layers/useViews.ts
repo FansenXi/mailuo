@@ -1,3 +1,4 @@
+import {hasFrozenJsonProof} from '../../../../../packages/core-model/src/json-data.js';
 import {useEffect, useMemo, useState} from 'react';
 import {readExchange} from '../../workspace';
 import {readingViews} from '../../reading-views';
@@ -26,7 +27,12 @@ export function useViews({
   dock: {restoredPinsSession, editors},
   searchForm: {lookupOrigin, setPendingSearchEnter},
 }: Inputs) {
-  const authoredView = useMemo(() => (ws ? inspectAuthoredDisplay(ws.view) : undefined), [ws?.view]);
+  const authoredView = useMemo(() => {
+    if (!ws) return;
+    const config = readAuthoredDisplay(ws.view);
+    if (config && hasFrozenJsonProof(config)) return {status: 'authored' as const, config};
+    return inspectAuthoredDisplay(ws.view);
+  }, [ws?.view]);
   const authoredConfig = authoredView?.status === 'authored' ? authoredView.config : undefined;
   const authoringLayer =
     authoredConfig?.layers.find((layer) => layer.id === authoringLayerId) ??

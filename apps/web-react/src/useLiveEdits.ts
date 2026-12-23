@@ -1,8 +1,18 @@
 import {useRef,useState} from 'react';
 import {EntityInputChannel,PositionInputChannel,LiveInputCoordinator,type LiveInputReceipt} from './live-input-coordinator';
 
+// One frame at most for a burst of keystrokes. Hidden tabs can suspend
+// animation frames, so navigation must also have a timer-backed flush.
+function nextInputFrame(){
+  return new Promise<void>(resolve=>{
+    if(document.hidden){resolve();return;}
+    const frame=requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+    const timer=setTimeout(()=>{cancelAnimationFrame(frame);resolve();},32);
+  });
+}
+
 function createChannels(){
-  const liveInputs=new LiveInputCoordinator();
+  const liveInputs=new LiveInputCoordinator(nextInputFrame);
   return {
     liveInputs,
     invalidSearchBatchValues:new EntityInputChannel(liveInputs,'batch-field'),
