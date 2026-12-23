@@ -401,3 +401,30 @@ test('a paused projection copies its own validated revision when a later one fin
   assert.deepEqual(await first,await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(base));
   assert.deepEqual(await read(next),await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(next));
 });
+
+test('large reads can interleave inside row checks without sharing an unfinished registry',async()=>{
+  const {createFrozenWorkspaceProjectionReaderV3}=await import('../../dist/package-io/src/index.js');
+  const read=createFrozenWorkspaceProjectionReaderV3({immutableViews:true});
+  const base=freezeData(fresh()),row=base.records[0];
+  const records=[...base.records,...Array.from({length:2200},(_,i)=>({...row,id:'copy-'+i}))];
+  const pins=base.views[0].authoredDisplay.nodeDisplays;
+  const nodes=[...pins,...records.slice(base.records.length).map(r=>({...pins[0],id:'pin-'+r.id,entityId:r.id}))];
+  const withNodes=nodeDisplays=>freezeData({...base,records,views:[
+    {...base.views[0],authoredDisplay:{...base.views[0].authoredDisplay,nodeDisplays}},...base.views.slice(1)]});
+  const next=withNodes(nodes),bad=withNodes([...nodes,nodes[0]]);
+  await read(base);
+  let steps=0;
+  const paused=Promise.withResolvers(),resume=Promise.withResolvers();
+  const first=read(next,()=>{if(++steps===3){paused.resolve();return resume.promise;}});
+  await Promise.race([paused.promise,first.then(()=>assert.fail('no in-loop pause'))]);
+  const alternate=freezeData({...base,schema:{...base.schema,recordTypes:[...base.schema.recordTypes,
+    {id:'alternate',version:1,label:'另一种',fields:[]}]}});
+  const other=await read(alternate);
+  other.snapshot.records.clear();
+  resume.resolve();
+  assert.deepEqual(await first,await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(next));
+  assert.ok(steps>6);
+  await assert.rejects(read(bad,async()=>{}),/duplicate/);
+  await assert.rejects(read(freezeData({...next,records:[...records,row]}),async()=>{}),/duplicate/);
+  assert.deepEqual(await read(next),await createFrozenWorkspaceProjectionReaderV3({immutableViews:true})(next));
+});

@@ -1,6 +1,7 @@
 ﻿import type {AuthoredDisplayConfig,ViewDefinition,ID} from '../../core-model/src/index.js';
+import {finish} from '../../core-model/src/work-steps.js';
 import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
-import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay,readAuthoredDisplay,introducedAuthoredDisplayIssues,isAuthoredDisplayMarker,
+import {AUTHORED_DISPLAY_KEY,checkAuthoredDisplay,checkAuthoredDisplaySteps,readAuthoredDisplay,introducedAuthoredDisplayIssues,isAuthoredDisplayMarker,
   moveAuthoredLayer,planAuthoredLayerRemoval,type AuthoredDisplayGraph} from './authored-display.js';
 import {AUTHORED_STYLES_KEY,checkAuthoredStyles,inspectAuthoredStyles,introducedAuthoredStyleIssues,isAuthoredStylesMarker} from './authored-styles.js';
 import {applyNodeDisplayMoves} from './node-display-move.js';
@@ -55,20 +56,25 @@ export function assertViewEditOperationOrder(operations:readonly ViewOp[]):void{
 }
 export interface ViewSession {format:'mailuo-view-session';version:1;current:ViewDefinition;past:ViewDefinition[];future:ViewDefinition[];history:ViewRevision[];revision:number;}
 const copy=<T>(value:T)=>structuredClone(value);
-function validateViewShape(view:ViewDefinition):void{
+function validateViewHeader(view:ViewDefinition):void{
   if(typeof view?.id!=='string'||!view.id.trim()||!view.positions||typeof view.positions!=='object'||Array.isArray(view.positions))throw Error('invalid view');
   for(const [id,p] of Object.entries(view.positions))if(!id||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error(`invalid position ${id}`);
-  if(Object.hasOwn(view,AUTHORED_DISPLAY_KEY))checkAuthoredDisplay(view[AUTHORED_DISPLAY_KEY]);
 }
 /** Validate a borrowed view in place. No reference escapes the check. */
 export function validateViewDefinition(view:ViewDefinition):void{
-  validateViewShape(view);
+  validateViewHeader(view);
+  if(Object.hasOwn(view,AUTHORED_DISPLAY_KEY))checkAuthoredDisplay(view[AUTHORED_DISPLAY_KEY]);
   inspectAuthoredStyles(view);
 }
 /** For an already cloned view or checked JSON only. All nested data is
  * cloneable, so validate the recognized style shape without copying it. */
 export function validateDetachedView(view:ViewDefinition):void{
-  validateViewShape(view);
+  finish(validateDetachedViewSteps(view));
+}
+
+export function* validateDetachedViewSteps(view:ViewDefinition){
+  validateViewHeader(view);
+  if(Object.hasOwn(view,AUTHORED_DISPLAY_KEY))yield* checkAuthoredDisplaySteps(view[AUTHORED_DISPLAY_KEY]);
   if(Object.hasOwn(view,AUTHORED_STYLES_KEY))checkAuthoredStyles(view[AUTHORED_STYLES_KEY]);
 }
 

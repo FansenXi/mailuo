@@ -1,3 +1,4 @@
+import {finish,type Work} from '../../core-model/src/work-steps.js';
 import {assertSemanticIds,hasAllSemantics} from '../../core-model/src/relation-semantics.js';
 import {hasFrozenJsonProof} from '../../core-model/src/json-data.js';
 import {checkTopicParents} from './topic-integrity.js';
@@ -54,8 +55,13 @@ const checkedNodeRows=new WeakSet<object>(),checkedLineRows=new WeakSet<object>(
 
 /** Only this exact marker is interpreted. Unknown or future values stay opaque. */
 export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConfig {
+  return finish(checkAuthoredDisplaySteps(value));
+}
+
+export function* checkAuthoredDisplaySteps(value:unknown):Work<boolean>{
   if(!isAuthoredDisplayMarker(value))return false;
   if(checkedDisplays.has(value))return true;
+  const immutable=hasFrozenJsonProof(value);
   const layers=array(value.layers,'authoredDisplay.layers');
   const nodeDisplays=array(value.nodeDisplays,'authoredDisplay.nodeDisplays');
   const relationDisplays=array(value.relationDisplays,'authoredDisplay.relationDisplays');
@@ -69,12 +75,14 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
     unique(layerIds,layer.id,'layer');
   });
   let hasParents=false;
-  if(!checkedNodes.has(nodeDisplays))nodeDisplays.forEach((raw,index)=>{
+  if(!checkedNodes.has(nodeDisplays))for(let index=0;index<nodeDisplays.length;index++){
+    if(index&&(index&511)===0)yield;
+    const raw=nodeDisplays[index];
     if(raw&&typeof raw==='object'&&checkedNodeRows.has(raw)){
       const node=raw as AuthoredDisplayConfig['nodeDisplays'][number];
       unique(nodeIds,node.id,'node display');
       if(node.mailuoParentDisplayId!==undefined)hasParents=true;
-      return;
+      continue;
     }
     const label=`authoredDisplay.nodeDisplays[${index}]`,node=fieldObject(raw,label);
     id(node.id,`${label}.id`);id(node.entityId,`${label}.entityId`);id(node.layerId,`${label}.layerId`);
@@ -95,12 +103,14 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
     if(hasFrozenJsonProof(raw))checkedNodeRows.add(node);
     // Legacy projects may contain a fixed flag before positions were materialized. Keep that state
     // readable so manual -> auto can ask for confirmation instead of silently deleting it.
-  });
+  }
   if(hasParents)checkTopicParents(nodeDisplays as AuthoredDisplayConfig['nodeDisplays']);
-  if(!checkedLines.has(relationDisplays))relationDisplays.forEach((raw,index)=>{
+  if(!checkedLines.has(relationDisplays))for(let index=0;index<relationDisplays.length;index++){
+    if(index&&(index&511)===0)yield;
+    const raw=relationDisplays[index];
     if(raw&&typeof raw==='object'&&checkedLineRows.has(raw)){
       unique(displayIds,(raw as {id:string}).id,'relation display');
-      return;
+      continue;
     }
     const label=`authoredDisplay.relationDisplays[${index}]`,display=fieldObject(raw,label);
     id(display.id,`${label}.id`);id(display.relationId,`${label}.relationId`);id(display.layerId,`${label}.layerId`);
@@ -115,7 +125,7 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       unique(branchIds,branch.id,`branch in ${display.id}`);
     });
     if(hasFrozenJsonProof(raw))checkedLineRows.add(display);
-  });
+  }
   if(value.transitions!==undefined){
     const transitionIds=new Set<string>();
     array(value.transitions,'authoredDisplay.transitions').forEach((raw,index)=>{
@@ -126,7 +136,7 @@ export function checkAuthoredDisplay(value:unknown):value is AuthoredDisplayConf
       unique(transitionIds,transition.id,'transition');
     });
   }
-  if(hasFrozenJsonProof(value)){
+  if(immutable){
     checkedDisplays.add(value);
     checkedLayers.add(layers);
     checkedNodes.add(nodeDisplays);

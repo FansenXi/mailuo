@@ -1,3 +1,4 @@
+import {finish,resume,type Checkpoint} from '../../core-model/src/work-steps.js';
 import {decodeBase64} from './base64.js';
 import {assertFrozenJsonData} from './json-data.js';
 import {preservesTypeDefinitions} from '../../core-model/src/schema-identity.js';
@@ -6,7 +7,7 @@ import type {GraphSnapshot,RecordEntity,RelationEntity,SourceEntity,DomainSchema
 import {SchemaRegistry} from '../../schema-engine/src/index.js';
 import {WorkspaceEditor,validateGraphFieldReferences,validateRowFieldReferences} from '../../command-engine/src/index.js';
 import {completeSemanticBindings} from '../../view-engine/src/semantic-display.js';
-import {AUTHORED_LAYER_DEPTH_KEY,diagnoseAuthoredDisplay,inspectAuthoredDisplay,inspectAuthoredLayerDepths,validateDetachedView,isAuthoredDisplayMarker} from '../../view-engine/src/index.js';
+import {AUTHORED_LAYER_DEPTH_KEY,diagnoseAuthoredDisplay,inspectAuthoredDisplay,inspectAuthoredLayerDepths,validateDetachedViewSteps,isAuthoredDisplayMarker} from '../../view-engine/src/index.js';
 import {parseResearchContextDocuments,parseResearchContextVersion} from '../../context-engine/src/index.js';
 import {assertSemanticIds,fuseDuplicateRelations,hasAllSemantics,relationEndpointUniquenessKey} from '../../core-model/src/relation-semantics.js';
 import {sourceReferenceIssues,declaredSourceIds} from '../../core-model/src/source-references.js';
@@ -44,7 +45,10 @@ function registeredFields(schema:DomainSchema){
     getRelationType:(id:string)=>relations.get(id)
   };
 }
-function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplete:boolean,detachViews:boolean,checks?:ValidationPass){
+function validatePackData(...args:Parameters<typeof checkPack>){
+ return finish(checkPack(...args));
+}
+function* checkPack(pack:Omit<PortablePack,'formatVersion'>,allowIncomplete:boolean,detachViews:boolean,checks?:ValidationPass){
  if(typeof pack.id!=='string'||!pack.id.trim())throw Error('workspace id is required');
  if(!Array.isArray(pack.views))throw Error('workspace views must be an array');
  const organization=pack.organization;
@@ -62,15 +66,23 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
    checks.registry={definition:pack.schema,value:schema,fields:registeredFields(pack.schema),checked};
  }
  const fields=checks?.registry?.fields??schema;
- const unique=<T extends {id:string}>(items:T[],label:string):Map<string,T>=>{const m=new Map<string,T>();for(const item of items){if(m.has(item.id))throw Error(`duplicate ${label} ${item.id}`);m.set(item.id,item);}return m;};
+ function* unique<T extends {id:string}>(items:T[],label:string){
+   const index=new Map<string,T>();
+   for(const item of items){
+     if(index.has(item.id))throw Error(`duplicate ${label} ${item.id}`);
+     index.set(item.id,item);
+     if((index.size&1023)===0)yield;
+   }
+   return index;
+ }
  // The maps belong to the validator. No editor can mutate them. A new
  // array, even with the same length or row IDs, still needs a unique index.
  const previous=checks?.registry?.checked;
  const checked=previous?.snapshot;
  const snapshot:GraphSnapshot={
-   records:previous&&previous.collections.records===pack.records?previous.snapshot.records:unique(pack.records,'record'),
-   relations:previous&&previous.collections.relations===pack.relations?previous.snapshot.relations:unique(pack.relations,'relation'),
-   sources:previous&&previous.collections.sources===pack.sources?previous.snapshot.sources:unique(pack.sources,'source'),
+   records:previous&&previous.collections.records===pack.records?previous.snapshot.records:yield* unique(pack.records,'record'),
+   relations:previous&&previous.collections.relations===pack.relations?previous.snapshot.relations:yield* unique(pack.relations,'relation'),
+   sources:previous&&previous.collections.sources===pack.sources?previous.snapshot.sources:yield* unique(pack.sources,'source'),
    revision:0
  };
  // Only a pass over frozen V3 snapshots installs this proof. Record field
@@ -80,8 +92,10 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
  // Previously validated relations depend only on the presence and type
  // of their old participants. Extra IDs cannot invalidate these checks.
  // Count retained IDs in the unique map so additions cannot hide a deletion.
+ let processed=0;
  let retained=checked?.records===snapshot.records?snapshot.records.size:0;
  if(checked?.records!==snapshot.records)for(const record of snapshot.records.values()){
+   if((++processed&511)===0)yield;
    const old=checked?.records.get(record.id);
    if(old&&old.typeId===record.typeId)retained++;
    if(old===record)continue;
@@ -91,10 +105,12 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
  const participantsIntact=retained===checked?.records.size;
  let sameSources=checked?.sources.size===snapshot.sources.size;
  if(checked&&sameSources&&checked.sources!==snapshot.sources)for(const [id,source] of snapshot.sources){
+   if((++processed&511)===0)yield;
    if(checked.sources.get(id)!==source){sameSources=false;break;}
  }
  let sameTargets=participantsIntact&&checked?.records.size===snapshot.records.size&&sameSources&&checked?.relations.size===snapshot.relations.size;
  if(!participantsIntact||!sameSources||checked?.relations!==snapshot.relations)for(const relation of snapshot.relations.values()){
+   if((++processed&511)===0)yield;
    const old=checked?.relations.get(relation.id);
    if(!old)sameTargets=false;
    if(participantsIntact&&sameSources&&old===relation)continue;
@@ -125,14 +141,18 @@ function validatePackData(pack:Omit<PortablePack,'formatVersion'>,allowIncomplet
      }
    }
  }
- const views=previous?.collections.views===pack.views?pack.views:[...unique(pack.views,'view').values()].map(value=>{
-   const view=detachViews?structuredClone(value):value;
-   if(!checks?.views.has(view)){
-     validateDetachedView(view);
-     checks?.views.add(view);
+ let views=pack.views;
+ if(previous?.collections.views!==pack.views){
+   views=[];
+   for(const value of (yield* unique(pack.views,'view')).values()){
+     const view=detachViews?structuredClone(value):value;
+     if(!checks?.views.has(view)){
+       yield* validateDetachedViewSteps(view);
+       checks?.views.add(view);
+     }
+     views.push(view);
    }
-   return view;
- });
+ }
  // Existing fields resolve against records and sources. New targets
  // cannot break them. Contexts also depend on the exact relation namespace.
  return {snapshot,schema,views,sameTargets,referenceRows:participantsIntact&&sameSources?changed:undefined};
@@ -596,15 +616,21 @@ export function createFrozenWorkspaceValidatorV3(){
 
 function createFrozenReadPass(){
   const checks:ValidationPass={views:new WeakSet(),exchanges:new WeakSet()};
-  return async (value:unknown,project:boolean)=>{
+  let latest=0;
+  return async (value:unknown,project:boolean,checkpoint?:Checkpoint)=>{
+    // Read a stable predecessor across pauses. Only immutable, fully checked
+    // rows can share a proof, never a registry being built by another read.
+    const ticket=++latest;
+    const local:ValidationPass={...checks,registry:checks.registry&&{...checks.registry}};
     assertFrozenJsonData(value);
     const raw=value as PortablePackV3;
     const resources=project?{contexts:structuredClone(raw?.contexts),contextVersions:structuredClone(raw?.contextVersions)}:undefined;
-    const graph=await validateParsedWorkspace(raw,true,false,resources,checks);
+    const graph=await validateParsedWorkspace(raw,true,false,resources,local,checkpoint);
     const {schema,snapshot}=graph;
     // Replace the previous proof only after the whole document passed.
     // A concurrent call may already have installed a different registry.
-    if(checks.registry?.value===schema){
+    if(ticket===latest&&local.registry?.value===schema){
+      checks.registry=local.registry;
       const {records,relations,sources,views,contexts,contextVersions}=value as PortablePackV3;
       checks.registry.checked={snapshot,collections:{records,relations,sources,views},contexts,contextVersions};
     }
@@ -618,11 +644,11 @@ function createFrozenReadPass(){
  * and research documents are always private to each projection. */
 export function createFrozenWorkspaceProjectionReaderV3({immutableViews=false}={}){
   const read=createFrozenReadPass();
-  return async (value:unknown,beforeCopy?:()=>Promise<void>|undefined)=>{
-    const {graph,resources}=await read(value,true);
+  return async (value:unknown,checkpoint?:Checkpoint)=>{
+    const {graph,resources}=await read(value,true,checkpoint);
     // The validation pass has installed its proof. Only private, immutable
     // rows survive this boundary. Never hand the callback a validation map.
-    const pause=beforeCopy?.();
+    const pause=checkpoint?.();
     if(pause)await pause;
     const {schema,snapshot,views,validatedContexts,validatedContextVersions}=graph;
     const raw=value as PortablePackV3;
@@ -675,13 +701,21 @@ export async function decodeWorkspaceVersioned(text:string):Promise<DecodedWorks
 // -0 and numbers that cannot round-trip. Keep the recursive JS value check
 // on object/encoder entry points, where the caller supplies the tree.
 async function validateParsedWorkspace(raw:PortablePackV2|PortablePackV3,allowIncomplete:boolean,detachViews:boolean,
-  contextCopy?:{contexts?:unknown[];contextVersions?:unknown[]},checks:ValidationPass={views:new WeakSet()}){
+  contextCopy?:{contexts?:unknown[];contextVersions?:unknown[]},checks:ValidationPass={views:new WeakSet()},checkpoint?:Checkpoint){
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.format!=='mailuo-workspace'||raw.formatVersion!==(allowIncomplete?'0.5.3':'0.5.2'))
     throw Error(allowIncomplete?'unsupported V3 workspace':'unsupported V2 workspace');
   for(const key of ['records','relations','sources','views'] as const){
     if(!Array.isArray(raw[key]))throw Error(`workspace.${key} must be an array`);
     if(checks.registry?.checked?.collections[key]===raw[key])continue;
-    for(const [i,item] of raw[key].entries())if(!item||typeof item!=='object'||Array.isArray(item)||typeof item.id!=='string'||!item.id.trim())throw Error(`workspace.${key}[${i}].id must be a non-empty string`);
+    const rows=raw[key];
+    for(let i=0;i<rows.length;i++){
+      const item=rows[i];
+      if(!item||typeof item!=='object'||Array.isArray(item)||typeof item.id!=='string'||!item.id.trim())throw Error(`workspace.${key}[${i}].id must be a non-empty string`);
+      if((i&2047)===2047){
+        const wait=checkpoint?.();
+        if(wait)await wait;
+      }
+    }
   }
   // Research resources stay opaque to exchange: only the container type is checked here,
   // their structure belongs to the workspace layer. The raw JSON keeps them verbatim.
@@ -693,7 +727,8 @@ async function validateParsedWorkspace(raw:PortablePackV2|PortablePackV3,allowIn
     checks.exchanges?.add(raw.exchange);
   }
   // Existing graph validation is used without changing the old importer's version contract.
-  const graph=validatePackData(raw,allowIncomplete,detachViews,checks);
+  const work=checkPack(raw,allowIncomplete,detachViews,checks);
+  const graph=checkpoint?await resume(work,checkpoint):finish(work);
   if(allowIncomplete&&checks.registry?.checked?.collections.views!==raw.views)for(const view of graph.views){
     const display=view.authoredDisplay;
     // validatePackData already checked every authored display on these same
@@ -705,7 +740,17 @@ async function validateParsedWorkspace(raw:PortablePackV2|PortablePackV3,allowIn
   }
   const {snapshot,schema,referenceRows}=graph;
   const fields=checks.registry?.fields??schema,prior=checks.registry?.checked;
-  if(referenceRows){
+  if(checkpoint){
+    const rows=referenceRows??raw;
+    for(const kind of ['records','relations'] as const){
+      for(let i=0;i<rows[kind].length;i+=512){
+        validateRowFieldReferences(snapshot,fields,kind==='records'?
+          {records:rows.records.slice(i,i+512),relations:[]}:{records:[],relations:rows.relations.slice(i,i+512)});
+        const wait=checkpoint();
+        if(wait)await wait;
+      }
+    }
+  }else if(referenceRows){
     if(referenceRows.records.length||referenceRows.relations.length)validateRowFieldReferences(snapshot,fields,referenceRows);
   }else validateGraphFieldReferences(snapshot,fields);
   const contexts=contextCopy?contextCopy.contexts:raw.contexts;
