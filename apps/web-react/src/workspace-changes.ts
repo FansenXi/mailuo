@@ -35,7 +35,10 @@ function changes(before:PortablePackV3,after:PortablePackV3){
   const schema=before.schema!==after.schema;
   const preservesTypes=!schema||[rows(before.schema.recordTypes,after.schema.recordTypes),
     rows(before.schema.relationTypes,after.schema.relationTypes)].every(r=>r.kind==='append'||r.kind==='unchanged');
-  return {records,relations,sources,schema,preservesTypes,
+  const fieldsOnly=records.kind==='replace'&&!schema&&relations===unchanged&&sources===unchanged&&
+    after.records.every((row,i)=>row===before.records[i]||row.typeId===before.records[i]!.typeId&&
+      row.schemaVersion===before.records[i]!.schemaVersion);
+  return {records,relations,sources,schema,preservesTypes,fieldsOnly,
     graphUnchanged:!schema&&records===unchanged&&relations===unchanged&&sources===unchanged};
 }
 type GraphChanges=ReturnType<typeof changes>;
@@ -56,10 +59,12 @@ function viewChanges(prior:Workspace,current:Workspace,graph:GraphChanges){
   const nodes=rows(a.nodeDisplays,b.nodeDisplays);
   const lines=rows(a.relationDisplays,b.relationDisplays);
   const layers=rows(a.layers,b.layers);
-  // Only additive edits to an unchanged coordinate system can keep the
-  // old pick surface interactive. A deleted/rebound display may never hit.
+  // A field edit on the identical frozen view keeps every pick target.
+  // Type changes, removals and rebindings must discard the previous hits.
   const additive=(r:Rows)=>r.kind==='unchanged'||r.kind==='append';
-  const stableTargets=graph.preservesTypes&&layers===unchanged&&[nodes,lines,graph.records,graph.relations,graph.sources].every(additive);
+  const stableTargets=graph.fieldsOnly&&prior.view===current.view||
+    graph.preservesTypes&&layers===unchanged&&prior.view.spatial===current.view.spatial&&
+    [nodes,lines,graph.records,graph.relations,graph.sources].every(additive);
   return {...graph,nodes,lines,layers,stableTargets};
 }
 export type PublicationChanges=ReturnType<typeof viewChanges>;

@@ -1,11 +1,7 @@
-import {hasFrozenJsonProof} from '../../../../../packages/core-model/src/json-data.js';
 import {useEffect, useMemo, useState} from 'react';
-import {groupLayerDisplays} from '../../editor-panel-data';
-import {readExchange} from '../../workspace';
 import {readingViews} from '../../reading-views';
 import {writePinnedWindows} from '../../pinned-window-storage';
-import {recordAppearances} from '../../edit-display-focus';
-import {authoredLayerLayoutMode, readAuthoredDisplay, inspectAuthoredDisplay} from '../../../../../packages/view-engine/src/index.js';
+import {authoredLayerLayoutMode} from '../../../../../packages/view-engine/src/index.js';
 import {emptyVisits} from '../../visit-stack';
 import {workspaceViewScope} from '../project/view-scope';
 import type {WorkbenchState} from '../useWorkbenchState';
@@ -23,19 +19,11 @@ export function useViews({
   },
   research: {queuedRestoreChoice},
   reader: {previewReading, previewEditSnapshot, setPreviewReading},
-  catalog: {snapshot},
+  catalog: {snapshot, directory: {authoredView, authoredConfig, layerGroups, appearances}},
   selection: {selected},
   dock: {restoredPinsSession, editors},
   searchForm: {lookupOrigin, setPendingSearchEnter},
 }: Inputs) {
-  const authoredView = useMemo(() => {
-    if (!ws) return;
-    const config = readAuthoredDisplay(ws.view);
-    if (config && hasFrozenJsonProof(config)) return {status: 'authored' as const, config};
-    return inspectAuthoredDisplay(ws.view);
-  }, [ws?.view]);
-  const authoredConfig = authoredView?.status === 'authored' ? authoredView.config : undefined;
-  const layerGroups = useMemo(() => groupLayerDisplays(authoredConfig), [authoredConfig]);
   const authoringLayer =
     authoredConfig?.layers.find((layer) => layer.id === authoringLayerId) ??
     authoredConfig?.layers.find((layer) => layer.visible) ??
@@ -52,8 +40,6 @@ export function useViews({
   const availableViews = useMemo(() => ws?.viewEditors.map((editor) => editor.view) ?? [], [ws]);
   const selectedViewId =
     queuedRestoreChoice?.session === draftSession && queuedRestoreChoice.kind === 'view' ? queuedRestoreChoice.id : ws?.view.id;
-  const projectViews = readExchange(ws?.exchangeState)?.views;
-  const appearances = useMemo(() => recordAppearances(projectViews?.map(readAuthoredDisplay) ?? []), [projectViews]);
   const selectedViewIndex = availableViews.findIndex((view) => view.id === selectedViewId);
   const readerViews = useMemo(
     () => (previewReading && snapshot ? readingViews(availableViews, snapshot, selected) : []),

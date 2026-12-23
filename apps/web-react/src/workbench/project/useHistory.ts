@@ -8,10 +8,11 @@ type Inputs =
   Pick<WorkbenchState,
     'positions' | 'research' | 'styles' | 'layers' | 'creation' | 'drafts' | 'session' | 'transitions' |
     'records' | 'relations' | 'sources' | 'searchForm' | 'live' | 'feedback' | 'fusion' | 'selection' |
-    'clipboard'
+    'clipboard' | 'catalog'
   >;
 
 export function useHistory({
+  catalog: {prepareCatalog},
   positions: {positionHistoryDraft, batchPositionGroup},
   research: {contextHistoryDraft, liveContextGroups},
   styles: {nodeHistoryDraft, edgeHistoryDraft},
@@ -60,6 +61,7 @@ export function useHistory({
       // Capture its workspace and UI revision together at service call time.
       return {
         ...serviceHost.current,
+        prepareCatalog,
         pendingInputFrame: () => liveInputs.pendingInputFrame(),
         draftRevision: draftClock.current,
         workspace: latestWorkspace.current,

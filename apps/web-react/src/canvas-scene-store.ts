@@ -83,11 +83,19 @@ export class CanvasSceneStore {
     const heavy=config&&requiresLayoutWorker(config);
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;
+    const started=performance.now();
     const prior=this.committed;
     const canvas=planCanvas(scope,workspace,data,measureAuthoredLayoutLabels,prior,canvasIdentity(prior,preview));
     if(!canvas)throw Error('当前视图没有可用的图层');
     const {plan}=canvas,key=plan.base.layoutKey;
     const same=prior?.plan.base.layoutKey===key;
+    // An unchanged layout has no task to send or result to collect. Avoid
+    // scheduling two empty turns between a field edit and its painted frame.
+    if(same&&!usePreviewOrder){
+      if(heavy&&performance.now()-started>=5)await this.nextTask();
+      if(generation===this.generation)this.publish(input,{canvas,layout:prior.placed,retained:prior.retained});
+      return;
+    }
     const prepared=preview?.key===key?preview:undefined;
     if(heavy)await this.nextTask();
     if(generation!==this.generation)return;

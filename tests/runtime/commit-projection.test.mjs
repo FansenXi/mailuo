@@ -9,6 +9,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const bundle=await build({stdin:{resolveDir:root,loader:'ts',contents:`
   export {planCanvas} from './apps/web-react/src/visibility-plan.ts';
   export {publicationChanges,stableSceneTargets} from './apps/web-react/src/workspace-changes.ts';
+  export {createWorkspaceCatalog} from './apps/web-react/src/workbench/project/workspace-catalog.ts';
   export {referenceIndex} from './apps/web-react/src/workbench/records/reference-options.ts';
   export {canvasIdentity} from './apps/web-react/src/canvas-layout-channel.ts';
   export {composeAuthoredCanvasFrame} from './packages/spatial-engine/src/authored-spatial.ts';
@@ -351,7 +352,9 @@ test('verified changes distinguish membership, display identity and order and ke
   const index=(ws,previous)=>api.referenceIndex(ws,api.readPanelData(ws.editor),ws.view.authoredDisplay,previous);
   const first=index(workspace);
   for(const [edit,stable,kind] of [
-    [raw=>{raw.records[1].fields.name=raw.records[0].fields.name;},false,'replace'],
+    [raw=>{raw.records[1].fields.name=raw.records[0].fields.name;},true,'replace'],
+    [raw=>{raw.records[1].fields.name='更名';raw.views[0].authoredDisplay.nodeDisplays[0].position.x++;},false,'replace'],
+    [raw=>{raw.views[0].spatial={unitScale:0.5};},false,'unchanged'],
     [raw=>{raw.records.reverse();},false,'structural'],
     [raw=>{raw.views[0].authoredDisplay.layers[0].name='更名';},false,'unchanged'],
     [raw=>{raw.views[0].authoredDisplay.nodeDisplays[0].position.x++;},false,'unchanged'],
@@ -395,4 +398,42 @@ test('a canvas behind two publications can retain unchanged hit targets but neve
   void workspace.exchangeState.raw;
   assert.equal(api.publicationChanges(workspace,one),undefined);
   assert.equal(api.stableSceneTargets(workspace,two),false);
+});
+
+test('catalog preparation is scoped to an exact revision, skipping a frame cannot mix names or layer membership',async()=>{
+  const reader=api.createProjectWorkspaceReader({immutableViews:true});
+  const {snapshot,workspace}=await reader.open(baseFor(input));
+  async function edit(change){
+    const next=structuredClone(input);
+    change(next);
+    const body=new api.CommitWorkspaceText('projection');
+    const reply=await api.readCommitReply(delta(snapshot,next),request,snapshot,assert.fail,body);
+    return reader.consume(reply,body,workspace);
+  }
+  const duplicate=await edit(w=>{w.records[1].fields.name=w.records[0].fields.name;});
+  const moved=await edit(w=>{w.views[0].authoredDisplay.nodeDisplays.reverse();});
+  let clock=0;
+  const waiting=Promise.withResolvers(),paused=Promise.withResolvers();
+  let yields=0;
+  const catalog=api.createWorkspaceCatalog(async()=>{
+    if(++yields===2){paused.resolve();await waiting.promise;}
+  },()=>clock+=6);
+  const first=catalog.read(workspace);
+  const late=catalog.prepare(duplicate,workspace,0);
+  await paused.promise;
+  assert.equal(catalog.read(workspace),first);
+  await catalog.prepare(moved,workspace,0);
+  const current=catalog.read(moved);
+  waiting.resolve();
+  await late;
+  assert.equal(catalog.read(moved),current);
+  for(const ws of [workspace,moved,duplicate]){
+    const incremental=catalog.read(ws),fresh=api.createWorkspaceCatalog().read(ws);
+    for(const key of ['referenceRecordNames','referenceSourceNames','layerGroups','appearances'])
+      assert.deepEqual([...incremental[key]],[...fresh[key]]);
+    assert.deepEqual(incremental.index.options,fresh.index.options);
+  }
+  assert.ok(yields>=4);
+  void moved.exchangeState.raw;
+  assert.notEqual(catalog.read(moved),current);
 });

@@ -64,6 +64,7 @@ export type {
 } from './project-edit-contracts';
 
 export interface ProjectServiceHost {
+  prepareCatalog?:(next:Workspace,previous:Workspace,started:number)=>Promise<void>;
   pendingInputFrame?:()=>Promise<void>|undefined;
   workspace:Workspace|null; revision:number; draftRevision:number; cacheKey:string; sessionId?:string;
   pendingDraft:boolean; readOnly:boolean;
@@ -278,10 +279,18 @@ export class ProjectService {
       const frame=host.pendingInputFrame?.();
       if(frame)await frame;
       if(this.#remote!==remote)throw Error('项目会话已变化');
+      const started=performance.now();
       const projection=await remote.reader.consume(result,encoded,current);
       const workspace=selectWorkspaceView(projection,current.view.id);
       if(this.#remote!==remote)throw Error('项目会话已变化');
       if(submission.kind==='plan')submission.verify?.(workspace);
+      // Finish detached read models before releasing the write lease.
+      // An optional preparation failure cannot change an accepted edit's outcome.
+      if(host.prepareCatalog&&current){
+        try{await host.prepareCatalog(workspace,current,started);}
+        catch{/* The synchronous reader will build a fresh catalog. */}
+        if(this.#remote!==remote)throw Error('项目会话已变化');
+      }
       client.acknowledge(received.path,received.request,encoded);
       remote.snapshot=result;
       remote.name=result.name;

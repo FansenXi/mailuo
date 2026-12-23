@@ -26,7 +26,7 @@ export function useWorkspaceModel(state: WorkbenchState){
   const draftStatus = createDraftStatus({drafts, positions, layers, styles, research, live, fusion, dock, creation});
   const history = useHistory({
     positions, research, styles, layers, creation, drafts, session, transitions, records, relations, sources,
-    searchForm, live, feedback, fusion, selection, clipboard
+    searchForm, live, feedback, fusion, selection, clipboard, catalog
   });
   const tools = useTools({creation, relations, selection, searchForm, feedback, history});
   const projectMenu = useProjectMenu({transitions, layers, styles, clipboard, fusion, files, feedback, history});

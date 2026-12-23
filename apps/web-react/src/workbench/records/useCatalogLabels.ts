@@ -1,5 +1,5 @@
 import {evidenceStatusLabel} from '../../evidence-status';
-import {useMemo,useRef,useLayoutEffect} from 'react';
+import {useMemo} from 'react';
 import type {FieldDefinition, RelationTypeDefinition} from '../../../../../packages/core-model/src/index.js';
 import {emptyFieldSources, readFieldSources} from '../../../../../packages/core-model/src/field-sources.js';
 import {roleLabel} from '../../../../../packages/presentation-engine/src/role-label.js';
@@ -7,7 +7,6 @@ import {disambiguateOptions} from '../../ReferenceSelect';
 import {recordHasReadableContent} from '../../RecordReading';
 import {readWorkspaceCitations} from '../../citation-workspace';
 import {getName} from '../../record-labels';
-import {referenceIndex} from './reference-options';
 import type {WorkbenchState} from '../useWorkbenchState';
 import type {AuthoredScene} from '../canvas/useAuthoredScene';
 import type {Views} from '../layers/useViews';
@@ -17,14 +16,14 @@ type Inputs =
   {authoredScene: AuthoredScene; views: Views};
 
 export function useCatalogLabels({
-  catalog: {snapshot, panelData},
+  catalog: {snapshot, panelData, directory: {index, referenceRecordNames, referenceSourceNames}},
   session: {ws},
   lineSelection: {selectedRelationId},
   selection: {selected},
   records: {typeId, recordDraftTarget},
   relations: {relationType, editingRelation},
   authoredScene: {canvasSchema},
-  views: {appearances, authoredConfig},
+  views: {appearances},
 }: Inputs) {
   const workspaceCitations = useMemo(
     () => (snapshot ? readWorkspaceCitations(ws?.exchangeState, snapshot) : undefined),
@@ -105,18 +104,7 @@ export function useCatalogLabels({
     fields: [],
   };
   const relationDraftType = chosenRelation ?? (!relationType && !editingRelation ? defaultRelation : undefined);
-  const priorReferences=useRef<ReturnType<typeof referenceIndex>>(undefined);
-  const index=useMemo(()=>referenceIndex(ws,panelData,authoredConfig,priorReferences.current),[ws,panelData,authoredConfig]);
-  useLayoutEffect(()=>{priorReferences.current=index;},[index]);
-  const fieldReferences=index.options;
-  const referenceRecordNames = useMemo(
-    () => new Map(fieldReferences['record-reference'].map((option) => [option.id, option.label])),
-    [fieldReferences['record-reference']],
-  );
-  const referenceSourceNames = useMemo(
-    () => new Map(fieldReferences['source-reference'].map((option) => [option.id, option.label])),
-    [fieldReferences['source-reference']],
-  );
+  const fieldReferences = index.options;
   function referencesFor(field: FieldDefinition) {
     if (field.dataType === 'source-reference-list') return fieldReferences['source-reference'];
     if (field.dataType === 'source-reference' || field.dataType === 'record-reference') return fieldReferences[field.dataType];
