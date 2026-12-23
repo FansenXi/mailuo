@@ -176,7 +176,11 @@ export class CanvasSceneStore {
 // accidentally borrow geometry from another scope.
 export function readableScene(last:Publication|undefined,input:SceneInput|undefined,mask:Visibility){
   if(!input||!last||last.input.scope!==input.scope)return;
+  // A camera can consume its one-shot entry frame before the layout effect
+  // publishes the next mask. The same document does not imply the same
+  // visible scene. Errors without geometry still belong to this input.
+  if(last.geometry&&!sameVisibility(last.mask,mask))return;
   if(last.input===input)return last;
-  if(input.usePreviewOrder||last.geometry?.order||input.restoring||!last.frame||!sameVisibility(last.mask,mask))return;
+  if(input.usePreviewOrder||last.geometry?.order||input.restoring||!last.frame)return;
   if(stableSceneTargets(last.input.workspace,input.workspace))return last;
 }

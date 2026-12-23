@@ -53,7 +53,15 @@ test('large manual placement is off render, latest mask wins and a superseded re
   const {config,...expected}=api.composePreparedAuthoredSpatial(rebuilt,{sessionRevealedLayerIds:new Set(['plane-1']),
     useAuthoredLayerDepth:true,useAuthoredLayerSpace:true});
   assert.deepEqual(result.frame,expected);
+  // A reader can leave a revealed layer without editing anything. No
+  // camera or selection effect may consume the wider reading frame as the
+  // first editing frame, even before the layout effect requests its mask.
+  assert.equal(api.readableScene(result,second,{revealLayerId:'plane-1'}),result);
+  assert.ok(!api.readableScene(result,second,{}),'a new mask must invalidate the published reading frame');
+  assert.ok(!api.readableScene(result,second,{revealLayerId:'plane-1',selectedLayerIds:new Set(['plane-2'])}));
   store.request(second,{});
+  assert.equal(api.readableScene(store.snapshot(),second,{}),store.snapshot());
+  assert.equal(store.snapshot().geometry,result.geometry);
   assert.equal(jobs.length,2);
   assert.equal(store.snapshot().frame.projection.nodes.filter(n=>n.kind==='record').length,8);
   store.reset();
