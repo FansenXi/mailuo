@@ -29,7 +29,7 @@ function observeCosts(){
     }).observe({type:'long-animation-frame'});
   }
 }
-function observe({probe,early}){
+function observe({early}){
   const events=early?(window.nextEvents=[]):undefined;
   const times=window.trace=[];
   const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
@@ -49,7 +49,7 @@ function observe({probe,early}){
   function next(name,start){
     // The DOM can be ready before the thread is free. Retain that earlier
     // milestone separately, without changing the measured release time.
-    if(probe)(window.available??=[]).push({name,start,at:performance.now()});
+    (window.available??=[]).push({name,start,at:performance.now()});
     waiting.set(++sequence,{name,start});
     channel.port2.postMessage(sequence);
   }
@@ -140,7 +140,7 @@ try{
   await field.click();await field.press('Control+a');
   const early=process.env.MAILUO_EARLY_CLICK==='1';
   const probe=early||process.env.MAILUO_PROBE_NEXT==='1';
-  await page.evaluate(observe,{probe,early});
+  await page.evaluate(observe,{early});
   profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
   if(profiler){
     await page.evaluate(observeCosts);
@@ -200,7 +200,6 @@ try{
     await page.keyboard.insertText(cancelled);
     assert.equal(await entry.inputValue(),cancelled);
     await page.waitForFunction(count=>window.trace.length>=count,text.length+2*names.length+1);
-    info.available=await page.evaluate(()=>window.available);
     await shot('02-next-input');
     await page.keyboard.press('Escape');
     await entry.waitFor({state:'detached'});
@@ -252,7 +251,8 @@ try{
         .map(e=>[e.name.split('/').at(-1),e.startTime,e.responseStart,e.responseEnd,e.encodedBodySize]),
     })));
   }catch(error){info.profileError=error.message;}
-  if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks,events:window.nextEvents})).catch(()=>({})));
+  if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks,events:window.nextEvents,
+    available:window.available,timeOrigin:performance.timeOrigin})).catch(()=>({})));
   await writeFile(join(out,'results.json'),JSON.stringify(info,null,2));
   console.log(info.trace?.map(t=>[t.name,Math.round(t.ms)]));
   await browser?.close();await server?.close();
