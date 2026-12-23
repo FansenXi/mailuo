@@ -13,14 +13,14 @@ const {buffer,workspace}=await surveyProject(+n,+v,{topology:shape});
 await mkdir(out,{recursive:true});
 const writes=[],errors=[];
 const info={size:+n,visible:+v,shape,writes,errors};
-let browser,page,server;
+let browser,page,server,profiler;
 // Only profile diagnostic runs. Retain timing and target classes, never text
 // or service tokens. The normal performance matrix keeps the same observer.
 function observeCosts(){
   const marks=window.marks=[],frames=window.framesSeen=[];
   for(const kind of ['pointerdown','pointerup','click','focusin','keydown','input']){
     document.addEventListener(kind,event=>{
-      if(event.isTrusted)marks.push([kind,event.timeStamp,performance.now(),event.target.tagName,event.target.className?.toString().slice(0,45)]);
+      if(event.isTrusted)marks.push([kind,event.timeStamp,performance.now(),event.target.tagName,event.target.className?.toString().slice(0,45),event.clientX,event.clientY]);
     },true);
   }
   if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
@@ -112,7 +112,7 @@ try{
   const field=page.locator('#field-name');
   await field.click();await field.press('Control+a');
   await page.evaluate(observe);
-  const profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
+  profiler=process.env.MAILUO_TRACE_CPU?await page.context().newCDPSession(page):null;
   if(profiler){
     await page.evaluate(observeCosts);
     await profiler.send('Performance.enable');
@@ -180,15 +180,6 @@ try{
   assert.equal(new Set(writes.map(x=>x.requestId)).size,writes.length);
   assert.deepEqual(writes.map(x=>x.revision),writes.map((_,i)=>i));
   assert.deepEqual(errors,[]);
-  if(profiler){
-    const {profile}=await profiler.send('Profiler.stop');
-    await writeFile(join(out,'browser.cpuprofile'),JSON.stringify(profile));
-    Object.assign(info,await page.evaluate(()=>({
-      marks:window.marks,frames:window.framesSeen,
-      resources:performance.getEntriesByType('resource').filter(e=>e.name.includes('/commit'))
-        .map(e=>[e.name.split('/').at(-1),e.startTime,e.responseStart,e.responseEnd,e.encodedBodySize]),
-    })));
-  }
   const trace=await page.evaluate(()=>window.trace);
   for(const [key,count] of [['input',text.length],['place',names.length],['continue',names.length]]){
     assert.equal(trace.filter(t=>t.name===key).length,count,key);
@@ -198,6 +189,16 @@ try{
   info.failure=error.message;await page?.screenshot({path:join(out,'failed.png')}).catch(()=>{});
   throw error;
 }finally{
+  // Retain the diagnostic record even when a focus or click was lost.
+  if(profiler)try{
+    const {profile}=await profiler.send('Profiler.stop');
+    await writeFile(join(out,'browser.cpuprofile'),JSON.stringify(profile));
+    Object.assign(info,await page.evaluate(()=>({
+      marks:window.marks,frames:window.framesSeen,
+      resources:performance.getEntriesByType('resource').filter(e=>e.name.includes('/commit'))
+        .map(e=>[e.name.split('/').at(-1),e.startTime,e.responseStart,e.responseEnd,e.encodedBodySize]),
+    })));
+  }catch(error){info.profileError=error.message;}
   if(page)Object.assign(info,await page.evaluate(()=>({trace:window.trace,tasks:window.tasks})).catch(()=>({})));
   await writeFile(join(out,'results.json'),JSON.stringify(info,null,2));
   console.log(info.trace?.map(t=>[t.name,Math.round(t.ms)]));
