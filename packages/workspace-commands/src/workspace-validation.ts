@@ -1,3 +1,4 @@
+import {digestOwnedHistory} from './history-stream.js';
 import {createHistoryPrefixIndex,type HistoryPrefix} from './history-hash-prefix.js';
 import {historyGraphLimit,normalHistorySpace} from './history-cache-space.js';
 import {tryBackgroundHash,type HashInput} from './history-hash-thread.js';
@@ -6,8 +7,8 @@ import {assertFrozenJsonData} from '../../package-io/src/json-data.js';
 import {isFrozenWorkspaceResource,decodeWorkspaceVersioned,validateFrozenWorkspaceV3,validateWorkspaceV3Json,importWorkspaceJson} from '../../package-io/src/index.js';
 
 // Node can hash UTF-8 directly without allocating a second full copy of a
-// session. Small and medium inputs use the built-in implementation; large
-// inputs stay on the asynchronous Web Crypto path to bound main-thread work.
+// session. Mutable inputs must be captured before yielding. Very large
+// immutable strings can instead yield between bounded native updates.
 // Browsers and older Node releases keep the same Web Crypto implementation.
 type NativeHash={copy():NativeHash;update(value:string|Uint8Array):NativeHash;digest(encoding:'hex'):string};
 type NativeCrypto={createHash(algorithm:'sha256'):NativeHash};
@@ -269,6 +270,8 @@ export async function digestHistoryWire(parts:readonly string[]){
 export async function digest(value:string|Uint8Array<ArrayBuffer>):Promise<string>{
   if(globalThis.crypto?.subtle&&nativeCrypto&&typeof nativeCrypto.createHash==='function'&&value.length<=maxSynchronousHashLength)
     return nativeCrypto.createHash('sha256').update(value).digest('hex');
+  if(typeof value==='string'&&value.length>privateStreamLimit&&nativeCrypto&&historyWireLimit())
+    return digestOwnedHistory(nativeCrypto.createHash('sha256'),value);
   const bytes=await crypto.subtle.digest('SHA-256',typeof value==='string'?new TextEncoder().encode(value):value);
   return [...new Uint8Array(bytes)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
@@ -288,9 +291,12 @@ export function digestHistoryParts(parts:HashParts,length:number):Promise<string
 
 // Canonical history is already split into immutable UTF-8 fragments. Feed
 // bounded batches to Node's synchronous hash instead of making a second full
-// image. Other hosts retain the existing contiguous Web Crypto input.
+// image. Above the cache budget only the private encoder owns its bytes
+// across turns. Public arrays must be captured before the first await.
 async function hashParts(parts:HashParts,length:number,index?:PrefixIndex,prefix?:HistoryPrefix):Promise<string>{
   const limit=index?privateStreamLimit:maxFragmentBytes;
+  if(index&&length>limit&&nativeCrypto&&historyWireLimit())
+    return digestOwnedHistory(nativeCrypto.createHash('sha256'),parts);
   if(globalThis.crypto?.subtle&&nativeCrypto&&typeof nativeCrypto.createHash==='function'&&length<=limit){
     const point=prefix&&length>=maxSynchronousHashLength?index?.(parts,prefix):undefined;
     const hash=point?.hash?.copy()??nativeCrypto.createHash('sha256');
