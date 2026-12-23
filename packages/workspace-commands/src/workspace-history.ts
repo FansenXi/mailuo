@@ -4,7 +4,7 @@ import {createCompactWriter,offsetBudget} from './history-wire.js';
 import {createHistoryFootprint} from './history-footprint.js';
 import {createHistoryWindow} from './history-window.js';
 import {borrowedHistorySpace,normalHistorySpace,planHistorySpace,type HistorySpace} from './history-cache-space.js';
-import {createHistoryGroupIndex,groupIndexBudget,historyTextCache,rowsPerGroup} from './history-text-cache.js';
+import {createHistoryGroupIndex,groupIndexBudget,historyTextCache,rowsPerGroup,workspaceGroupSize,workspaceTables} from './history-text-cache.js';
 import {createPrivateHistoryPacker,mapActionValues,shareJson,transformHistoryStacks} from './history-stacks.js';
 import {parseExactJson,createFrozenWorkspaceValidatorV3,type PortablePackV3} from '../../package-io/src/index.js';
 import {beginHistoryWire,canBeginHistoryWire,copyHistoryWire,createPrivateHistoryDigest,digest,historyWireLimit,prepareHistoryWire,primeHistoryWire,
@@ -40,6 +40,9 @@ function canonical(value:unknown):string{return canonicalChildren(value,canonica
 // tables, the hash checkpoints, byte views and backing buffers. Keep one weak
 // generation of encoded fragments.
 const groupIndexes=historyWireLimit()?new Map(['past','future','receipts'].map(name=>[name,createHistoryGroupIndex()])):undefined;
+// Fixed number of slots, not a map keyed by document or view. If two
+// arrays visit a different slot we compare their rows and miss safely.
+const workspaceIndexes=groupIndexes?Array.from({length:workspaceTables},()=>createHistoryGroupIndex(workspaceGroupSize)):[];
 const textAllowance=(limit:number)=>(groupIndexes?limit-groupIndexBudget-historyPrefixBudget:1024*1024)-offsetBudget;
 const encodeCompact=historyTextCache<Uint8Array>(textAllowance(normalHistorySpace.canonical));
 const writeEnvelope=createCompactWriter(retainHistoryWire);
@@ -57,12 +60,16 @@ function canonicalCompact(payload:unknown){
     let length=0;
     const bytes=(part:Uint8Array)=>{parts.push(part);length+=part.byteLength;};
     const punctuation=(token:string)=>{parts.push(token.charCodeAt(0));length++;};
+    let table=0;
     function append(value:unknown,depth:number,field?:string):void{
-      if(Array.isArray(value)&&depth<=2){
+      const displayRows=depth===5&&(field==='nodeDisplays'||field==='relationDisplays');
+      if(Array.isArray(value)&&(depth<=2||displayRows)){
         punctuation('[');
         // Only group complete runs in a private, deeply frozen stack.
         // An incomplete tail still reuses its individual unchanged rows.
-        const group=depth===1&&field&&value.length>=rowsPerGroup&&deeplyFrozen.has(value)?groupIndexes?.get(field):undefined;
+        const stride=depth===1?rowsPerGroup:workspaceGroupSize;
+        const group=field&&value.length>=stride&&deeplyFrozen.has(value)?
+          depth===1?groupIndexes?.get(field):field==='views'?undefined:workspaceIndexes[table++]:undefined;
         let i=0;
         if(group){
           const keys=group(value),first=parts.length,headBytes=length;
@@ -70,20 +77,20 @@ function canonicalCompact(payload:unknown){
             if(i)punctuation(',');
             const start=i;
             bytes(reuse(keys[j]!,()=>{
-              const items=new Array<string>(rowsPerGroup);
-              for(let k=0;k<rowsPerGroup;k++)items[k]=canonical(value[start+k]);
+              const items=new Array<string>(stride);
+              for(let k=0;k<stride;k++)items[k]=canonical(value[start+k]);
               return encoder.encode(items.join(','));
             }));
-            i+=rowsPerGroup;
+            i+=stride;
           }
           if(field==='past'&&keys.length)prefix={start:first,end:parts.length,headBytes};
         }
         for(;i<value.length;i++){
           if(i)punctuation(',');
-          append(value[i],depth+1);
+          append(value[i],depth+1,depth===2&&field==='views'?'view':undefined);
         }
         punctuation(']');
-      }else if(object(value)&&depth<2){
+      }else if(object(value)&&(depth<2||depth===3&&field==='view'||depth===4&&field==='authoredDisplay')){
         punctuation('{');
         let first=true;
         for(const key of Object.keys(value).sort()){

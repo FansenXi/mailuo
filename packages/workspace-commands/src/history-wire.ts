@@ -12,7 +12,7 @@ const indexCost=(key:string,length:number)=>128+2*key.length+length*Uint32Array.
 // Leave room for all three history arrays and the current workspace. An
 // offset can describe more than one row: an edit then re-encodes at most
 // that group instead of discarding the index for a whole stack.
-const slotsPerArray=Math.floor(bytesPerPass/(4*Uint32Array.BYTES_PER_ELEMENT));
+const slotsPerArray=Math.floor(bytesPerPass/(8*Uint32Array.BYTES_PER_ELEMENT));
 function rowLayout(key:string,n:number,previous?:Index){
   // Coarser boundaries always coincide with existing boundaries. Preserve
   // them on undo so alternating lengths never force a full rebuild.
@@ -113,6 +113,34 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
       }
       append(']');
     }
+    // Geometry tables are inside views. A one-point edit used to serialize
+    // the entire view. Preserve property order, indexing just its frozen rows.
+    function views(items:readonly unknown[]){
+      function fields(value:unknown,path:string,geometry:boolean){
+        if(!value||typeof value!=='object'||Array.isArray(value)||!Object.isFrozen(value)||hasToJSON(value)){
+          append(JSON.stringify(value)??'null');return;
+        }
+        append('{');
+        let first=true;
+        for(const [key,item] of Object.entries(value)){
+          if(item===undefined)continue;
+          if(!first)append(',');
+          first=false;
+          append(JSON.stringify(key)+':');
+          if(!geometry&&key==='authoredDisplay')fields(item,path,true);
+          else if(geometry&&(key==='nodeDisplays'||key==='relationDisplays')&&Array.isArray(item)&&Object.isFrozen(item))
+            rows(path+key,item,true);
+          else append(JSON.stringify(item));
+        }
+        append('}');
+      }
+      append('[');
+      for(let i=0;i<items.length;i++){
+        if(i)append(',');
+        fields(items[i],'view:'+i+':',false);
+      }
+      append(']');
+    }
     function workspaceFields(value:object){
       // Inherited toJSON hooks can change the encoding of any nested value
       // without changing its identity. Do not retain or reuse workspace spans
@@ -135,7 +163,8 @@ export function createCompactWriter(retain?:(parts:readonly string[],budget:numb
         if(i)append(',');
         append(JSON.stringify(key)+':');
         positions[2*i]=length;
-        if(Array.isArray(item)&&Object.isFrozen(item))rows('workspace:'+i,item,true);
+        if(key==='views'&&Array.isArray(item)&&Object.isFrozen(item)&&!hasToJSON(item))views(item);
+        else if(Array.isArray(item)&&Object.isFrozen(item))rows('workspace:'+i,item,true);
         else if(oldValues&&oldPositions&&2*i+1<oldPositions.length&&oldValues[i]===item&&Object.isFrozen(item))
           span(oldPositions[2*i]!,oldPositions[2*i+1]!);
         else append(JSON.stringify(item));

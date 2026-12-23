@@ -48,22 +48,24 @@ export function historyTextCache<T extends string|Uint8Array=string>(budget:numb
 // 128 covers 32,768 rows within the same index. Rows beyond the index
 // and the last incomplete group still use individual byte views.
 export const rowsPerGroup=128;
-// At most three stacks, two passes and 256 identities per stack.
+// Three stacks and up to eight workspace tables, two passes of 256 tokens each.
 // Allow 64 bytes per identity and reserve the remainder for the tables.
 const maxGroups=256;
-export const groupIndexBudget=128*1024;
+export const workspaceTables=8;
+export const workspaceGroupSize=256;
+export const groupIndexBudget=448*1024;
 type Rows=readonly unknown[];
-export function createHistoryGroupIndex(){
+export function createHistoryGroupIndex(stride=rowsPerGroup){
   let prior:WeakRef<Rows>|undefined,identities=new WeakMap<Rows,object[]>();
   return (rows:Rows):object[]=>{
     const old=prior?.deref(),keys=old&&identities.get(old);
-    const count=Math.min(maxGroups,Math.floor(rows.length/rowsPerGroup));
+    const count=Math.min(maxGroups,Math.floor(rows.length/stride));
     const result=new Array<object>(count);
     for(let i=0;i<count;i++){
       let token=keys?.[i];
       if(old&&token){
-        const end=(i+1)*rowsPerGroup;
-        for(let j=i*rowsPerGroup;j<end;j++){
+        const end=(i+1)*stride;
+        for(let j=i*stride;j<end;j++){
           if(old[j]!==rows[j]){token=undefined;break;}
         }
       }

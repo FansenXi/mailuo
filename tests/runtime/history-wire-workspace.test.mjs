@@ -74,3 +74,19 @@ test('workspace spans are not reused when an inherited array serializer changes'
     assert.equal(next,JSON.stringify(envelope));
   }finally{delete Array.prototype.toJSON;}
 });
+
+test('geometry changes keep the exact nested view bytes across row groups, view reordering and deletion',()=>{
+  const writer=createCompactWriter();
+  const rows=freeze(Array.from({length:9400},(_,i)=>({id:'d'+i,position:{x:i,y:-i}})));
+  const edited=rows.with(8161,{id:'d8161',position:{x:0,y:-42}});
+  const view=(id,nodeDisplays,relationDisplays)=>({id,authoredDisplay:{nodeDisplays,relationDisplays,extra:{name:'图'+id}}});
+  const a=view('甲',rows,[]),b=view('乙',[],rows);
+  let base={state:{},serialized:''};
+  for(const views of [[a,b],[view('甲',edited,[]),b],[b,a],[view('乙',[],rows.slice(1))],[]]){
+    const state=freeze({workspace:{id:'project',views},past:[],future:[],receipts:[]});
+    const envelope=freeze({version:3,state,checksum:'abc'});
+    const text=writer(envelope,state,base);
+    assert.equal(text,JSON.stringify(envelope));
+    base={state,serialized:text};
+  }
+});
