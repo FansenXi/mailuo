@@ -21,12 +21,27 @@ const info={size:+n,visible:+v,shape,writes,errors};
 let browser,page;
 function observe(){
   const times=window.trace=[];
-  const log=(name,start)=>times.push({name,start,at:performance.now(),ms:performance.now()-start});
+  const log=(name,start,via)=>times.push({name,start,at:performance.now(),ms:performance.now()-start,via});
   // The next task cannot run while the current input handler still holds
   // the main thread. Include that tail rather than timing a capture listener.
   const channel=new MessageChannel();
-  channel.port1.onmessage=({data})=>log(data.name,data.start);
-  const next=(name,start)=>channel.port2.postMessage({name,start});
+  // Browsers may process real input ahead of a posted message. Count
+  // the earlier observation only when a *subsequent* trusted input arrived
+  // after the previous editor was ready. Keep the actual observation type.
+  const waiting=new Map();
+  let sequence=0;
+  function ready(id,via){
+    const entry=waiting.get(id);
+    if(entry){waiting.delete(id);log(entry.name,entry.start,via);}
+  }
+  channel.port1.onmessage=({data})=>ready(data,'task');
+  function next(name,start){
+    waiting.set(++sequence,{name,start});
+    channel.port2.postMessage(sequence);
+  }
+  for(const event of ['input','pointerdown','keydown'])document.addEventListener(event,e=>{
+    if(e.isTrusted)for(const id of waiting.keys())ready(id,event);
+  },true);
   const form='input[aria-label="节点名称"]';
   const canvas='.spatial-canvas-host';
   function observeChange(name,event,until){
@@ -114,6 +129,14 @@ try{
   const [file]=await Promise.all([page.waitForEvent('download'),button('下载副本').click()]);
   const saved=(await decodeProject(await readFile(await file.path()))).workspace;
   assert.deepEqual(saved.records.slice(+n).map(r=>r.fields.name),names);
+  const created=saved.records.slice(+n);
+  const positions=created.map(row=>{
+    const display=saved.views[0].authoredDisplay.nodeDisplays.find(d=>d.entityId===row.id);
+    assert.equal(display.layerId,'plane-0');
+    return display.position;
+  });
+  assert.ok(positions.every((p,i)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&(!i||p.x>positions[i-1].x)));
+  info.positions=positions;
   assert.equal(saved.records[Math.floor(+v/2)].fields.name,text);
   assert.deepEqual(saved.relations,workspace.relations);
   assert.equal(new Set(writes.map(x=>x.requestId)).size,writes.length);
