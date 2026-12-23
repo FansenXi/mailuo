@@ -341,3 +341,18 @@ test('fractional viewports round-trip a clicked layer point across resize and re
     assert.deepEqual(screenToLayer3D({client,rect,camera,layer}),point);
   }
 });
+
+test('a subpixel panel edge changes projection without changing the fitted working distance',()=>{
+  const rig=makeRig();
+  const bounds={min:[-4,-1,0],max:[4,1,0],center:[0,0,0]};
+  function fit(width,height){
+    rig.setViewOffset({x:0,y:0,width,height:height-88},{width,height});
+    rig.fitBounds(bounds,{duration:0,padding:1.3});
+    assert.equal(rig.camera.aspect,width/height);
+    return rig.snapshot().fitDistance;
+  }
+  const initial=fit(819,621);
+  assert.equal(fit(819.375,621.125),initial);
+  assert.equal(fit(818.875,620.75),initial);
+  assert.ok(fit(820,621)<initial);
+});

@@ -21,7 +21,8 @@ export function fitCanvas(rig:CameraRig,adapter:SpatialAdapterResult,duration:nu
   if(!bounds)return;
   if(adapter.authoredLayers&&(space||!rig.isReadingView())){
     const points=adapter.projection.nodes.filter(node=>node.kind==='record').map(node=>node.position);
-    const frame=stackFrame(points,rig.camera.fov,rig.element.clientHeight,rig.getVisibleViewport());
+    const {height,region}=rig.fitViewport();
+    const frame=stackFrame(points,rig.camera.fov,height,region);
     if(frame){
       const {target,pitch,distance}=frame;
       rig.restore({...rig.snapshot(),target,yaw:0,pitch,distance,fitDistance:distance,extraZoom:1},duration);
@@ -60,8 +61,9 @@ export function openWorkspace(rig:CameraRig,adapter:SpatialAdapterResult,layerId
   if(!adapter.authoredLayers)return;
   const active=adapter.projection.nodes.filter(n=>n.kind==='record'&&n.layerId===layerId);
   const subject=active.find(n=>n.renderId===selected);
+  const {height,region}=rig.fitViewport();
   const frame=editingFrame(active.map(n=>n.position),point=>rig.projectToScreen(point),
-    rig.element.clientHeight/(2*Math.tan(rig.camera.fov*Math.PI/360)),rig.getVisibleViewport(),
+    height/(2*Math.tan(rig.camera.fov*Math.PI/360)),region,
     stack?.pitch??0,subject?.position);
   if(frame)rig.restore({...rig.snapshot(),...frame,yaw:0,fitDistance:frame.distance,extraZoom:1},0);
   else if(subject)rig.revealOutside(subject.position,controlRects(rig.element,false));

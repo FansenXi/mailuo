@@ -249,17 +249,29 @@ export class CameraRig implements CameraRigLike {
     if(this.updateViewport(width,height,this.viewOffset))this.requestFrame?.();
   }
 
+  // Fitting uses the available CSS pixel count, as do title and toolbar
+  // budgets. A fractional change of a panel edge must not refit the graph.
+  // Projection, cropping and pointer inversion retain the exact DOM rect.
+  fitViewport(){
+    const visible=this.getVisibleViewport();
+    return {
+      width:Math.max(1,Math.round(this.viewport.width)),
+      height:Math.max(1,Math.round(this.viewport.height)),
+      region:{width:Math.max(1,Math.round(visible.width)),height:Math.max(1,Math.round(visible.height))},
+    };
+  }
+
   fitBounds(bounds:Bounds3,options?:{duration?:number;padding?:number;horizontalInset?:number}):void{
     const padding=options?.padding??1.28;
     const halfWidth=Math.max(.001,(bounds.max[0]-bounds.min[0])/2);
     const halfHeight=Math.max(.001,(bounds.max[1]-bounds.min[1])/2);
-    const visible=this.getVisibleViewport();
+    const {width,height,region:visible}=this.fitViewport();
     // Fit the bounding sphere in *both* directions. On narrow/portrait viewports the horizontal field of
     // view is the binding constraint, so the distance must be derived from the horizontal angle as well.
     const verticalFov=this.camera.fov*Math.PI/180;
-    const horizontalFov=2*Math.atan(Math.tan(verticalFov/2)*Math.max(.05,this.camera.aspect));
-    const visibleWidthFactor=clamp(visible.width/Math.max(1,this.viewport.width),.05,1);
-    const visibleHeightFactor=clamp(visible.height/Math.max(1,this.viewport.height),.05,1);
+    const horizontalFov=2*Math.atan(Math.tan(verticalFov/2)*Math.max(.05,width/height));
+    const visibleWidthFactor=clamp(visible.width/width,.05,1);
+    const visibleHeightFactor=clamp(visible.height/height,.05,1);
     const byHeight=halfHeight/Math.max(EPSILON,Math.tan(verticalFov/2)*visibleHeightFactor);
     const byWidth=halfWidth/Math.max(EPSILON,Math.tan(horizontalFov/2)*visibleWidthFactor);
     // Reserve CSS pixels for outer captions on a width-limited fit. This
