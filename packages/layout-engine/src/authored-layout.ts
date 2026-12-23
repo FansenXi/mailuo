@@ -93,73 +93,77 @@ function* layoutSteps(viewId:string,config:LayoutSettings,
   const automatic=new Set(config.layers.filter(layer=>authoredLayerLayoutMode(layer,
     recordsByLayer.get(layer.id)??[])==='auto').map(layer=>layer.id));
   const constrained=(node:AuthoredDisplayConfig['nodeDisplays'][number])=>!!node.position&&!automatic.has(node.layerId);
-  const nodeKeys=new Map(config.nodeDisplays.map(node=>[node.id,nodeKey(node.id)]));
+  // A manual map already names all positions by display ID. Synthetic
+  // solver IDs and per-layer problems are needed only for an unplaced node.
+  const manual=config.nodeDisplays.every(constrained);
+  const nodeKeys=manual?undefined:new Map(config.nodeDisplays.map(node=>[node.id,nodeKey(node.id)]));
   const keysByRenderId=new Map<string,string>();
   for(const node of fullGraph.nodes){
-    const key=node.kind==='record'?nodeKeys.get(node.nodeDisplayId):hubKey(node.displayId);
-    if(!key)throw Error(`missing authored node display ${node.kind==='record'?node.nodeDisplayId:node.displayId}`);
+    const key=!nodeKeys?node.renderId:node.kind==='record'?nodeKeys.get(node.nodeDisplayId):hubKey(node.displayId);
+    if(key===undefined)throw Error('missing authored node display '+(node.kind==='record'?node.nodeDisplayId:node.displayId));
     keysByRenderId.set(node.renderId,key);
   }
   for(const edge of fullGraph.edges){
     if(!keysByRenderId.has(edge.source)||!keysByRenderId.has(edge.target))
-      throw Error(`authored edge ${edge.renderId} has a missing endpoint`);
+      throw Error('authored edge '+edge.renderId+' has a missing endpoint');
   }
-  const groups=new Map<string,string[]>();
-  const add=(layerId:string,key:string)=>{const ids=groups.get(layerId)??[];ids.push(key);groups.set(layerId,ids);};
-  for(const node of config.nodeDisplays)add(node.layerId,nodeKeys.get(node.id)!);
-  for(const node of fullGraph.nodes)if(node.kind==='aggregate')add(node.layerId,hubKey(node.displayId));
-  if(!groups.size)return finish({nodePositions:new Map(),positionsByRenderId:new Map(),hubMembers:new Map()});
-  // In a fully positioned layer ELK has no record left to arrange. Its free hub
-  // positions use an unrelated origin and are never a valid manual geometry fallback.
   const positions=new Map<string,Position>();
-  for(const [layerId,group] of groups){
-    const layerRecords=recordsByLayer.get(layerId)??[];
-    if(layerRecords.every(constrained)){
-      for(const node of layerRecords)positions.set(nodeKeys.get(node.id)!,node.position!);
-      continue;
-    }
-    // Ordinary graph components on the same layer keep their own ELK layout.
-    // Hubs touching the tree are positioned from the final member coordinates.
-    const tree=automatic.has(layerId)?layoutTopicForest(layerRecords):undefined;
-    const excluded=new Set<string>();
-    let treeBottom=0;
-    if(tree?.size){
-      for(const [id,point] of tree){
-        const key=nodeKeys.get(id)!;
-        excluded.add(key);positions.set(key,point);
-        treeBottom=Math.max(treeBottom,point.y);
+  if(nodeKeys){
+    const groups=new Map<string,string[]>();
+    const add=(layerId:string,key:string)=>{const ids=groups.get(layerId)??[];ids.push(key);groups.set(layerId,ids);};
+    for(const node of config.nodeDisplays)add(node.layerId,nodeKeys.get(node.id)!);
+    for(const node of fullGraph.nodes)if(node.kind==='aggregate')add(node.layerId,hubKey(node.displayId));
+    // In a fully positioned layer ELK has no record left to arrange. Its free hub
+    // positions use an unrelated origin and are never a valid manual geometry fallback.
+    for(const [layerId,group] of groups){
+      const layerRecords=recordsByLayer.get(layerId)??[];
+      if(layerRecords.every(constrained)){
+        for(const node of layerRecords)positions.set(nodeKeys.get(node.id)!,node.position!);
+        continue;
       }
-      if(tree.size===layerRecords.length)continue;
-      for(const edge of fullGraph.edges)if(excluded.has(keysByRenderId.get(edge.target)!))
-        excluded.add(keysByRenderId.get(edge.source)!);
+      // Ordinary graph components on the same layer keep their own ELK layout.
+      // Hubs touching the tree are positioned from the final member coordinates.
+      const tree=automatic.has(layerId)?layoutTopicForest(layerRecords):undefined;
+      const excluded=new Set<string>();
+      let treeBottom=0;
+      if(tree?.size){
+        for(const [id,point] of tree){
+          const key=nodeKeys.get(id)!;
+          excluded.add(key);positions.set(key,point);
+          treeBottom=Math.max(treeBottom,point.y);
+        }
+        if(tree.size===layerRecords.length)continue;
+        for(const edge of fullGraph.edges)if(excluded.has(keysByRenderId.get(edge.target)!))
+          excluded.add(keysByRenderId.get(edge.source)!);
+      }
+      const nodes=group.filter(key=>!excluded.has(key)).sort(),ids=new Set(nodes);
+      const edgeKeys=new Map<string,{source:string;target:string}>();
+      for(const edge of fullGraph.edges){
+        const source=keysByRenderId.get(edge.source)!,target=keysByRenderId.get(edge.target)!;
+        if(ids.has(source)&&ids.has(target))edgeKeys.set(JSON.stringify([source,target]),{source,target});
+      }
+      const edges=[...edgeKeys.entries()].sort(([left],[right])=>left<right?-1:left>right?1:0).map(([,edge])=>edge);
+      const constraints:FixedConstraint[]=layerRecords.flatMap(node=>constrained(node)&&node.position
+        ?[{kind:'fixed' as const,id:nodeKeys.get(node.id)!,position:{x:node.position.x,y:node.position.y}}]:[]);
+      constraints.sort((left,right)=>left.id<right.id?-1:left.id>right.id?1:0);
+      if(!edges.length&&!constraints.length){
+        placeIndependentComponents(nodes,positions,tree?.size?treeBottom+120:undefined);
+        continue;
+      }
+      const problem:LayerProblem={nodes,edges,constraints,allowOverlappingFixed:true};
+      let raw=previous?.get(layerId);
+      if(!raw||!sameProblem(raw.problem,problem))raw=yield problem;
+      if(pass)current.set(layerId,raw);
+      // The tree offset, relation hubs and cross-layer refinement all depend
+      // on this revision. Only the unshifted component can be used as-is.
+      const free=raw.points;
+      const offset=tree?.size?treeBottom+120-free.reduce((top,[,p])=>Math.min(top,p.y),Infinity):0;
+      for(const [id,point] of free)positions.set(id,offset?{x:point.x,y:point.y+offset}:point);
     }
-    const nodes=group.filter(key=>!excluded.has(key)).sort(),ids=new Set(nodes);
-    const edgeKeys=new Map<string,{source:string;target:string}>();
-    for(const edge of fullGraph.edges){
-      const source=keysByRenderId.get(edge.source)!,target=keysByRenderId.get(edge.target)!;
-      if(ids.has(source)&&ids.has(target))edgeKeys.set(JSON.stringify([source,target]),{source,target});
-    }
-    const edges=[...edgeKeys.entries()].sort(([left],[right])=>left<right?-1:left>right?1:0).map(([,edge])=>edge);
-    const constraints:FixedConstraint[]=layerRecords.flatMap(node=>constrained(node)&&node.position
-      ?[{kind:'fixed' as const,id:nodeKeys.get(node.id)!,position:{x:node.position.x,y:node.position.y}}]:[]);
-    constraints.sort((left,right)=>left.id<right.id?-1:left.id>right.id?1:0);
-    if(!edges.length&&!constraints.length){
-      placeIndependentComponents(nodes,positions,tree?.size?treeBottom+120:undefined);
-      continue;
-    }
-    const problem:LayerProblem={nodes,edges,constraints,allowOverlappingFixed:true};
-    let raw=previous?.get(layerId);
-    if(!raw||!sameProblem(raw.problem,problem))raw=yield problem;
-    if(pass)current.set(layerId,raw);
-    // The tree offset, relation hubs and cross-layer refinement all depend
-    // on this revision. Only the unshifted component can be used as-is.
-    const free=raw.points;
-    const offset=tree?.size?treeBottom+120-free.reduce((top,[,p])=>Math.min(top,p.y),Infinity):0;
-    for(const [id,point] of free)positions.set(id,offset?{x:point.x,y:point.y+offset}:point);
   }
   const nodePositions=new Map<string,Position>();
   for(const node of config.nodeDisplays){
-    const position=positions.get(nodeKeys.get(node.id)!);
+    const position=nodeKeys?positions.get(nodeKeys.get(node.id)!):node.position;
     if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.y))throw Error(`missing layout position ${node.id}`);
     nodePositions.set(node.id,{x:position.x,y:position.y});
   }
@@ -167,7 +171,7 @@ function* layoutSteps(viewId:string,config:LayoutSettings,
   for(const node of fullGraph.nodes){
     if(node.kind!=='record')continue;
     const position=nodePositions.get(node.nodeDisplayId);
-    if(!position)throw Error(`missing layout position ${node.nodeDisplayId}`);
+    if(!position)throw Error('missing authored node display '+node.nodeDisplayId);
     positionsByRenderId.set(node.renderId,{...position});
   }
   const hubMembers=new Map<string,readonly string[]>();
