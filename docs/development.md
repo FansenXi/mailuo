@@ -30,11 +30,11 @@ npm start
 
 [空间画布](../apps/web-react/src/spatial/interaction/SpatialCanvas.tsx)组装渲染层。[手势](../apps/web-react/src/spatial/interaction/useCanvasGestures.ts)负责绑定和释放输入事件，[阅读相机](../apps/web-react/src/spatial/interaction/useReadingCamera.ts)选择要看的节点和图层。[取景计算](../apps/web-react/src/spatial/interaction/camera-framing.ts)根据锚点、画幅和遮挡求出距离与平移量，[相机控制器](../apps/web-react/src/spatial/interaction/CameraRig.ts)执行移动。[帧发布](../apps/web-react/src/spatial/interaction/useFramePublication.ts)在新视图实际绘出后更新可交互状态。拾取、关系编号和导出共用[标签坐标](../apps/web-react/src/spatial/interaction/label-contracts.ts)。
 
-[工作区变更](../apps/web-react/src/workspace-changes.ts)按两份已校验的工作区比较记录、来源、关系、类型和显示顺序。投影、引用名称和画布共享同一组变更。只有保留了不可变数据的版本可以复用。访问可编辑的原始副本后，复用依据随之失效。重名记录必须在更新后重新消歧。
+[工作区变更](../apps/web-react/src/workspace-changes.ts)按两份已校验的工作区比较记录、来源、关系、类型和显示顺序。投影、引用名称和画布共享同一组变更。只有保留了不可变数据的版本可以复用。访问可编辑的原始副本后，复用依据随之失效。[类型检查](../packages/core-model/src/schema-identity.ts)要求旧定义按原序保留，新增类型不能覆盖旧 ID。符合条件时，已通过校验的旧记录和关系仍可复用。修改名称字段、记录类型或所在图层会使相关引用标签失效，所有标签汇总后再给重名项编号。
 
 [场景管理](../apps/web-react/src/canvas-scene-store.ts)按画布会话保存最近发布的布局。React 订阅完成的画面，选择只改变高亮，折叠、搜索和临时显隐在同一份布局上重新筛选。正在计算的排布会采用发布时最新的可见范围。阅读顺序预览使用临时坐标，既不写回项目，也不替换作者的排布。切换会话时释放对应的排布线程和坐标。
 
-[面板索引](../apps/web-react/src/workbench/project/workspace-catalog.ts)按工作区版本和视图生成。提交时依次准备面板数据、图层目录、记录出现次数和引用名称。每步结束后检查耗时，累计达到 5 ms 时将后续步骤交给下一个浏览器任务。单个步骤仍可能超过 5 ms。只有完整结果可供 React 读取。首次打开和本地切图使用同一套计算。
+[面板索引](../apps/web-react/src/workbench/project/workspace-catalog.ts)按工作区版本和视图生成。收到回执后，[工作区读取器](../packages/package-io/src/index.ts)先校验该版本，再复制独立的索引。随后依次准备面板数据、图层目录、记录出现次数和引用名称。画布将图数据复制和显示绑定分成两步。累计用时达到 5 ms 时，在阶段之间让出主线程，给新输入留出绘制机会。单个阶段仍可能超过 5 ms。恢复计算时，若视图或版本已经改变，画布会丢弃过期任务，已确认的写入仍按顺序生效。只有完整结果可供 React 读取。首次打开和本地切图使用同一套计算。
 
 图层目录按节点显示和关系显示各自的图层归属分组。同一条记录出现在多个图层时分别保留，层内顺序和重名编号跟随原始显示顺序。排布模式与目录共用这份分组。修改文字时重新计算名称和关系上下文。只有编辑模式下的固定高度行允许浏览器跳过屏幕外的绘制，弹出菜单和展开内容独立排版。
 
